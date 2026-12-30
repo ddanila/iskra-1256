@@ -1,6 +1,7 @@
 """Turn a common program into native source or into lines for the keyboard."""
 
 import re
+from functools import cache
 
 from .grammar import (
     FUNCTIONS,
@@ -16,9 +17,7 @@ from .grammar import (
     signed,
     with_sign,
 )
-from .library import Library, used
-from .modules import imported
-from .syntax import small, uncommented
+from .library import DECLARED, used
 
 # The routine of an operator for fractions, and what fr_compare takes.
 FRACTION_OPS = {"+": "add", "-": "sub", "*": "mul", "/": "div", "^": "pow"}
@@ -287,6 +286,14 @@ TITLE = """proc title_T()
 end"""
 
 
+@cache
+def apart(source):
+    """A procedure whose own names begin with _, so that none is that of an array."""
+    inner = set(filter(None, sum(DECLARED.findall(source), ())))
+    names = re.compile(rf"\b({'|'.join(sorted(inner))})\b(?!\()")
+    return names.sub(r"_\1", source)
+
+
 class Text:
     """Write expressions back as source."""
 
@@ -334,6 +341,9 @@ class Native(Text):
     What native FAST lacks becomes calls: fractions, data on tape, parts of texts.
     """
 
+    # What stands before the names that only this class gives.
+    mark = ""
+
     def __init__(self, program):
         self.program = program
         self.fresh = fresh(program.lines, True)
@@ -351,6 +361,10 @@ class Native(Text):
         kept = [s for s in program.symbols if s.kind.startswith("fraction")]
         for symbol in sorted(kept, key=lambda s: -s.size):
             self.homes[symbol] = self.home(5 * (symbol.size or 1))
+
+    def kept(self, text):
+        """The table with a text."""
+        return self.texts.setdefault(text, f"{self.mark}quote{len(self.texts)}")
 
     def use(self, name):
         self.used.add(name)
@@ -376,7 +390,7 @@ class Native(Text):
         if op == "cut":
             return self.formula(args[0], True)
         if op == "parse":
-            return f"{self.array('parse', PARSE, args[0][1])}({self.span(args[0])})"
+            return f"{self.array(PARSE, args[0][1])}({self.span(args[0])})"
         if op == "same":
             return self.same(*args)
         if op in PLAIN and not signed(e):
@@ -395,7 +409,7 @@ class Native(Text):
         self.pages += [0] * (i == len(self.pages))
         used = self.pages[i]
         self.pages[i] += size
-        return f"fractions{i}", used
+        return f"{self.mark}fractions{i}", used
 
     def slot(self, n):
         """A place for a part of an expression."""
@@ -466,7 +480,7 @@ class Native(Text):
                 return rows.append(f"fr_{'negate' if op == 'neg' else op}()")
             if op == "parse":
                 _, symbol, start, count = parts[0]
-                name = self.array("fraction", PARSE_FRACTION, symbol)
+                name = self.array(PARSE_FRACTION, symbol)
                 first = given(self.text(start))
                 return rows.append(
                     f"{name}({first}, {given(self.text(count), 'byte')})"
@@ -482,7 +496,9 @@ class Native(Text):
             body.append("settle()")
         params = ", ".join(f"p{i}: {kind}" for i, (kind, _) in enumerate(args, 1))
         key = params, tuple(body)
-        name = self.formulas.setdefault(key, f"formula{len(self.formulas) + 1}")
+        name = self.formulas.setdefault(
+            key, f"{self.mark}formula{len(self.formulas) + 1}"
+        )
         head = f"proc {name}({params})" + (": word" if whole else "")
         self.helper(name, "\n".join([head, *body, "end"]))
         return f"{name}({', '.join(text for _, text in args)})"
@@ -491,40 +507,40 @@ class Native(Text):
         return f"{self.text(part[2])}, {self.text(part[3])}"
 
     def helper(self, name, source):
-        """Keep a procedure that belongs to an array, and what it calls."""
-        if name not in self.extra:
-            self.extra[name] = source
+        """Keep a procedure and give its name."""
+        self.extra.setdefault(name, source)
         return name
 
-    def array(self, name, source, symbol):
-        array = self.name(symbol)
-        self.char(array)
-        source = re.sub(r"\bA\b", array, source).replace("_A(", f"_{array}(")
-        return self.helper(f"{name}_{array}", source)
+    def fill(self, source, **arrays):
+        """The same for a template. A, B and T stand for arrays, and PROC_A for a
+        procedure that belongs to A."""
 
-    def char(self, array):
-        source = re.sub(r"\bA\b", array, PART).replace("_A(", f"_{array}(")
-        self.helper(f"char_{array}", source)
+        def called(m):
+            return "__".join([self.mark + m[1], *(arrays[x] for x in m[2][1::2])]) + "("
+
+        source = re.sub(r"\b([a-z]+)((?:_[ABT])+)\(", called, apart(source))
+        source = re.sub(r"\b[ABT]\b", lambda m: arrays[m[0]], source)
+        return self.helper(source.split("(")[0].removeprefix("proc "), source)
+
+    def array(self, source, symbol):
+        array = self.name(symbol)
+        self.fill(PART, A=array)
+        return self.fill(source, A=array)
 
     def same(self, op, part, other):
         touch = ""
         if other[0] == "text":
-            text = other[1] or " "
-            b = self.texts.setdefault(text, f"text{len(self.texts)}")
-            self.char(b)
+            b = self.kept(other[1] or " ")
             second = f"0, {len(other[1])}"
         else:
             b = self.name(other[1])
-            self.char(b)
-            touch = LAST.replace("A[", f"{b}[").replace("last", "end_")
+            touch = LAST.replace("A[", "B[").replace("last", "end_")
             touch = touch.replace("left", "size").replace("at +", "other +")
             second = self.span(other)
         a = self.name(part[1])
-        self.char(a)
-        name = f"same_{a}__{b}"
-        source = SAME.replace("TOUCH", touch).replace("same_A_B", name)
-        source = source.replace("char_A", "char_" + a).replace("char_B", "char_" + b)
-        self.helper(name, re.sub(r"\bA\b", a, source))
+        for array in (a, b):
+            self.fill(PART, A=array)
+        name = self.fill(SAME.replace("TOUCH", touch), A=a, B=b)
         text = f"{name}({self.span(part)}, {second})"
         return text if op == "==" else f"({text} == 0)"
 
@@ -535,7 +551,7 @@ class Native(Text):
 
     def fresh_name(self, prefix):
         self.temporary += 1
-        return prefix + str(self.temporary)
+        return f"{self.mark}{prefix}{self.temporary}"
 
     def store(self, target, e):
         if target[1] in self.homes:
@@ -565,9 +581,9 @@ class Native(Text):
             self.add(f"word {at} = {self.text(start)}")
             self.add(f"byte {left} = {self.text(count)}")
             self.add(self.formula(e[1]))
-            name = self.array("digits", TELL_FRACTION, symbol)
+            name = self.array(TELL_FRACTION, symbol)
             return self.add(f"{name}({at}, {left})")
-        name = self.array("tell", TELL, symbol)
+        name = self.array(TELL, symbol)
         span = self.span(("slice", symbol, start, count))
         minus = int(e[0] == "signed")
         self.add(f"{name}({span}, {self.text(e)}, {minus})")
@@ -681,7 +697,7 @@ class Native(Text):
         self.call("fr_keep", slot)
         self.add(f"byte {size} = {self.text(width)}")
         cut = width[0] == "cut"
-        self.add(f"byte {places} = {'fr_tenths()' if cut else 255}")
+        self.add(f"byte {places} = {self.use('fr_tenths') + '()' if cut else 255}")
         self.call("fr_load", slot)
         self.call("show_fraction", places, size)
 
@@ -707,32 +723,28 @@ class Native(Text):
     def do_ask(self, *part):
         self.add("input " + self.part(("slice", *part)))
 
-    def file(self, name, source, text, check):
-        """A procedure for the name of a file on tape."""
-        table = self.texts.setdefault(text or " ", f"text{len(self.texts)}")
+    def file(self, source, text, check):
+        """Call a procedure for the name of a file on tape."""
         source = source.replace("CHECK", check if text else "")
         source = source.replace("LENGTH", str(len(text)))
         source = source.replace("LAST", str(max(len(text), 1) - 1))
-        source = re.sub(r"\bT\b", table, source)
-        return self.helper(name + table, source.replace("_T(", f"_{table}("))
+        self.add(self.fill(source, T=self.kept(text or " ")) + "()")
 
-    def cassette(self, op, source, symbol, start, count):
-        array = self.name(symbol)
-        source = re.sub(r"\bA\b", array, source).replace("_A(", f"_{array}(")
-        name = self.helper(f"{op}_{array}", source)
-        self.add(f"{name}({self.text(start)}, {self.text(count)})")
+    def cassette(self, source, symbol, *span):
+        name = self.fill(source, A=self.name(symbol))
+        self.add(f"{name}({', '.join(map(self.text, span))})")
 
     def do_save(self, text, *part):
-        self.add(self.file("title_", TITLE, text, COPY_NAME) + "()")
-        self.cassette("save", SAVE, *part)
+        self.file(TITLE, text, COPY_NAME)
+        self.cassette(SAVE, *part)
 
     def do_load(self, text, *part):
-        self.add(self.file("find_", FIND, text, SAME_NAME) + "()")
-        self.cassette("load", LOAD, *part)
+        self.file(FIND, text, SAME_NAME)
+        self.cassette(LOAD, *part)
 
     def do_rewind(self):
-        self.add(f"byte {self.fresh_name('state')} = tape_ready()")
-        self.add("tape_move(15)")
+        self.add(f"byte {self.fresh_name('state')} = {self.use('tape_ready')}()")
+        self.call("tape_move", 15)
 
     def do_key(self, symbol):
         self.add("key " + self.name(symbol))
@@ -791,72 +803,6 @@ class Native(Text):
         found = {name for text, _ in rows for name in library.found(text)}
         rows = [(library.private(text), n) for text, n in rows]
         return rows, found | used(text for text, _ in rows), self.names
-
-
-def with_library(rows, names, library):
-    """Add what a program needs to its lines and the numbers that these had."""
-    head, procs, files = library.give(names)
-    # What stands before the first segment belongs to all of them.
-    end = next(
-        (
-            i
-            for i, (text, _) in enumerate(rows)
-            if uncommented(text).strip() == "segment"
-        ),
-        len(rows),
-    )
-    rows = [
-        *((text, 0) for text in head),
-        *rows[:end],
-        *((text, 0) for text in procs),
-        *rows[end:],
-    ]
-    origins = {i: line for i, (_, line) in enumerate(rows, 1)}
-    return "\n".join(text for text, _ in rows) + "\n", origins, files
-
-
-def is_common(entry, text):
-    """Whether a file holds a common program and no native one."""
-    return entry.endswith(".fi") or not re.search(
-        r"(?m)^\s*(?:proc\s+main\b|import\s+|extern\s+|segment\s*(?://|$))", text
-    )
-
-
-def prepare(spec, libraries):
-    """Translate a common program, and give any program what its statements need."""
-    entry = spec["entry"]
-    if not entry.endswith((".fast", ".fi")) or entry not in spec["files"]:
-        return spec
-    # Other FAST files may be texts for the cassette, which stay as they are.
-    try:
-        own = imported(entry, spec["files"])
-    except ValueError:
-        # The linker names what is wrong with the imports.
-        return spec
-    files = {
-        name: small(text) if name in own else text
-        for name, text in spec["files"].items()
-    }
-    spec = dict(spec, files=files)
-    text = files[entry]
-    library = Library(libraries)
-    if is_common(entry, text):
-        try:
-            program = Parser(spec.get("strict", True)).parse(text)
-            rows, names, known = Native(program).source(library)
-        except ValueError as exc:
-            raise ValueError(f"{entry}:" + re.sub("^line ", "", str(exc))) from exc
-        spec = dict(spec, checked=True)
-    else:
-        rows = [(line, i) for i, line in enumerate(text.splitlines(), 1)]
-        known = {}
-        names = used(uncommented(line) for f in own for line in files[f].splitlines())
-        if not names:
-            return spec
-    code, origins, more = with_library(rows, names, library)
-    return dict(
-        spec, files={**more, **files, entry: code}, _written=(text, origins, known)
-    )
 
 
 def called(lines):

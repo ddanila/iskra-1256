@@ -342,7 +342,7 @@ class Texts(unittest.TestCase):
             want = screen(compiled(text, pressed)[1])
             return screen(native(listed(text), pressed)[2]) == want
 
-        names = [None, *(n for n in EXAMPLES if n not in ("fraction", "frost"))]
+        names = [None, *EXAMPLES]
         with ThreadPoolExecutor(6) as pool:
             for name, same in zip(names, pool.map(check, names), strict=True):
                 with self.subTest(name):

@@ -159,6 +159,8 @@ def signed(e):
         return len(e) > 2 if e[0] == "number" else e[1].kind.startswith("integer")
     if e[0] in ("neg", "abs", "int"):
         return True
+    if e[0] == "call":
+        return e[2] == "integer"
     if e[0] in ("random", "device", "parse", "same", "real", "cut"):
         return False
     return any(map(signed, e[1:]))
@@ -170,7 +172,7 @@ def fractional(e):
         return e[1].kind.startswith("fraction")
     if e[0] == "real" or e[0] in FUNCTIONS:
         return True
-    if e[0] in ("number", "int", "random", "device", "parse", "same", "cut"):
+    if e[0] in ("number", "int", "random", "device", "parse", "same", "cut", "call"):
         return False
     return any(map(fractional, e[1:]))
 

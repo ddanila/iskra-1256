@@ -31,8 +31,7 @@ intermediate listing groups instructions by source line before page layout.
 
 A file holds either a **common program** or a **native program**. Both follow
 the same rules, and a statement means the same in both. Native programs can use
-[more of the language](#native-programs), and a few things work only in
-[common programs](#common-programs).
+[more of the language](#native-programs).
 
 | | Common | Native |
 |---|---|---|
@@ -153,9 +152,8 @@ Array indices are checked. A procedure may be defined after the statement that c
 * `table shape = 5, "ABC", 0` stores bytes that a program only reads.
 * A local variable keeps its value between calls until you assign it.
 
-[Fractions](#fractions), [comparisons and numbers in a text](#parts-of-a-text) and
-[data on tape](#data-on-tape) work in common programs only. The limits on names and memory
-of the keyboard machine apply only when you load the program there.
+The limits on names and memory of the keyboard machine apply only when you load the program
+there.
 
 #### Fractions
 
@@ -251,6 +249,11 @@ proc main(): byte
     return checksum(values)
 end
 ```
+
+[Fractions](#fractions), [parts of a text](#parts-of-a-text) and [data on
+tape](#data-on-tape) work as in common programs. The arrays and tables whose parts take
+part stand outside the procedures. A program with `fixed` or `decimal` numbers gives `0.5`
+and `sqrt` to these, and only the name of a fraction makes an expression there fractional.
 
 To make a common program native, put its statements inside `proc main`. The results stay
 the same. Only a wrong index is no longer noticed, except in a table, a string or an array of

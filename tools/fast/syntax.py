@@ -302,7 +302,7 @@ def parse(source):
                     expr(val) if val else None,
                 )
             elif s.startswith("fraction "):
-                raise ValueError("a native program has no fractions")
+                raise ValueError("fractions belong in the main file")
             elif found := screen_statement(s):
                 item = shown(*found)
             elif s.startswith("if "):

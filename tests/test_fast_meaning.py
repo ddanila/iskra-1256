@@ -101,8 +101,50 @@ LISTINGS = [
         "7730030011-598\r\n",
     ),
 ]
+# Parts of texts and fractions next to what only native programs have
+MIXED = """byte a[256]
+string name[8]
+fraction half = 0.5
+fraction most[4]
+proc tell_a(x: word): word
+return x * 2
+end
+proc less(): integer
+return -9
+end
+proc is_yes(at: word): byte
+return a[at : 3] == "YES"
+end
+proc main()
+a[0] = "YES 12"
+page p = a
+word i1 = 4
+word at = tell_a(2)
+fraction x = 1.5
+append(name, 78)
+for i = 3 downto 0
+most[i] = i * half
+end
+print is_yes(0), is_yes(1), number(a[at : 2]) + tell_a(1), byte(number(a[4 : 2]) shl 5)
+if a[0 : 3] != "NO" and p[0] == "Y"
+write "+"
+else if x > 1
+write "-"
+end
+print most[3] * x, integer(x + half), i1, name[0] == "N"
+a[4 : 4] = less() / 2 + 1
+put a[4 : 4]
+x += tell_a(3)
+print x,
+    -less() : 4
+end
+"""
 REFUSED = [
-    ("proc main\nfraction x = 0.5\nend\n", "no fractions"),
+    ('byte a[4]\nproc main\nif a[0 : 2] < "AB"\nend\nend\n', "3: .*needs == or !="),
+    ("proc main\nword n\nfraction x = 0.5\nn = x\nend\n", "4: .*needs integer"),
+    ("word n\nproc main\nn = number(a[0 : 2])\nend\n", "3: undeclared a"),
+    ("proc main\nbyte a[4]\na[0 : 2] = 5\nend\n", "3: a belongs outside"),
+    ("proc main\nfraction x = 1.5\nx = f(x)\nend\n", "3: no procedure f"),
     ("word x\nproc main\nx = 1\nword x = 2\nend\n", "declared further down"),
     ("proc main\nword x\nbyte x\nend\n", "duplicate name x"),
     ("byte n\nproc main\nbyte a[4] = n\nend\n", "begin with a number"),
@@ -197,6 +239,10 @@ class Meaning(unittest.TestCase):
             for opt in (0, 1, 2):
                 with self.subTest(text, opt=opt):
                     self.assertEqual(native(text, opt=opt)[1], want)
+        shown = "1014128\r\n+2.25241\r\n  -37.5   9\r\n"
+        for opt in (0, 2, "s"):
+            with self.subTest(opt=opt):
+                self.assertEqual(native(MIXED, opt=opt)[1], shown)
         for text, error in REFUSED:
             with self.subTest(text), self.assertRaisesRegex(ValueError, error):
                 native(text)

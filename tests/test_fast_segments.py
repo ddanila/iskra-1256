@@ -54,6 +54,27 @@ def project(text, **options):
     spec = dict(entry="a.fast", files={"a.fast": text}, target="unharvard")
     return build({**spec, **options})
 
+TEXTS = """fraction x = 0.25
+word n
+proc more()
+    x *= 2
+end
+segment
+byte a[4]
+proc main()
+    more()
+    a[0 : 4] = 4
+    n = number(a[2 : 2])
+    restart
+end
+segment
+byte a[8]
+proc main(): word
+    a[0 : 4] = 17
+    n *= number(a[1 : 3])
+    return n + integer(x * 4)
+end
+"""
 
 def run(made):
     last = [made, *made["segments"]][-1]["debug"]
@@ -80,6 +101,10 @@ class Segments(unittest.TestCase):
     def test_one_segment(self):
         text = SHARED + ADD.replace("data[i]", "i")
         self.assertEqual(run(project(text)), 45 + 1021 + 8 + 2)
+
+    def test_parts_of_texts_and_fractions(self):
+        """Each segment has procedures of its own for its arrays."""
+        self.assertEqual(run(project(TEXTS)), 17 * 4 + 2)
 
     def test_every_segment_has_its_own_card(self):
         """Each fits, although all of them together would not."""

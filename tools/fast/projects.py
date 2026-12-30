@@ -35,7 +35,7 @@ def libraries():
 
 
 def build(spec):
-    from .common import prepare
+    from .native import prepare
 
     spec = prepare({k: v for k, v in spec.items() if k != "_written"}, libraries())
     roots = [n for n in spec["files"] if n.endswith(".asm")]
