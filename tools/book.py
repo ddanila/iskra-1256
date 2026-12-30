@@ -22,6 +22,7 @@ from tools.distribution import terminal
 TEMPLATES = ROOT / "isa/templates"
 DAC = "https://ddanila.github.io/dac/iskra-1256.html"
 MARK = re.compile(r"^<!-- example: ([a-z0-9-]+) -->$", re.M)
+SUPERSCRIPT = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789\u2212")
 GLYPHS = str.maketrans("ABCEHKMOPTX", "АВСЕНКМОРТХ")
 
 
@@ -357,6 +358,11 @@ def example(key, record):
 
 def manuscript_links(text):
     """Turn links between manuscript files into anchors in the offline edition."""
+    # The book's sans font has no superscript minus or zero.
+    text = re.sub(" × (?=10[⁰¹²³⁴⁵⁶⁷⁸⁹⁻])", "\u00a0×\u00a0", text)
+    text = re.sub(
+        "[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+", lambda m: f"<sup>{m[0].translate(SUPERSCRIPT)}</sup>", text
+    )
     text = re.sub(r"\[([^\]]+)\]\(([a-z0-9-]+)\.md\)", r'<a href="#\2">\1</a>', text)
     return re.sub(r"\[([^\]]+)\]\((https://[^\s)]+)\)", r'<a href="\2">\1</a>', text)
 

@@ -114,3 +114,4 @@ figure .commands{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
  .flow .quiet{break-before:avoid}
  .flow p{orphans:3;widows:3}
 }
+sup{font-size:.7em;line-height:0}

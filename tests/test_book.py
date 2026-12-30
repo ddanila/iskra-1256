@@ -128,6 +128,14 @@ class BookTests(unittest.TestCase):
         self.assertIn("Вложенные циклы", index)
         self.assertIn("Условный переход", index)
 
+    def test_prose_about_numbers(self):
+        lost = book.outputs(terminal(["1-3=>И00", "ПЕЧАТЬ(И00,)"]))
+        self.assertEqual(lost, ["=-2.0000000", "  2"])
+        for order in ("E+3", "E3", "E03"):
+            self.assertEqual(
+                book.outputs(terminal([f"2.4{order}=>А00"])), ["ОШИБКА 1"], order
+            )
+
     def test_printed_page_numbers(self):
         pages = [Path(f"{s}.md") for s in ("01-a", "ref-b", "ref-c", "ref-d", "zz-e")]
         dests = """Page  Destination                 Name
