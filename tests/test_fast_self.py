@@ -978,8 +978,10 @@ class Compiler(unittest.TestCase):
         steps = made["stops"][2].instructions + 8
 
         def replay(by):
+            # Up to the last word of the compiler, behind the answer.
+            stops = selfhost.compile_and_run(GCD, by=by, kib=selfhost.LEAST)["stops"]
             tape = selfhost.input_tape(GCD, by)
-            return selfhost.replay(tape, 2_000_000, [selfhost.NO])
+            return selfhost.replay(tape, stops[1].instructions, [selfhost.NO])
 
         with ThreadPoolExecutor(5) as pool:
             runs = [pool.submit(replay, by) for by in (1, 2)]
@@ -1370,8 +1372,8 @@ class Compiler(unittest.TestCase):
             (SEGMENTS.replace("restart\nend\n", "restart\n"), 5, 14, True),
             ("table a = 1" + 224 * ", 1" + "\n" + whole, 4, 1, False),
         ]
-        names = "".join(f"byte a{i} = {i}\n" for i in range(162))
-        cases.append((names + whole, 13, 162, False))
+        names = "".join(f"byte a{i} = {i}\n" for i in range(160))
+        cases.append((names + whole, 13, 160, False))
         # The processor remembers 16 calls, wherever the procedures stand.
         first, *rest = chain(17)
         for order in ([first, *rest], [*rest[::-1], first]):

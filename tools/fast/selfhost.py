@@ -112,8 +112,9 @@ STORE, WIDE_STORE, INDEX, WIDE_INDEX = 25, 26, 51, 52
 # Calls name a procedure. The library counts up from FIRST, and a program down to 229.
 FIRST, LAST_OWN = 24, 229
 # The variables of the library come last, and so does its table.
-VARIABLES, SHARED, ARRAYS, TABLES, GLYPHS = 64, 225, 230, 242, 255
-START = 10
+VARIABLES, SHARED, ARRAYS, TABLES, GLYPHS = 64, 223, 230, 242, 255
+# The variables that need a first value, and the procedure that gives it
+HELD, START = 225, 10
 
 
 def tokens(text):
@@ -162,7 +163,7 @@ def library():
             rest[0] = variable(rest[0])
         return bytes([variable(op), *rest])
 
-    found, calls, tables = [], [], b""
+    found, calls, tables, reader = [], [], b"", 0
     for token in map(number, tokens((HERE / "self/library.fast").read_text())):
         if token[0] == LIBRARY:
             break
@@ -172,13 +173,15 @@ def library():
             found.append(token)
         elif found and token[0] != SKIP:
             found[-1] += token
+            if token[0] == INDEX and token[1] == GLYPHS:
+                reader = len(found) - 1
             if token[0] in (OPEN, DO, HELP) and token[1] >= FIRST:
                 calls.append((FIRST + len(found) - 1, token[1]))
-            elif token[0] in (SHARED, SHARED + 1) and len(found) - 1 > START:
+            elif token[0] in (HELD, HELD + 1) and len(found) - 1 > START:
                 # MAIN has to give these their first values.
                 calls.append((FIRST + len(found) - 1, FIRST + START))
-    # The last one is MAIN. The table goes with the procedure before it.
-    found[-2] = tables + found[-2]
+    # The table goes with the procedure that reads it. The last one is MAIN.
+    found[reader] = tables + found[reader]
     data = b"".join(bytes([len(x)]) + x for x in found[:-1])
     parts = [data[i : i + 224] for i in range(0, len(data), 224)]
     pairs = [n for pair in sorted(set(calls), reverse=True) for n in pair]

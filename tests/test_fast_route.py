@@ -79,13 +79,8 @@ class Route(unittest.TestCase):
             text, keys = source(name), bytes(contacts(EXAMPLES[name][1]))
             return self.shown(listed(text), keys), screen(compiled(text, keys)[1])
 
-        # The compiler on the Iskra has no fractions and does not compare texts.
-        more = r'\bfraction\b|[!=]= "'
-        names = [n for n in EXAMPLES if not re.search(more, source(n))]
-        self.assertIn("mandelbrot", names)
-        self.each(work, names)
-        with self.assertRaisesRegex(selfhost.Error, r"\?1 14"):
-            built_on_iskra(listed(source("frost")))
+        # The compiler on the Iskra has no fractions.
+        self.each(work, [n for n in EXAMPLES if n != "fraction"])
 
     def test_one_iskra(self):
         """Typed, written to tape, compiled and started without another computer."""

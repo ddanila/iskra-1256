@@ -4,8 +4,11 @@
 // compiler.fast holds these procedures as tokens.
 // `python3 -m tools.fast.selfhost --library` makes them.
 
-// These have cells of their own in every program, the last ones of page zero: a key that
-// waits, or 255, the last random number, and where the next character of a text goes.
+// These have cells of their own in every program, the last ones of page zero: how much of a
+// part of an array is left and whether it was the same so far, a key that waits, or 255, the
+// last random number, and the place of the next character.
+byte rest
+byte same
 byte held
 word seed
 byte spot
@@ -425,9 +428,17 @@ proc wait_(time: word)
     end
 end
 
+// The number with one more digit. Anything else stops here, and so does a number that is
+// too large.
+proc tenfold(n: word, digit: byte): word
+    while digit > 9 or n > 6553 or n == 6553 and digit > 5
+    end
+    return n * 10 + digit
+end
+
 // Read a number up to the key ENTER, and with SIGNED also a minus. Any other key stops
 // the program, and so does a number that is too large.
-proc number(signed: byte): word
+proc number_(signed: byte): word
     word n = 0
     byte minus = 0
     byte k = key_()
@@ -437,9 +448,7 @@ proc number(signed: byte): word
         k = key_()
     end
     while k != 81
-        while k > 9 or n > 6553 or n == 6553 and k > 5
-        end
-        n = n * 10 + k
+        n = tenfold(n, k)
         put_(48 + k)
         k = key_()
     end
@@ -478,6 +487,126 @@ proc ask(first: word, count: byte, text: page)
         count -= 1
     end
     newline()
+end
+
+proc abs_(n: word): word
+    if n >= 32768
+        return 0 - n
+    end
+    return n
+end
+
+// The next character of a part, or a space behind it
+proc next_letter(): byte
+    if rest == 0
+        return 32
+    end
+    byte c = aim[spot]
+    rest -= 1
+    spot += 1
+    if spot == 0
+        aim += 1
+    end
+    return c
+end
+
+// Parts of arrays. They stop at what is no number, or one that does not fit.
+
+// Go to the first character of a part.
+proc first(first_: word, count: byte, text: page)
+    aim = text + (first_ shr 8)
+    spot = first_
+    rest = count
+    same = 1
+end
+
+// Compare the next character with this one. A part that is shorter goes on with spaces.
+proc letter(code: byte)
+    if next_letter() != code
+        same = 0
+    end
+end
+
+// Compare the rest with another part.
+proc second(first_: word, count: byte, text: page)
+    text += first_ shr 8
+    byte i = first_
+    while count != 0
+        letter(text[i])
+        i += 1
+        if i == 0
+            text += 1
+        end
+        count -= 1
+    end
+end
+
+proc same_(): byte
+    while rest != 0
+        letter(32)
+    end
+    return same
+end
+
+proc value(first_: word, count: byte, text: page): word
+    word n = 0
+    byte minus = 0
+    byte c = 0
+    first(first_, count, text)
+    repeat
+        c = next_letter()
+        while c == 32 and rest == 0
+        end
+    until c != 32
+    if c == 45
+        minus = 1
+        c = next_letter()
+    end
+    repeat
+        n = tenfold(n, c - 48)
+        c = next_letter()
+    until c == 32
+    while rest != 0
+        while next_letter() != 32
+        end
+    end
+    if minus != 0
+        while n > 32768
+        end
+        return 0 - n
+    end
+    return n
+end
+
+// Write a number to the end of a part, with spaces before it.
+proc tell(first_: word, count: byte, text: page, n: word, minus: byte)
+    if minus != 0
+        minus = n >= 32768
+        if minus != 0
+            n = 0 - n
+        end
+    end
+    first_ += count
+    byte c = 48
+    while c != 32 or count != 0
+        while c != 32 and count == 0
+        end
+        if c == 48
+            c += n mod 10
+            n = n / 10
+        end
+        first_ -= 1
+        count -= 1
+        page p = text + (first_ shr 8)
+        p[byte(first_)] = c
+        c = 32
+        if n != 0
+            c = 48
+        else if minus != 0
+            c = 45
+            minus = 0
+        end
+    end
 end
 
 proc main()

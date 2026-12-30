@@ -705,14 +705,24 @@ def explore(play_):
         rows = "".join(row.ljust(64)[44:59] for row in screen.text()[:15])
         return seeds[rows.replace("*", " ").replace("X", " ")]
 
-    wait, step = 12000, None
-    seed = started(wait)
-    while seed != SEED:
-        if step is None:
-            step = 400 / ((started(wait + 400) - seed) % 996)
-        # The shorter way round, so that a step too far leads back by one.
-        wait += ((SEED - seed + 498) % 996 - 498) * step
+    def apart(a, b):
+        """The shorter way from seed A to B, as the last one comes before the first."""
+        return (b - a + 498) % 996 - 498
+
+    # A program takes less time to count small seeds, so every try measures the speed.
+    before, wait = 12000, 12400
+    old, seed = started(before), started(wait)
+    step = 400 / ((seed - old) % 996)
+    for _ in range(30):
+        if seed == SEED:
+            break
+        before, old = wait, seed
+        wait += apart(seed, SEED) * step
         seed = started(wait)
+        if apart(old, seed):
+            step = abs((wait - before) / apart(old, seed))
+    else:
+        raise ValueError(f"no start of the maze gives {SEED}")
     ways = {16: []}
     queue = [16]
     for p in queue:

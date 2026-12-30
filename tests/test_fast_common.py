@@ -42,10 +42,8 @@ class Programs:
         if depth and pick < 0.6:
             return self.rng.choice(["-", "not "]) + self.expression(depth - 1)
         if depth and pick < 0.62:
-            word = self.rng.choice(["integer" if self.plain else "abs", "integer"])
+            word = self.rng.choice(["abs", "integer"])
             return f"{word}({self.expression(depth - 1)})"
-        if depth and pick < 0.645 and self.plain:
-            return self.element()
         if depth and pick < 0.64:
             return self.rng.choice(
                 [
@@ -87,11 +85,11 @@ class Programs:
 
     def statement(self, depth, loop):
         kind = self.rng.random()
-        if kind < 0.05 and self.plain:
+        if kind < 0.02:
             return [self.rng.choice(['line[4] = "NO"', "put line[b mod 4 : 3]"])]
         if kind < 0.04:
             return [f"line[4 : 6] = {self.expression()}"]
-        if kind < 0.05:
+        if kind < 0.05 and not self.plain:
             return [self.rng.choice(["output 12", "output 5"])]
         if kind < 0.06:
             return [f"s /= {self.rng.choice([-7, 2, 300])}"]
@@ -150,9 +148,6 @@ class Programs:
         )
         start = "line[4 : 6] = -17"
         tail = 'print w, " ", v, " ", b, " ", c, " ", s, line[4 : 5] == "0"\nfor n = 0 to 4\nwrite few[n], ",", wide[n], ","\nend'
-        if self.plain:
-            start = 'line[0] = "   -17"'
-            tail = tail.replace('line[4 : 5] == "0"', "line[4]")
         return "\n".join([head + "\n".join(procedure), "end", start, *main, tail])
 
 
