@@ -17,6 +17,7 @@ from .grammar import (
     with_sign,
 )
 from .library import Library, used
+from .modules import imported
 from .syntax import small, uncommented
 
 # The routine of an operator for fractions, and what fr_compare takes.
@@ -826,8 +827,14 @@ def prepare(spec, libraries):
     entry = spec["entry"]
     if not entry.endswith((".fast", ".fi")) or entry not in spec["files"]:
         return spec
+    # Other FAST files may be texts for the cassette, which stay as they are.
+    try:
+        own = imported(entry, spec["files"])
+    except ValueError:
+        # The linker names what is wrong with the imports.
+        return spec
     files = {
-        name: small(text) if name.endswith((".fast", ".fi")) else text
+        name: small(text) if name in own else text
         for name, text in spec["files"].items()
     }
     spec = dict(spec, files=files)
@@ -842,8 +849,8 @@ def prepare(spec, libraries):
         spec = dict(spec, checked=True)
     else:
         rows = [(line, i) for i, line in enumerate(text.splitlines(), 1)]
-        known, sources = {}, [t for f, t in files.items() if f.endswith(".fast")]
-        names = used(uncommented(line) for t in sources for line in t.splitlines())
+        known = {}
+        names = used(uncommented(line) for f in own for line in files[f].splitlines())
         if not names:
             return spec
     code, origins, more = with_library(rows, names, library)

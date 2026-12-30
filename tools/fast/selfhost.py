@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .cassette import programs, unpack, zones
 from .projects import build, check
-from .syntax import character, uncommented
+from .syntax import in_display_codes
 from .monitor import monitor
 from .trace import difference
 
@@ -95,18 +95,8 @@ def machine(*actions):
 
 
 def source_zones(text):
-    """A source on tape. Its texts are in the codes of the display."""
-
-    def line(row):
-        code = uncommented(row)
-        shown = re.sub(
-            '"[^"]*"',
-            lambda m: '"' + "".join(chr(character(c)) for c in m[0][1:-1]) + '"',
-            code,
-        )
-        return shown + row[len(code) :]
-
-    return zones("\n".join(map(line, text.split("\n"))))
+    """A source on tape"""
+    return zones(in_display_codes(text))
 
 
 def input_tape(text, by=1):
@@ -241,6 +231,25 @@ def compile_and_run(text, seed=1, execute=True, by=1, kib=KIB):
                 result=ram.read_bytes()[RESULT],
             )
         return result
+
+
+def two_cassettes(source, answer=YES, seed=1, by=1, kib=KIB):
+    """Compile the first source of a cassette that does not hold the compiler.
+
+    The Iskra asks for that cassette and then for its own again. With NO the program lands
+    behind the compiler. Return the runs and the cassette with the program.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        compiler, tape = Path(folder, "compiler"), Path(folder, "tape")
+        compiler.write_bytes(generation(by))
+        tape.write_bytes(source)
+        actions = [f"kib={kib}", f"insert={compiler}", f"power={seed}", "run"]
+        actions += [f"insert={tape}", f"key={YES}", "run"]
+        actions += [f"insert={compiler}", f"key={YES}", "run"]
+        actions += ["insert="] if answer == YES else []
+        actions += [f"key={answer}", "run", f"save={tape}"]
+        actions += ["reset", "run"] if answer == YES else []
+        return machine(*actions), tape.read_bytes()
 
 
 def one_cassette(text, seed=1, by=1, kib=KIB):

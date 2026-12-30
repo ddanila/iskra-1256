@@ -1,4 +1,4 @@
-module slot_live #(parameter CHECK_CARD=0);
+module slot_live #(parameter CHECK_CARD=0, FIRMWARE="p7");
     reg clk=0,clear=0,commit=0,sample=0;
     wire [14:0] pc;
     wire [7:0] dev,cmd,out_byte,rgm;
@@ -14,14 +14,14 @@ module slot_live #(parameter CHECK_CARD=0);
     wire board_reply_n;
     reg [7:0] held;
     if(CHECK_CARD) begin: matched
-        p7_card board(board_clk,clear,call_n,~pc,board_data_n,board_reply_n);
+        p7_card #(.FIRMWARE(FIRMWARE)) board(board_clk,clear,call_n,~pc,board_data_n,board_reply_n);
     end
     task cycles(input integer count);
         repeat(count) begin board_clk=1; #1; board_clk=0; #1; end
     endtask
     p7_slot slot(sample,clear,call_n,~pc,index,value,store,firmware,readback,selected);
     integer writes=0,reads=0,retired=0,pos=0,zone=0,calls=0,steps=0;
-    integer i,j,k,keys=0,fd,stop,limit,bytecount;
+    integer i,j,k,keys=0,fd,stop,halt,limit,bytecount;
     integer clocks=0,load_clocks=0;
     reg started=0,contact=0,down=0;
     reg [6:0] sw;
@@ -47,7 +47,7 @@ module slot_live #(parameter CHECK_CARD=0);
         .data(data),.pin14(4'he),.address(pc),.rgm(rgm),.ready(1'b1),
         .io_ready(1'b1),.io_answer(drive || answered),.key_request(key_request),
         .io_pending(io_pending),.io_device(dev),.io_command(cmd),.io_output(out_byte),
-        .edge_events(ev),.io_status(drive ? 4'd2 : status),.io_data(drive ? tape[pos] : reply),
+        .edge_events(ev),.io_status(drive ? (empty && cmd!=0 ? 4'd1 : 4'd2) : status),.io_data(drive ? tape[pos] : reply),
         .io_mask(drive ? (cmd==13 ? 8'hff : 8'h00) : mask),
         .rom_valid(1'b1),.carry225(1'bx),.read_mode(2'd2),.hold_cpu(hold_cpu));
 
@@ -86,20 +86,25 @@ module slot_live #(parameter CHECK_CARD=0);
         end
     endtask
     string file;
-    reg [7:0] keys_in[0:7];
+    // Contacts that make the firmware show a 5, up to one that is not there.
+    reg [7:0] keys_in[0:31];
+    // The drive answers, but has no zone to read.
+    wire empty=file=="empty";
     reg got_five=0;
     reg [14:0] last;
     initial begin
         if(!$value$plusargs("file=%s",file)) file="grid";
         if(!$value$plusargs("stop=%h",stop)) stop=65535;
+        if(!$value$plusargs("halt=%h",halt)) $fatal(1,"no halt");
         if(!$value$plusargs("limit=%d",limit)) limit=300000000;
         $readmemh("build/slot/monitor.hex",boot);
-        $readmemh({"build/slot/",file,".hex"},tape);
+        if(!empty) $readmemh({"build/slot/",file,".hex"},tape);
         $readmemh("build/slot/expected.hex",expected);
         $readmemh("build/slot/palette.hex",palette);
-        $readmemh("build/slot/p7.hex",stock);
-        $readmemh("build/slot/valid.hex",valid);
-        keys_in[0]=2; keys_in[1]=12; keys_in[2]=3; keys_in[3]=33; keys_in[4]=58; keys_in[5]=0; keys_in[6]=0; keys_in[7]=81;
+        $readmemh({"build/slot/",FIRMWARE,".hex"},stock);
+        $readmemh({"build/slot/",FIRMWARE,"-valid.hex"},valid);
+        for(i=0;i<32;i=i+1) keys_in[i]=255;
+        $readmemh({"build/slot/",FIRMWARE,"-keys.hex"},keys_in);
         #2; clear=1; #3; clear=0; #3;
         if(file=="calls") for(i=1664;i<1792;i=i+1) boot[i]=8'h3b;
         repeat(limit) begin
@@ -140,7 +145,7 @@ module slot_live #(parameter CHECK_CARD=0);
                     $display("PASS loaded %0d bytes in %0d instructions %0d steps %0d calls",writes,retired,steps,calls);
                     $fflush();
                 end
-                if(!firmware && pc==15'h00ba && pc!=stop) $fatal(1,"loader rejected");
+                if(!firmware && pc==halt && pc!=stop) $fatal(1,"loader rejected");
                 if(pc==stop) begin
                     if(file=="patch" && (code[8191]!==42 || writes!=257 || slot.state!=0 || reads!=257))
                         $fatal(1,"guest patch");
@@ -153,17 +158,17 @@ module slot_live #(parameter CHECK_CARD=0);
             end
             if(io_pending && drive) case(cmd)
                 0: ;
-                12: begin if(zone>=33 || pos!=zone*256) $fatal(1,"zone"); zone=zone+1; end
+                12: if(!empty) begin if(zone>=33 || pos!=zone*256) $fatal(1,"zone"); zone=zone+1; end
                 13: if(pos>=zone*256) $fatal(1,"overrun");
                 default: $fatal(1,"command %h",cmd);
             endcase
             if(io_pending && firmware && $test$plusargs("trace")) $display("io %h %h %h %h %b",last,dev,cmd,status,armed);
             if(io_pending && firmware && dev==5 && cmd==9) begin
                 $display("CRT %02h",out_byte);
-                if(keys==8 && out_byte==8'h35) got_five=1;
+                if(keys_in[keys]==255 && out_byte==8'h35) got_five=1;
             end
             if(armed && ((io_pending && dev==1 && cmd==4) ||
-                (firmware && dut.gate && data==8'h28 && (pc==15'h183a || pc==15'h02ba)))) begin
+                (firmware && FIRMWARE=="p7" && dut.gate && data==8'h28 && (pc==15'h183a || pc==15'h02ba)))) begin
                 if(!firmware) begin
                     if(file=="grid") begin
                         frame();
@@ -172,8 +177,8 @@ module slot_live #(parameter CHECK_CARD=0);
                     press(82);
                 end else begin
                     $display("stock poll %h",last);
-                    if(keys==0 && last!=15'h183a) $fatal(1,"stock entry %h",last);
-                    if(keys==8) begin if(!got_five || last!=15'h183a) $fatal(1,"wrong calculator result"); $display("PASS firmware calculator"); $finish; end
+                    if(FIRMWARE=="p7" && keys==0 && last!=15'h183a) $fatal(1,"stock entry %h",last);
+                    if(keys_in[keys]==255) begin if(!got_five || (FIRMWARE=="p7" && last!=15'h183a)) $fatal(1,"wrong calculator result"); $display("PASS firmware calculator"); $finish; end
                     else begin press(keys_in[keys]+1); keys=keys+1; end
                 end
             end

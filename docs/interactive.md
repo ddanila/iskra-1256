@@ -172,7 +172,7 @@ have 1 there and those from before `device` and `output` have 2, and `load` pass
 #### A listing on tape
 
 `<LINE>"LIFE"` records the program as the text of a [native](fast.md#language) one, which a
-compiler can read. It begins at the present place of the tape and says `OK`.
+compiler can read, [the one on the Iskra](unharvard.md#from-the-keyboard-to-a-program) as well. It begins at the present place of the tape and says `OK`.
 
 ```text
 // LIFE

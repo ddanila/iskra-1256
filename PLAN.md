@@ -44,7 +44,7 @@ results under the same conditions as [the П7 programs](docs/chess.md#how-strong
 The games, the two surveys, the chemistry workbooks and Izluchatel are
 [ported](docs/interactive.md#ports-of-п7-programs), and so is the crane, which uses
 [external devices](docs/interactive.md#the-printer-and-other-devices). Every feature of П7 that the
-listings use now has a counterpart. About a kilobyte of ROM is free for an addition.
+listings use now has a counterpart. About half a kilobyte of ROM is free for an addition.
 The surveys and workbooks could print on paper too.
 
 Every common program must give the same results when typed and compiled. Give each
@@ -61,7 +61,8 @@ slowdowns in existing integer programs.
 The compiler for a [part of FAST](docs/unharvard.md#compile-fast-on-the-iskra) compiles
 its own source on the simulated Iskra and reproduces itself byte for byte, on the circuit
 model too. It needs the UnHarvard card with 8 KiB of program RAM and 32 KiB of data RAM.
-It also compiles what FAST Interactive writes to tape as a listing. `long`, `fixed`,
+With FAST Interactive on the card a program goes [from the keyboard to machine
+code](docs/unharvard.md#from-the-keyboard-to-a-program) on one Iskra. `long`, `fixed`,
 fractions, comparing texts and records are missing.
 
 ## Standard of evidence

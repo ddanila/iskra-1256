@@ -33,7 +33,8 @@ From power-on to a running program:
 1. The processor starts at $0000 as usual and finds the card's monitor there
    instead of П7.
 2. The monitor reads the header from cassette without waiting for a key.
-   It stops if the drive does not answer or the header is wrong.
+   If no drive answers or there is nothing to read, it switches to the
+   [firmware that the card holds](#the-firmware-on-the-card). It stops if the header is wrong.
 3. It sends each program byte to the card with two tokens, reads it back with
    a third and adds it to a checksum. Data RAM holds only the current byte
    and the counters.
@@ -43,13 +44,18 @@ From power-on to a running program:
 
 The program then drives the screen and keyboard itself, without П7. СБРОС
 enters $0100, where the monitor starts loading from the cassette again.
-Software can also switch the card to its copy of П7. That lasts until the power
-is turned off, and program RAM is lost at the same moment.
 
-| Program address | With the monitor | After switching to П7 |
+### The firmware on the card
+
+The card also has 16 KiB for the program that the machine would run without a cassette,
+either a copy of П7 or [FAST Interactive](interactive.md). It starts if there is nothing to
+load, and software can switch to it as well. That lasts until the power is turned off, and
+program RAM is lost at the same moment.
+
+| Program address | With the monitor | After switching to the firmware |
 |---|---|---|
-| $0000–1FFF | Monitor. $0780–07FF answers tokens | П7 |
-| $2000–3FFF | Program RAM | П7 |
+| $0000–1FFF | Monitor. $0780–07FF answers tokens | Firmware |
+| $2000–3FFF | Program RAM | Firmware |
 
 ## Build a program
 
@@ -94,7 +100,8 @@ compiler has five [segments](fast.md#segments), as it is longer than the card. T
 programs that it makes run with 4 KiB unless their arrays need more.
 
 1. The Iskra starts cold with a cassette that holds the
-   [compiler](../examples/fast/self/compiler.fast) and behind it the source.
+   [compiler](../examples/fast/self/compiler.fast). The source is behind it or on a
+   [cassette of its own](#from-the-keyboard-to-a-program).
 2. The first segment puts the words of the language into data RAM, and the monitor loads
    the second one.
 3. The second segment reads the source zone by zone and checks names, types and blocks. It
@@ -115,6 +122,25 @@ programs that it makes run with 4 KiB unless their arrays need more.
    whatever follows there**. Then the tape winds to its start, the compiler skips itself
    and the source, and the program starts by itself.
 
+### From the keyboard to a program
+
+With [FAST Interactive on the card](#the-firmware-on-the-card) one Iskra does everything:
+
+1. Turn the power on with an empty drive. FAST Interactive starts. Type a program and try it
+   with RUN.
+2. Put in a blank cassette and write the program to it with
+   [`<LINE>"NAME"`](interactive.md#a-listing-on-tape).
+3. Turn the power off. Put in the cassette with the compiler and turn the power on again.
+4. The compiler finds no source behind itself and shows `SOURCE TAPE`. Put in the cassette
+   with the listing and press a key.
+5. When it has read the listing it shows `COMPILER TAPE`. Put its cassette in again, as four
+   segments are still to come, and press a key.
+6. At `NEW TAPE Y/N` put in a blank cassette and press a key. After `OK` press СБРОС, and the
+   program runs.
+
+With `N` at the end the program goes behind the compiler, on the compiler's cassette. The
+[test](../tests/test_fast_route.py) does all of it on one simulated machine, key by key.
+
 A program ends at $2002 with the result of `main` in B0. To compile another source and
 keep the cassettes:
 
@@ -126,13 +152,16 @@ python3 -m tools.fast.selfhost examples/fast/self/gcd.fast -o build/fast/self
 The lab shows the size of the program that the Iskra records. Put the compiler's own source
 behind it, and the lab can start the new compiler with the same source and compare the
 two generations.
+A program that you type goes there from
+[FAST Interactive](https://ddanila.github.io/dac/iskra-1256.html?mode=interactive&program=multiply#route).
 
 ### The language it knows
 
 This is a part of [native FAST](fast.md#native-programs). The Python compiler accepts the
 same source with the same result. The part is large enough for what FAST Interactive
 [writes to tape as a listing](interactive.md#a-listing-on-tape), so **a program can be
-typed, run, listed and compiled without a modern computer**. The
+[typed, run, listed and compiled](#from-the-keyboard-to-a-program) without a modern
+computer**. The
 [test of that way](../tests/test_fast_route.py) takes every example and every
 [ported game](interactive.md#ports-of-п7-programs) without fractions from the listing to the card. Each
 shows the same screens as the program that was typed. The one example that compares texts is
@@ -200,8 +229,8 @@ source may have about 280 short statements like `a += 1`.
 An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and
 the line. Code 2 stands for a statement with more than 253 bytes of code, 4 also for a
 program that is too long, 6 also for a missing `return` or a wrong number of arguments,
-12 also for a name that is a word of the language, and 16 for a tape that ends before the
-source does. **One mistake stays unnoticed** that the Python compiler finds: more than
+12 also for a name that is a word of the language, and 16 for a tape without a source or
+one that ends before the source does. **One mistake stays unnoticed** that the Python compiler finds: more than
 16 nested calls. An index that turns out to be outside a string or an array of several
 pages stops the program, and so does a division by zero.
 
@@ -241,13 +270,13 @@ over in ACC, so that the procedure stores it once for all its callers.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 127.1 KB |
-| Segments by the Python compiler | 823, 7,951, 7,878, 2,876 and 8,046 bytes |
-| Segments by the Iskra | 1,288, 7,559, 7,388, 3,485 and 7,863 bytes |
-| Data RAM written | 31,430 bytes |
+| Source | 127.9 KB |
+| Segments by the Python compiler | 825, 7,835, 7,568, 2,876 and 8,096 bytes |
+| Segments by the Iskra | 1,296, 7,349, 7,613, 3,485 and 8,094 bytes |
+| Data RAM written | 31,397 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 420 s of processor time |
-| Zones read and recorded | 731 and 115 |
+| From power-on to `OK` | 460 s of processor time |
+| Zones read and recorded | 728 and 116 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
@@ -255,8 +284,8 @@ zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
 language, with two generations of the compiler and with the Python compiler. They check
-segments, the errors, the limits, incomplete tapes, the tokens of the library and the way with
-one cassette. RAM holds random bytes at power-on.
+segments, the errors, the limits, incomplete tapes, the tokens of the library and the ways with
+one cassette and with a source on another one. RAM holds random bytes at power-on.
 
 The [circuit model](circuit-boot.md) repeats the way with one cassette for GCD, from
 power-on to its result. It reads, compiles, takes the key, records, rewinds and starts the
@@ -305,7 +334,8 @@ zero-padded. The checksum covers the padded payload.
 
 The [bootstrap](../tools/fast/monitor.py) checks
 the header, issues two tokens per byte and sums the actual F5 readback.
-A failure locks and stops before dispatch. The additive checksum can
+A failure locks and stops before dispatch. Only a drive without a first zone leads to the
+firmware, with the same tokens as above. The additive checksum can
 miss compensating errors. Only read initialized bytes and execute
 within the loaded region. Uninitialized block RAM is unspecified.
 The functional CPU stops on an uninitialized fetch or lookup.
@@ -327,6 +357,7 @@ The separate targets below need fewer tools.
   entry. The live CPU loads 32 zones with all 256 byte values in
   each zone. It also loads the FAST example, changes the operand at
   $203F in a separate guest, executes that operand and rejects a corrupt tape.
+  With an empty drive and FAST Interactive on the card it types a program and runs it.
 * `make adapter-mandelbrot` first runs the unmodified FAST application
   through the functional CPU. It then adds a guest display call and
   executes the entire program through the [RTL CPU](../cosim/slot_live.sv)

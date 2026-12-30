@@ -2,13 +2,14 @@
 // a non-inverting open-drain driver. 24 MHz local oscillator assumed.
 // Require two synchronizer stages and agreement on the address.
 // Configuration and oscillator must be stable before first CPU call.
-module p7_card(input clock, power, call_n, input [14:0] address_n,
+// FIRMWARE is what the card holds beside the monitor.
+module p7_card #(parameter FIRMWARE="p7") (input clock, power, call_n, input [14:0] address_n,
                output [7:0] data_n, output reply_n);
     reg [7:0] monitor[0:8191],rom[0:16383],present[0:16383],ram[0:8191];
     initial begin
         $readmemh("build/slot/monitor.hex",monitor);
-        $readmemh("build/slot/p7.hex",rom);
-        $readmemh("build/slot/valid.hex",present);
+        $readmemh({"build/slot/",FIRMWARE,".hex"},rom);
+        $readmemh({"build/slot/",FIRMWARE,"-valid.hex"},present);
     end
     reg [14:0] pins,previous;
     reg [1:0] sync;

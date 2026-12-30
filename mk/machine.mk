@@ -632,6 +632,11 @@ $(SLOT)/board/Vslot_live: $(SLOT_CPU)
 	mkdir -p $(SLOT)
 	verilator $(SLOT_FLAGS) -GCHECK_CARD=1 --Mdir $(SLOT)/board $^ >$(SLOT)/board-build.log 2>&1 || { tail -40 $(SLOT)/board-build.log; exit 1; }
 
+# The same board with FAST Interactive in place of its copy of П7
+$(SLOT)/interactive/Vslot_live: $(SLOT_CPU)
+	mkdir -p $(SLOT)
+	verilator $(SLOT_FLAGS) -GCHECK_CARD=1 '-GFIRMWARE="interactive"' --Mdir $(SLOT)/interactive $^ >$(SLOT)/interactive-build.log 2>&1 || { tail -40 $(SLOT)/interactive-build.log; exit 1; }
+
 # The whole way of a program through the compiler on the Iskra, with 2 or 8 boards of RAM.
 $(SLOT)/card2/Vcard_live $(SLOT)/card8/Vcard_live: $(wildcard rtl/*.sv) cosim/boot_devices.sv cosim/card_live.sv
 	mkdir -p $(SLOT)
@@ -640,8 +645,8 @@ $(SLOT)/card2/Vcard_live $(SLOT)/card8/Vcard_live: $(wildcard rtl/*.sv) cosim/bo
 adapter-channel: slot-check build/bosgi/masks.hex $(SLOT)/cpu/Vslot_live
 	$(PYTHON) -m tools.slot calls
 
-adapter-8k: slot-check build/bosgi/masks.hex $(SLOT)/board/Vslot_live
-	$(PYTHON) -m tools.slot bulk patch self bad
+adapter-8k: slot-check build/bosgi/masks.hex $(SLOT)/board/Vslot_live $(SLOT)/interactive/Vslot_live
+	$(PYTHON) -m tools.slot bulk patch self bad empty
 
 adapter-mandelbrot: slot-images build/bosgi/masks.hex $(SLOT)/cpu/Vslot_live
 	$(PYTHON) -m tools.slot grid

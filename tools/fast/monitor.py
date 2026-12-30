@@ -6,6 +6,9 @@ def monitor():
 
     It changes only cells that FAST keeps no variable in, so that the variables of a
     program survive while its next segment is loaded: A6, A7 and 00-03.
+
+    If there is no zone to read, the firmware of the card starts. A zone that is no
+    header stops the monitor.
     """
     check = "".join(f"CALL getbyte\nXORI {n}\nBNW1 rejected\n" for n in MAGIC)
     return f"""ANDI 0
@@ -14,8 +17,11 @@ XCHG
 ANDI 0
 IO
 XORI 2
-BNW1 rejected
-CALL begin
+BNW1 nothing
+ADDI 12
+IO
+XORI 2
+BNW1 nothing
 {check}
 CALL getbyte
 ST [$00]
@@ -90,6 +96,9 @@ rejected: ANDI 0
 ADDI $F3
 CALL token
 halt: JMP halt
+nothing: ANDI 0
+DISPATCH 2
+.byte restart & 255
 begin:
 ADDI 12
 IO

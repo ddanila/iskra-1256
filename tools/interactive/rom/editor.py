@@ -61,11 +61,13 @@ def routines():
 set seed 1
 set seed2
 set sign
+set mute
 go prompt""",
     )
     yield (
         "erase",
-        f"""page 2
+        f"""CALL forget
+page 2
 set A1
 clear:
 set [A1]
@@ -126,6 +128,7 @@ long:
 CALL key
 ne B0 81 long
 set err 2
+set immediate 1
 go report
 finish:
 page 0

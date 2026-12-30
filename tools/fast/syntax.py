@@ -131,6 +131,23 @@ def uncommented(line):
     return line
 
 
+def in_display_codes(source):
+    """A source as a compiler on the Iskra reads it, with its texts in display codes."""
+
+    def line(row):
+        code = uncommented(row)
+        return (
+            re.sub(
+                '"([^"]*)"',
+                lambda m: '"' + "".join(chr(character(c)) for c in m[1]) + '"',
+                code,
+            )
+            + row[len(code) :]
+        )
+
+    return "\n".join(map(line, source.split("\n")))
+
+
 def small(source):
     """A source in capital letters, as FAST Interactive writes it, in small ones."""
     lines = source.splitlines()

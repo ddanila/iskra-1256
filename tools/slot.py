@@ -12,6 +12,8 @@ from .fast.monitor import monitor, PALETTE
 from .fast.cassette import cassette
 from .fast.mandelbrot import grid
 from .fast.runtime import execute
+from .interactive.rom import build as interactive
+from .interactive.rom.machine import contacts
 
 OUT = Path("build/slot")
 SRC = Path("examples/fast")
@@ -83,10 +85,17 @@ def generate():
         "calls.asm", {"calls.asm": ".org $2000\n" + instructions + "done: JMP done\n"}
     )
     hexfile("calls", calls["debug"]["tape"])
-    for name in ("p7", "valid"):
-        data = Path("build/functional/" + name + ".bin").read_bytes()
-        assert len(data) == 16384
+    # What the card can hold beside the monitor, and keys that make it show a 5.
+    stock = [
+        Path(f"build/functional/{name}.bin").read_bytes() for name in ("p7", "valid")
+    ]
+    keys = 2, 12, 3, 33, 58, 0, 0, 81
+    own = interactive()[1][:2], contacts("print 2 + 3\n<RUN>")
+    for name, (data, valid), pressed in (("p7", stock, keys), ("interactive", *own)):
+        assert len(data) == len(valid) == 16384
         hexfile(name, data)
+        hexfile(name + "-valid", valid)
+        hexfile(name + "-keys", pressed)
     stats.update(
         bytes=r["link"]["capacity"] - r["link"]["free"],
         zones=len(d["tape"]) // 256,
@@ -130,10 +139,14 @@ def raster():
     print("PASS 512 escape counts, 1024 characters and 16384 glyph rows")
 
 
+BOARDS = dict.fromkeys(("return", "patch", "bad", "self", "bulk"), "board")
+BOARDS["empty"] = "interactive"
+
+
 def run(case):
     stats = json.loads((OUT / "stats.json").read_text())
-    folder = "board" if case in ("return", "patch", "bad", "self", "bulk") else "cpu"
-    args = [OUT / folder / "Vslot_live", f"+file={case}"]
+    folder = BOARDS.get(case, "cpu")
+    args = [OUT / folder / "Vslot_live", f"+file={case}", f"+halt={stats['bad']:x}"]
     if case != "grid":
         args.append(f"+limit={8000000 if case == 'bulk' else 4000000}")
     if case in ("patch", "bad", "calls", "self", "bulk"):
@@ -157,6 +170,10 @@ def verify(case, text):
         if case == "grid":
             assert "PASS CRT" in text
             raster()
+    elif case == "empty":
+        assert "PASS firmware calculator" in text
+        crt = re.findall(r"^CRT (..)", text, re.M)
+        assert bytes.fromhex("".join(crt)) == b"5\r\n"
     elif case == "calls":
         assert re.findall("EXEC (....)", text) == [
             "06f1",
@@ -195,7 +212,7 @@ def report():
         for k in ("DP16KD", "LUT4", "TRELLIS_FF")
     }
     evidence = []
-    for case in ("calls", "bad", "bulk", "patch", "self", "return", "grid"):
+    for case in ("calls", "bad", "bulk", "patch", "self", "empty", "return", "grid"):
         log = (OUT / (case + ".log")).read_text()
         verify(case, log)
         evidence.append(

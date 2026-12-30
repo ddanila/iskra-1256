@@ -149,6 +149,9 @@ byte line = 1
 byte hundreds = 0
 // The size of the source.
 word zones = 0
+// 1 if there may be no zone. Then it seems to be that of a program.
+byte missing = 0
+table questions = "NEW TAPE Y/N", 0, "SOURCE TAPE", 13, 10, 0, "COMPILER TAPE", 13, 10, 0
 // The page of the tokens that nobody has read yet
 page bound = 0
 
@@ -196,11 +199,30 @@ proc next_line()
     end
 end
 
+// Show the text that begins there, wait for a key and give its contact.
+proc ask(place_: byte): byte
+    while questions[place_] != 0
+        send(questions[place_])
+        place_ += 1
+    end
+    xchg(1)
+    io(0)
+    io(2)
+    io(13)
+    while io(4) != 2
+    end
+    return xchg(0)
+end
+
 // Read a zone at once, as the monitor does.
 proc load()
     xchg(8)
     io(0)
     if io(12) != 2
+        if missing != 0
+            zone[4] = 1
+            return
+        end
         fail(16)
     end
     for i = 0 to 255
@@ -448,13 +470,6 @@ const row_rank = 32
 const row_name = 64
 const row_count = 96
 const row_kind = 128
-// The blocks that are open, behind a 0. With 128 more one ends together with the block
-// around it, as after ELSE IF.
-const row_block = 160
-byte blocks = 0
-// 1 from PROC to its END
-byte open_ = 0
-
 // Kinds of variables: 0 for a byte, 1 for a word, 2 for BOOL and 4 for a page, and 16 more
 // for one with a sign. Operands have the same, where 1 stands for all that may exceed a
 // byte and 4 for nothing. A number has 8 more.
@@ -497,7 +512,10 @@ end
 // Capital letters count as small ones.
 proc letter(): byte
     byte small_ = c or 32
-    return small_ >= 97 and small_ < 123
+    if small_ >= 97 and small_ < 123
+        return 1
+    end
+    return 0
 end
 
 proc digit(): byte
@@ -611,16 +629,18 @@ proc new_name()
     skip()
     read_word()
     if fresh == 0
-        // What has the same name elsewhere is hidden, if it is no word of a statement or an
-        // operator. Outside the procedures a word is forgotten.
-        if own != 0 or found < t_clear or found > t_length and inside == 0
+        // What has the same name elsewhere is hidden, if it is no word that FAST Interactive
+        // knows as well. Outside the procedures only a word can be hidden, and is forgotten.
+        byte word_ = 0
+        if found == t_clear or found == t_append or found == t_length
+            word_ = 1
+        else if inside == 0 or found < t_constant or found == t_not
             fail(12)
         end
-        byte known_ = found == t_procedure or found == t_constant or found == t_wide_constant
-        if inside == 0 and known_ != 0
+        if own != 0
             fail(12)
         end
-        if found > t_append and found < t_length and found != t_say and known_ == 0
+        if found > t_wide_constant and found < t_procedure
             fail(12)
         end
         if inside == 0
@@ -1611,10 +1631,6 @@ end
 
 // The last procedure ends. Note how many variables it has, and forget their names.
 proc leave_names()
-    if open_ != 0
-        // Its END is missing.
-        fail(5)
-    end
     if inside != 0
         if variable_ > v_library
             fail(13)
@@ -1664,7 +1680,6 @@ proc procedure()
     leave_names()
     local = variable_
     inside = 1
-    open_ = 1
     gp = np
     gi = ni
     skip()
@@ -1970,61 +1985,19 @@ proc say(what: byte)
     end
     byte wide = kind and 1
     out2(t_set + wide, found)
-    byte signed = 0
-    if kind >= 16
-        signed = 1
-    end
     if what == 5
         open_call(p_number)
+        // Whether it has a sign
+        byte signed = 0
+        if kind >= 16
+            signed = 1
+        end
         out2(t_digits + signed, t_argument)
         out(t_wide_call)
     else
         // POLL, or KEY
         open_call(p_poll + 7 - what)
         out(t_call)
-    end
-end
-
-proc push_block(name: byte)
-    blocks += 1
-    if blocks == 17
-        fail(8)
-    end
-    stack[row_block + blocks] = name
-end
-
-// Does the statement fit the block around it?
-proc check_block(name: byte)
-    byte inner = stack[row_block + blocks]
-    if name == t_else
-        if (inner and 127) != t_if
-            fail(5)
-        end
-        stack[row_block + blocks] = inner + 1
-    else if name == t_until
-        if inner != t_repeat
-            fail(5)
-        end
-        blocks -= 1
-    else if name == t_end
-        if inner == t_repeat
-            fail(5)
-        end
-        if blocks == 0
-            open_ = 0
-            return
-        end
-        while inner >= 128
-            blocks -= 1
-            inner = stack[row_block + blocks]
-        end
-        blocks -= 1
-        if inner == t_for
-            // This one has two places, because the third segment makes two blocks of it.
-            blocks -= 1
-        end
-    else if name >= t_if and name <= t_repeat
-        push_block(name)
     end
 end
 
@@ -2053,7 +2026,7 @@ proc statement()
         new_variable(name)
         return
     end
-    if open_ == 0
+    if inside == 0
         fail(6)
     end
     if name == t_poll and c != 40
@@ -2102,14 +2075,11 @@ proc statement()
         out2(t_line, t_digits)
         wanted(41)
     else if name == t_for
-        push_block(t_for)
-        push_block(t_for)
         count_loop()
     else
         if name == t_end
             closed = 1
         end
-        check_block(name)
         out(name)
         if name == t_if or name == t_while or name == t_until
             condition()
@@ -2120,7 +2090,6 @@ proc statement()
                 if found != t_if
                     fail(1)
                 end
-                push_block(t_if + 128)
                 out(t_if)
                 condition()
             end
@@ -2183,14 +2152,32 @@ proc main()
     for i = 1 to 3
         skip_program()
     end
-    stack[row_block] = 0
-    advance()
+    // The source follows, or it is on a cassette of its own. A program has its version in
+    // the place of this character.
+    byte apart = 0
+    missing = 1
+    load()
+    missing = 0
+    if zone[4] == 1
+        apart = 1
+        ask(13)
+        rewind_()
+        load()
+    end
+    ahead = zone[0]
+    next_c = 1
+    zones = 1
     advance()
     while c != 0
         read_line()
     end
     complete_()
     out(0)
+    if apart != 0
+        // No source is in the way of the new program.
+        zones = 0
+        ask(27)
+    end
     // Start that segment.
     rewind_()
     skip_program()
@@ -2270,8 +2257,13 @@ byte used = 0
 
 // What makes a word of a byte with a sign: XOR 128 makes 0 to 255 of -128 to 127, and
 // - 128 follows. The same with half the range of a word more. Then a word that moves.
-// Blocks that are open. A FOR loop has the counter, its kind, and the number of tokens
-// that stand for the limit, which are the last ones.
+// Blocks that are open. A FOR loop has two places, because it becomes two blocks. The upper
+// one has the counter, its kind, and the number of tokens that stand for the limit, which are
+// the last ones. With CHAINED more a block ends together with the one around it.
+const chained = 32
+byte chain = 0
+// 1 from PROC to its END
+byte open_ = 0
 byte blocks = 0
 const row_kind = 32
 const row_extent = 64
@@ -2536,7 +2528,14 @@ proc greatest(op: byte): word
     end
     if op == t_times
         if highs[left] + highs[right] == 0
-            return word(lows[left]) * lows[right]
+            // An operator for this would take ten times the code.
+            byte n_ = b
+            b = 0
+            while n_ != 0
+                b += a
+                n_ -= 1
+            end
+            return b
         end
         return 65535
     end
@@ -2620,7 +2619,7 @@ proc measure()
             end
         end
     end
-    if signs[node] != 0 and most >= 32768
+    if signs[node] != 0 and most > 32767
         minus = 1
     end
     lows[node] = most
@@ -2630,7 +2629,10 @@ end
 
 // Does the value fit a byte?
 proc is_small(i: byte): byte
-    return highs[i] + below[i] == 0
+    if highs[i] + below[i] == 0
+        return 1
+    end
+    return 0
 end
 
 // Give the operands of the node what they need, and find what has to follow it.
@@ -2870,6 +2872,7 @@ end
 
 // The facts about the next segment begin with those about the common part.
 proc segment_()
+    outside()
     if own != 0
         out(t_library)
     end
@@ -2977,11 +2980,20 @@ proc begin_zone()
 end
 
 proc push_block(name: byte)
-    if blocks == 32
+    if blocks == 16
         fail(8)
     end
     stack[blocks] = name
     blocks += 1
+end
+
+// Close the innermost block. The result is 0 if none is open.
+proc pop_block(): byte
+    if blocks == 0
+        return 0
+    end
+    blocks -= 1
+    return stack[blocks]
 end
 
 // A loop from A to B becomes IF and REPEAT.
@@ -3006,6 +3018,7 @@ proc count_loop()
     next()
     zone[0] = t_set + (kind and 1)
     zone[1] = name
+    push_block(t_for)
     byte block = blocks
     push_block(name)
     stack[block + row_kind] = kind
@@ -3048,16 +3061,8 @@ proc count_loop()
     begin_zone()
 end
 
-// A block ends. The last turn of a FOR loop is the one with both equal.
-proc end_block(): byte
-    if blocks == 0 or from == zone
-        return 0
-    end
-    blocks -= 1
-    byte name = stack[blocks]
-    if name == 0
-        return 0
-    end
+// The last turn of a FOR loop is the one with both equal.
+proc end_loop(name: byte)
     next()
     zi = 0
     into(t_until)
@@ -3067,7 +3072,51 @@ proc end_block(): byte
     join()
     into(t_end)
     begin_zone()
-    return 1
+    blocks -= 1
+end
+
+// No procedure may be open here.
+proc outside()
+    if open_ != 0
+        fail(5)
+    end
+end
+
+// Does the statement fit the blocks around it? The result is 1 if others take its place.
+proc check_block(op: byte): byte
+    byte inner = 0
+    if op == t_if or op == t_while or op == t_repeat
+        push_block(op + chain)
+        chain = 0
+    else if op == t_else
+        inner = pop_block()
+        if inner != t_if and inner != t_if + chained
+            fail(5)
+        end
+        push_block(inner + 1)
+    else if op == t_until
+        if pop_block() != t_repeat
+            fail(5)
+        end
+    else if op == t_end
+        repeat
+            inner = pop_block()
+        until inner < chained or inner >= t_variables
+        if inner == t_repeat
+            fail(5)
+        end
+        if inner >= t_variables
+            end_loop(inner)
+            return 1
+        end
+        if inner == 0
+            if open_ == 0
+                fail(6)
+            end
+            open_ = 0
+        end
+    end
+    return 0
 end
 
 // PUT gets the elements of a table one by one.
@@ -3110,6 +3159,11 @@ end
 // Settle a statement. The result is 1 if a line may end behind it.
 proc statement(): byte
     byte op = t
+    if from != zone
+        if check_block(op) != 0
+            return 0
+        end
+    end
     if op == t_set or op == t_wide_set
         copy(2)
         expression(op - t_set)
@@ -3133,11 +3187,6 @@ proc statement(): byte
             expression(op - t_store)
         end
     else if op == t_if or op == t_while or op == t_until
-        if op == t_until
-            end_block()
-        else if from != zone
-            push_block(0)
-        end
         copy(1)
         if t == t_true
             copy(1)
@@ -3165,6 +3214,8 @@ proc statement(): byte
             next()
         end
     else if op == t_proc
+        outside()
+        open_ = 1
         copy(4)
         result = t
         copy(2)
@@ -3185,17 +3236,10 @@ proc statement(): byte
         copy(1)
         return 0
     else
-        if op == t_end
-            if end_block() != 0
-                return 0
-            end
-        else if op == t_repeat and from != zone
-            push_block(0)
-        end
         copy(1)
         if op == t_else and t != t_line
             // IF follows in the same line, and has no END of its own.
-            blocks -= 1
+            chain = chained
             out(t_joined)
             return 0
         end
@@ -3271,6 +3315,7 @@ proc main()
             end
         end
     end
+    outside()
     out(t_library)
     bound = 0
     out(0)
@@ -3375,7 +3420,6 @@ end
 segment
 
 table magic = "FAST", 1, 0, 32, 0, 32
-table prompt = "NEW TAPE Y/N"
 
 // The current token and the place of the next one.
 byte t = 0
@@ -5192,17 +5236,7 @@ end
 
 proc main()
     compile(0)
-    for i = 0 to 11
-        send(prompt[i])
-    end
-    // Wait for a key.
-    xchg(1)
-    io(0)
-    io(2)
-    io(13)
-    while io(4) != 2
-    end
-    byte answer = xchg(0)
+    byte answer = ask(0)
     if answer == 177
         skip_source()
     end

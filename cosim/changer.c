@@ -1,6 +1,7 @@
 /* One UnHarvard machine whose cassettes and keys change while it is on.
  * stdin holds the monitor, 8192 bytes. The arguments are carried out in order:
  *   kib=N         install this much data RAM before power comes on, 4 at first
+ *   firmware=FILE give the card 16 KiB of firmware, before power comes on
  *   power=N       switch on, with RAM and registers filled from the seed N
  *   reset         press Reset, which keeps RAM and enters 0100
  *   insert=FILE   put in a cassette of whole zones, or a blank one without FILE
@@ -21,7 +22,7 @@
 #include <string.h>
 
 enum { ZONES=1024*1024, BUDGET=200000000 };
-static uint8_t image[16384], valid[16384], media[ZONES];
+static uint8_t image[16384], valid[16384], media[ZONES], firmware[16384];
 static bool written[65536];
 static unsigned ram_size=4096;
 static iskra_functional m;
@@ -30,7 +31,7 @@ static iskra_tape tape;
 static iskra_observation bus;
 static uint64_t start_ticks, start_steps;
 static unsigned depth, peak, loaded, recorded, rewinds;
-static bool guest;
+static bool guest, stocked;
 
 static FILE *file(const char *name, const char *mode) {
   FILE *f=fopen(name,mode);
@@ -56,7 +57,7 @@ static void insert(const char *name) {
 }
 static void power(unsigned seed) {
   iskra_functional_init(&m,image,valid);
-  card=(iskra_unharvard){0};
+  card=(iskra_unharvard){.firmware=stocked ? firmware : NULL};
   m.ram_size=ram_size;
   m.card=&card;
   m.tape=&tape;
@@ -147,6 +148,10 @@ int main(int argc, char **argv) {
     else if(!strcmp(name,"kib")) {
       ram_size=(unsigned)atoi(value)*1024;
       if(!ram_size || ram_size>sizeof m.ram) return 2;
+    } else if(!strcmp(name,"firmware")) {
+      FILE *f=file(value,"rb");
+      if(fread(firmware,1,sizeof firmware,f)!=sizeof firmware || fclose(f)) return 2;
+      stocked=true;
     } else if(!strcmp(name,"power")) power((unsigned)atoi(value));
     else if(!strcmp(name,"insert")) insert(value);
     else if(!strcmp(name,"save")) dump(value,media,tape.length);

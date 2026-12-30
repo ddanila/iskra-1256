@@ -16,7 +16,8 @@ SELF = (
     "cassette is what it compiles. Press Run. When the screen asks NEW TAPE Y/N, choose N "
     "under the CRT and send it. The new program then starts from the same cassette and "
     "leaves its result in B0, at RAM address 0020. To let the compiler compile itself, "
-    "put compiler.fast behind the program instead."
+    "put compiler.fast behind the program instead. FAST Interactive can also bring a "
+    "program here that you have typed there."
 )
 
 

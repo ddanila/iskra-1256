@@ -11,6 +11,7 @@ from .targets import resolve
 from .relocation import RAM, fail, split, declarations, assemble, probe
 from .placement import place
 from .segments import join, split as split_segments
+from .syntax import in_display_codes
 from .metadata import metadata
 
 
@@ -25,7 +26,7 @@ def project(spec, expanded, check):
         raise ValueError("missing data file " + name)
     if not resolve(spec.get("target", "rom")).cassette:
         raise ValueError("data needs the unharvard target")
-    data = zones(files[name])
+    data = zones(in_display_codes(files[name]))
     own = imported(entry, files) if entry.endswith((".fast", ".fi")) else ()
     code = {n: text for n, text in files.items() if n in own or n[-5:] != ".fast"}
     result = _segments(dict(spec, files=code), expanded, check)

@@ -1,5 +1,6 @@
 """Type at the keyboard of the resident ROM."""
 
+import random
 import re
 
 from ...console import display
@@ -14,6 +15,8 @@ LEX = re.compile(
     r"|[0-9][0-9_]*(?:\.[0-9]*)?(?:[eE]-?[0-9]+)?|\.[0-9]+(?:[eE]-?[0-9]+)?"
     r"|[<>=!+*/-]=|[^\s]"
 )
+# RAM holds anything when power comes on.
+POWER_ON = random.Random(1256).randbytes(4096)
 GLYPH = {c: contact for contact, c in reversed(list(typed().items()))}
 
 
@@ -74,6 +77,6 @@ def session(text, ram=None, tape=None, devices=None):
     """Type contacts. A key pressed while the keyboard ignores it is lost."""
     keys = text if isinstance(text, bytes) else bytes(contacts(text))
     stats, ram, events = run(
-        build()[1], ram or bytes(4096), keys, tape=tape, devices=devices
+        build()[1], ram or POWER_ON, keys, tape=tape, devices=devices
     )
     return display(bytes(c for c, _ in events["D"])), ram, stats, events

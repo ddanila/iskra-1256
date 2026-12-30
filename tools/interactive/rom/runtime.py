@@ -683,12 +683,7 @@ RET""",
     )
     yield (
         "start",
-        """page 1
-set A1
-clear:
-set [A1]
-inc A1
-ne A1 128 clear
+        """CALL forget
 CALL link
 eq err 0 fine
 go report
@@ -696,6 +691,17 @@ fine:
 set A4 3
 set A0 255
 go begin""",
+    )
+    # Every variable is zero before a run, and when no program is there.
+    yield (
+        "forget",
+        """page 1
+set A1
+clear:
+set [A1]
+inc A1
+ne A1 128 clear
+RET""",
     )
     yield (
         "begin",
@@ -725,13 +731,17 @@ go next_exec
 none:
 go prompt""",
     )
+    # An edited program may have its procedures at other places, so what the variables
+    # know of them counts only while it is linked.
     yield (
         "direct",
         """set stepk 128
 set typing
 ne paused 0 ready
+eq valid 0 edited
 CALL drop_calls
-ne valid 0 ready
+JMP ready
+edited:
 CALL drop
 CALL relink
 ready:

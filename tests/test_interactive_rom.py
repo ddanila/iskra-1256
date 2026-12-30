@@ -390,6 +390,19 @@ FOR A = -1 TO NUMBER(T[0 : 3]) >= A * (3 - A MOD 4)"""
             # LIST prints what can be typed again.
             self.assertEqual(play(listing_text(listing) + "\n<LIST>"), listing)
 
+    def test_commands_after_an_edit(self):
+        """A command does not write where a procedure was before the edit."""
+        text = "proc show\nprint 7\nend\nshow()\nb = 1000\nc = 2000\n<RUN>\n"
+        for edit in ("0+a += 1000\n", "1\n1\n1\n1\n", "4+a = 5\n"):
+            listing = play(text + edit + "<LIST>").removeprefix("7\n")
+            with_command = play(text + edit + "? print 5\n<LIST>")
+            self.assertEqual(with_command.removeprefix("7\n5\n"), listing, edit)
+
+    def test_new_variables_are_zero(self):
+        self.assertEqual(
+            play("? print q\n? q = 7\n? print q\n<ERASE>\n? print w\n"), "0\n7\n0"
+        )
+
     def test_common_examples(self):
         want = dict(checksum="128", gcd="17", sum="210", multiply=None)
         for name, value in want.items():

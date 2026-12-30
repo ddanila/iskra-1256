@@ -998,6 +998,24 @@ class Compiler(unittest.TestCase):
             tape[len(before) :], selfhost.compile_and_run(GCD, execute=False)["tape"]
         )
 
+    def test_two_cassettes(self):
+        """The source lies on a cassette of its own, and the Iskra asks for both."""
+        source = selfhost.source_zones(GCD)
+        want = selfhost.compile_and_run(GCD, execute=False)["tape"]
+        asked = ["SOURCE TAPE\r\n", "COMPILER TAPE\r\n", "NEW TAPE Y/N"]
+        stops, tape = selfhost.two_cassettes(source, kib=selfhost.LEAST)
+        self.assertEqual([s.shown for s in stops], [*asked, "OK", ""])
+        self.assertEqual(stops[-1].pc, selfhost.STOP)
+        self.assertEqual(tape, want)
+        stops, tape = selfhost.two_cassettes(
+            source, answer=selfhost.NO, kib=selfhost.LEAST
+        )
+        self.assertEqual([s.shown for s in stops], [*asked, ""])
+        self.assertEqual(stops[-1].pc, selfhost.STOP)
+        self.assertEqual(tape, selfhost.generation(1) + want)
+        # What lies behind the compiler now is no source.
+        self.assertEqual(self.shown(tape), asked[0])
+
     def test_project(self):
         """A project can bring the source along on its cassette."""
         spec = next(x for x in lessons() if x["entry"] == "compiler.fast")
@@ -1014,6 +1032,11 @@ class Compiler(unittest.TestCase):
         self.assertEqual(run(project, selfhost.YES), b"NEW TAPE Y/NOK")
         with self.assertRaisesRegex(ValueError, "started another one"):
             run(project, selfhost.NO)
+        shown = 'PROC MAIN\nPRINT "ИСКРА"\nEND\n'
+        files = dict(spec["files"], **{"shown.fast": shown})
+        project = build(dict(spec, data="shown.fast", files=files))
+        self.assertEqual(bytes(project["debug"]["tape"]), selfhost.input_tape(shown))
+        self.assertIn(b"\x69", selfhost.source_zones(shown))
         own = build(dict(spec, data=spec["entry"]))
         whole = selfhost.input_tape(selfhost.source())
         self.assertEqual(bytes(own["debug"]["tape"]), whole)
@@ -1309,7 +1332,7 @@ class Compiler(unittest.TestCase):
             (START + f"byte {'a' * 16} = 1\nreturn 1\nend\n", 12, 2, False),
             (START + "byte a = 1\n" + 17 * "if a == 1\n", 8, 19, False),
             (
-                START + "byte a = 1\n" + 256 * "if a == 1\nend\n" + "end\n",
+                START + "byte a = 1\n" + 256 * "if a == 1\nend\n" + "return 1\nend\n",
                 4,
                 513,
                 False,
@@ -1391,18 +1414,20 @@ class Compiler(unittest.TestCase):
             selfhost.compile_and_run(text, execute=False, kib=selfhost.LEAST)
         self.assertEqual(selfhost.compile_and_run(text)["result"], 701 & 255)
 
-    def test_tape_faults(self):
-        def shown(tape):
-            with tempfile.NamedTemporaryFile() as file:
-                Path(file.name).write_bytes(tape)
-                actions = f"kib={selfhost.LEAST}", f"insert={file.name}", "power=1"
-                return selfhost.machine(*actions, "run")[0].shown
+    def shown(self, tape, *more):
+        """What the Iskra shows with this cassette, or at last after more actions."""
+        with tempfile.NamedTemporaryFile() as file:
+            Path(file.name).write_bytes(tape)
+            actions = f"kib={selfhost.LEAST}", f"insert={file.name}", "power=1", "run"
+            return selfhost.machine(*actions, *more)[-1].shown
 
+    def test_tape_faults(self):
         compiler = len(selfhost.generation(1))
         whole = selfhost.input_tape(START + 300 * "\n")
-        # The source is missing, or the tape ends inside it.
-        self.assertEqual(shown(whole[:compiler]), "?16 1")
-        self.assertEqual(shown(whole[: compiler + 256]), "?16 238")
+        # The tape ends inside the source, or a blank one is put in for it.
+        self.assertEqual(self.shown(whole[: compiler + 256]), "?16 238")
+        blank = "insert=", f"key={selfhost.YES}", "run"
+        self.assertEqual(self.shown(whole[:compiler], *blank), "?16 1")
 
 
 if __name__ == "__main__":

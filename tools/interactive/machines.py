@@ -3,6 +3,7 @@
 from collections import Counter
 from functools import cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ..console import display
 from ..fast import selfhost
@@ -74,6 +75,28 @@ def built_on_iskra(text, kib=32):
     # A program ends at 2002, and at 2004 with a wrong index.
     stops = {"DONE": CARD.origin + 2, "FAULT": CARD.origin + 4}
     return memory, kinds.ljust(size, b"\0") + b"\1" * size, stops
+
+
+def one_iskra(text, seed=1, kib=32):
+    """Type a program, write it to tape, compile it and start it, all on one Iskra.
+
+    The card holds FAST Interactive, which starts because the drive is empty. The runs
+    from the power cycle on come back: the questions of the compiler, and the program.
+    """
+    with TemporaryDirectory() as folder:
+        names = "firmware", "compiler", "source", "program"
+        firmware, compiler, source, program = (Path(folder, n) for n in names)
+        firmware.write_bytes(build()[1][0].ljust(16384, b"\0"))
+        compiler.write_bytes(selfhost.generation(1))
+        actions = [f"firmware={firmware}", f"kib={kib}", f"power={seed}", "run"]
+        for key in contacts(keyboard_source(text)[0] + '<LINE>"TEXT"\n'):
+            actions += [f"key={key}", "run"]
+        typing = actions.count("run")
+        actions += [f"save={source}", f"insert={compiler}", f"power={seed + 1}", "run"]
+        for cassette in (f"{source}", f"{compiler}", ""):
+            actions += [f"insert={cassette}", f"key={selfhost.YES}", "run"]
+        actions += [f"save={program}", "reset", "run"]
+        return selfhost.machine(*actions)[typing:]
 
 
 def screen(events):

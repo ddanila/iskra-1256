@@ -9,7 +9,14 @@ from tests.test_fast_common import Programs
 from tests.test_fast_meaning import LISTINGS, native
 from tools.fast import selfhost
 from tools.interactive.examples import EXAMPLES, source
-from tools.interactive.machines import built_on_iskra, compiled, listed, screen
+from tools.console import display
+from tools.interactive.machines import (
+    built_on_iskra,
+    compiled,
+    listed,
+    one_iskra,
+    screen,
+)
 from tools.interactive.observer import run
 from tools.interactive.ports import PORTS, chosen, since
 from tools.interactive.rom.machine import contacts
@@ -79,6 +86,16 @@ class Route(unittest.TestCase):
         self.each(work, names)
         with self.assertRaisesRegex(selfhost.Error, r"\?1 14"):
             built_on_iskra(listed(source("frost")))
+
+    def test_one_iskra(self):
+        """Typed, written to tape, compiled and started without another computer."""
+        text = "byte a\nfor a = 1 to 5\nprint a, a * a : 5\nend\n"
+        *asked, made, ran = one_iskra(text)
+        questions = "SOURCE TAPE\r\n", "COMPILER TAPE\r\n", "NEW TAPE Y/N"
+        self.assertEqual([s.shown for s in asked], list(questions))
+        self.assertEqual(made.shown, "OK")
+        self.assertEqual((ran.why, ran.pc), ("stop", selfhost.STOP))
+        self.assertEqual(display(ran.shown.encode()), screen(compiled(text)[1]))
 
     def test_statements(self):
         def work(case):
