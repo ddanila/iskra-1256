@@ -136,6 +136,21 @@ class BookTests(unittest.TestCase):
                 book.outputs(terminal([f"2.4{order}=>А00"])), ["ОШИБКА 1"], order
             )
 
+    def test_prose_about_memory_and_text(self):
+        self.assertEqual(memory(terminal(["СЕЛЕКТ(2,8,3)", "ЛИСТ"])), 2912 + 145)
+        label = '"ИСКРА1256"=>СА00'
+        printed = "ПЕЧАТЬ(СА00,)"
+        self.assertEqual(book.outputs(terminal([label, printed])), ["ИСКРА125"])
+        for move, result in {
+            ("STR(СА00,6,4)=>STR(СА00,7,4)",): "ИСКРА11111",
+            (
+                "STR(СА00,6,4)=>STR(СА01,2,4)",
+                "СА01=>STR(СА00,6,5)",
+            ): "ИСКРА 1256",
+        }.items():
+            lines = ["СЕЛЕКТ(1,20,10)", label, *move, printed]
+            self.assertEqual(book.outputs(terminal(lines)), [result])
+
     def test_printed_page_numbers(self):
         pages = [Path(f"{s}.md") for s in ("01-a", "ref-b", "ref-c", "ref-d", "zz-e")]
         dests = """Page  Destination                 Name
