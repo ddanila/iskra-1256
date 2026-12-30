@@ -1483,16 +1483,19 @@ RET""",
     )
     # Return from the display to the keyboard, which is still armed.
     yield "listen", "ADDK 1\nXCHG\nANDI 0\nIO\nANDI 0\nRET"
-    # mute is 1 for no output and 2 for output into an array.
+    # mute is 1 for no output, 2 for output into an array and 3 for output to tape.
     yield (
         "char",
         """ne mute 0 off
 CALL put
 RET
 off:
+eq mute 3 tape
 ne mute 2 done
 eq BE 0 full
 go storechar
+tape:
+go textchar
 done:
 RET
 full:

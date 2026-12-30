@@ -26,7 +26,7 @@ def split(spec):
     for i, code in enumerate(codes):
         if i > marks[0] and re.match(r"(import|extern)\s", code):
             raise ValueError(f"{entry}:{i + 1}: expected {code.split()[0]} above")
-        if i < marks[0] and re.match(r"proc\s+main\s*\(", code):
+        if i < marks[0] and re.match(r"proc\s+main\b", code):
             raise ValueError(f"{entry}:{i + 1}: main belongs to a segment")
     texts = []
     for start, end in zip(marks, [*marks[1:], len(lines)]):

@@ -66,7 +66,9 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
   `byte data[256]`. A `for` loop declares its own counter. In a common
   program `--relaxed` accepts undeclared names, which start at zero.
 * Never let two names differ only by case. Common programs treat them as one
-  name. Native programs reject the second.
+  name. Native programs reject the second. A source without small letters outside texts
+  and comments may be [a listing from tape](interactive.md#a-listing-on-tape), and counts as
+  written in small ones.
 * A `byte` holds 0 to 255 and a `word` 0 to 65535. [Arithmetic](#whole-numbers) has 16 bits
   for both, and a variable keeps the bits that fit.
 * Write numbers as `20`, `0xff`, `0b1010` or `1_000`, and constants as
@@ -84,8 +86,9 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
 * `restart` does what the Reset key does. The program starts again, and RAM keeps its
   contents. On the UnHarvard card the monitor then loads the next program from cassette.
   Only native programs know it.
-* Define a procedure as `proc add(amount: word)` and run it with `add(3)` or
-  `call add(3)`. A variable declared inside a procedure is local to it.
+* Define a procedure as `proc add(amount: byte)` and run it with `add(3)` or
+  `call add(3)`. A parameter without a type is a word, and `proc draw` needs no brackets.
+  A variable declared inside a procedure is local to it and may hide a global one.
   Recursion is rejected.
 
 ### Whole numbers
@@ -141,8 +144,8 @@ and then calls its own.
 
 ### Common programs
 
-Array indices are checked. A parameter without a type is a word. A procedure may
-be defined after the statement that calls it. `return` leaves it early.
+Array indices are checked. A procedure may be defined after the statement that calls it.
+`return` leaves it early.
 
 * An array has a constant size, up to 256 elements as `byte board[64]` or 127 as
   `word score[10]`. A larger byte array takes whole pages, as `byte field[1024]`.
@@ -260,7 +263,8 @@ the start there, so the program begins again and RAM keeps its contents.
 The runner supplies zero-filled RAM before loading the arguments. On
 hardware initialize every cell you read, including the remaining 254
 elements in this example. The compiler clears ACC at entry. It leaves
-uninitialized variables and arrays alone so the loader can supply data.
+uninitialized variables and arrays alone so the loader can supply data. `byte data[20] = 7` gives
+every element a number when the program starts or, inside a procedure, when it gets there.
 
 * Globals precede procedures. Initializers run at their declaration.
 * A `word` is little-endian. Comparisons produce `bool`, which counts as 0 or 1 in arithmetic.

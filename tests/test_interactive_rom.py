@@ -358,7 +358,7 @@ T[A : 2] = ABS(A) - 1
 PROC F(X: INTEGER, Y: BYTE, Z)
 PRINT INTEGER(X) / 2 : 5, X < Y OR (Z <= A) + RANDOM(3 / A), -X
 END
-IF 1 OR T[0 : 2] = "A " AND T[0 : A / 2] != T[2 : 2] OR A < 1
+IF 1 OR T[0 : 2] == "A " AND T[0 : A / 2] != T[2 : 2] OR A < 1
 INPUT A
 END
 FOR A = -1 TO NUMBER(T[0 : 3]) >= A * (3 - A MOD 4)"""

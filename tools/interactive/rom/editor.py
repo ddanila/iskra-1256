@@ -140,12 +140,8 @@ resume:
 set stepk 128
 go proceed
 list:
-set from 1
-set from2
-set upto 255
-set upto2 255
 set mute
-CALL listing
+CALL wholelist
 JMP again
 new:
 CALL erase
@@ -154,6 +150,14 @@ free:
 CALL memory
 again:
 go prompt""",
+    )
+    yield (
+        "wholelist",
+        """set from 1
+set from2
+set upto 255
+set upto2 255
+go listing""",
     )
     yield (
         "entered",
@@ -265,7 +269,10 @@ ST [A5]
 RET
 range:
 CALL advance
-go somelines""",
+eq tok @quote file
+go somelines
+file:
+go textfile""",
     )
     # The number of the line that a typed line is about.
     yield "aim", "CALL number\nset target B0\nset target2 B1\nRET"

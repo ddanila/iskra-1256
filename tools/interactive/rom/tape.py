@@ -11,8 +11,9 @@ routines of examples/fast/lib/tape.asm take B0 to B3.
 import re
 from pathlib import Path
 
-from .codes import COMMANDS, STATEMENT
-from .editor import FILL
+from .codes import COMMANDS, STATEMENT, WORDS
+from .editor import FILL, FIRST, PAGES
+from .translate import BYTE, INTEGER, WORD
 
 LIBRARY = Path("examples/fast/lib/tape.asm")
 MAGIC = (70, 73, 1)
@@ -103,17 +104,9 @@ RET""",
         "tape",
         f"""CALL ready
 ne mode {SAVE} read
-ADD B4
-ANDI 16
-XORI 0
-BNW1 protected
+CALL unprotected
 CALL compose
-ADDK 4
-ST B0
-CALL tape_move
-ADDI {LEADER}
-ST B1
-CALL tape_rest
+CALL record_tape
 CALL head
 CALL sendzone
 CALL contents
@@ -124,10 +117,29 @@ dec zones
 JMP send
 out:
 go tapeend
-protected:
-cease 15
 read:
 go receive""",
+    )
+    yield (
+        "unprotected",
+        """ADD B4
+ANDI 16
+XORI 0
+BNW1 protected
+RET
+protected:
+cease 15""",
+    )
+    yield "writable", "CALL ready\ngo unprotected"
+    yield (
+        "record_tape",
+        f"""ADDK 4
+ST B0
+CALL tape_move
+ADDI {LEADER}
+ST B1
+CALL tape_rest
+RET""",
     )
     # Wait for the drive to stop. B4 gets its state.
     yield (
@@ -494,8 +506,12 @@ page A4
 go failed
 stop:
 set err
+ne mute 0 text
 set A0 argc 255
 go stopline
+text:
+set mute
+go prompt
 fine:
 ne entire 0 program
 page A4
@@ -513,6 +529,167 @@ told:
 say "OK"
 CALL newline
 go prompt""",
+    )
+    # LINE "NAME" writes the program as the text of a native one. It begins with the name
+    # as a comment and ends with a zero byte. A page without lines holds the zone.
+    yield (
+        "textfile",
+        f"""set immediate 1
+set entire {PROGRAM}
+CALL arm
+CALL writable
+page 2
+set A1 {FILL + FIRST}
+find:
+eq [A1] 255 found
+inc A1
+ne A1 {FILL + PAGES} find
+fail 4
+found:
+set origin A1 {256 - FILL}
+set made
+set valid
+set paused
+CALL record_tape
+set mute 3
+say "// "
+name:
+inc A6
+page 0
+set BC [A6]
+eq BC {WORDS['"'][0]} named
+eq BC 81 named
+CALL glyphs_get
+ST B0
+CALL textchar
+JMP name
+named:
+CALL newline
+CALL whole
+rest:
+set B0
+CALL textchar
+ne made 0 rest
+set mute
+go tapeend""",
+    )
+    # The arrays and tables come first, then all other variables, the procedures and
+    # the rest as MAIN.
+    yield (
+        "whole",
+        """set phase 1
+CALL lines
+CALL scalars
+set phase 2
+CALL lines
+say "PROC MAIN"
+CALL newline
+set phase 3
+CALL lines
+say "END"
+go newline""",
+    )
+    # A listing ends with the text back on the display.
+    yield "lines", "set inproc\nCALL wholelist\nset mute 3\nRET"
+    yield (
+        "scalars",
+        f"""set slot
+loop:
+set B9 slot
+CALL record
+eq [A2] 0 done
+ADD.H [A2]
+ST kind
+eq kind {WORD} word_
+eq kind {BYTE} byte_
+ne kind {INTEGER} next
+say "INTEGER "
+JMP name
+byte_:
+say "BYTE "
+JMP name
+word_:
+say "WORD "
+name:
+set B9 slot
+CALL nameat_show
+CALL zero
+next:
+inc slot
+JMP loop
+done:
+RET""",
+    )
+    # RUN clears all variables, so the text has to do it.
+    yield "zero", 'say " = 0"\ngo newline'
+    # Whether a line belongs to this part. B8 is the answer. Only the depth tells the END
+    # of a procedure from others before the first run.
+    yield (
+        "belongs",
+        """set B8
+page wp
+set A1 A5 1
+ne [A1] %proc in
+set inproc 1
+in:
+lt [A1] %warray other
+lt [A1] %ask array
+other:
+eq phase 1 no
+lt [A1] %word used
+ge [A1] %fraction used
+ADD [A5]
+ANDI 127
+XORI 3
+BW1 no
+used:
+eq phase 2 inner
+ne inproc 0 no
+yes:
+set B8 1
+no:
+ne nest 0 done
+eq [A1] %proc done
+set inproc
+done:
+RET
+array:
+eq phase 1 yes
+JMP no
+inner:
+ne inproc 0 yes
+JMP no""",
+    )
+    # A character of the text. The display needs CR as well.
+    yield (
+        "textchar",
+        f"""eq B0 13 done
+set mode A6
+page origin
+set A6 made
+set [A6] B0
+inc made
+ne made 0 stays
+CALL breaks
+set B1 8
+loop:
+page origin
+set A6 made
+set B0 [A6]
+CALL tape_put
+ne B1 0 end
+set B1 9
+inc made
+ne made 0 loop
+set B1 {GAP}
+CALL tape_rest
+stays:
+set A6 mode
+page A4
+done:
+RET
+end:
+cease 16""",
     )
     yield (
         "s_rewind",

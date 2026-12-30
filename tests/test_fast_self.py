@@ -1204,7 +1204,6 @@ class Compiler(unittest.TestCase):
             "5 = a": 1,
             "b = a": 7,
             "byte a = 2": 12,
-            "byte g = 2": 12,
             "byte b -= 2": 1,
             "if a = 1": 1,
             "if a ! 1": 1,
@@ -1275,6 +1274,7 @@ class Compiler(unittest.TestCase):
             "sbyte d[4]": 1,
         }
         larger = {
+            "byte g = 2": 12,
             "byte while = 2": 12,
             "byte not = 2": 12,
             "byte B = 1": 1,

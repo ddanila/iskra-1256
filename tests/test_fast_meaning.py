@@ -84,6 +84,31 @@ SHOWN = [
 ]
 
 
+LISTINGS = [
+    ('WORD X = 3\nPROC MAIN\nPRINT "A", X == 3 // aa\nEND\n', "A1\r\n"),
+    ("proc a\nput 65\nend\nproc main\na()\nend\n", "A"),
+    ("proc a(x, y: byte)\nprint x, y\nend\nproc main\na(300, 5)\nend\n", "3005\r\n"),
+    # A local name hides a global one.
+    (
+        "word x = 7\nproc a(x: word)\nprint x\nend\nproc b()\nbyte x = 1\nprint x\nend\n"
+        "proc main\na(300)\nb()\nprint x\nend\n",
+        "300\r\n1\r\n7\r\n",
+    ),
+    (
+        "byte a[10] = 7\nword w[128] = 300\nbyte big[512] = 1\ninteger v[4] = -5\n"
+        "byte one[1] = 9\nproc main\nbyte b[256] = 8\n"
+        "print a[0], a[9], w[0], w[127], big[0], big[511], v[3], one[0], b[255]\nend\n",
+        "7730030011-598\r\n",
+    ),
+]
+REFUSED = [
+    ("proc main\nfraction x = 0.5\nend\n", "no fractions"),
+    ("word x\nproc main\nx = 1\nword x = 2\nend\n", "declared further down"),
+    ("proc main\nword x\nbyte x\nend\n", "duplicate name x"),
+    ("byte n\nproc main\nbyte a[4] = n\nend\n", "begin with a number"),
+]
+
+
 def native(text, keys=b"", files=(), **more):
     """The result of a native program and what it shows."""
     image = build(
@@ -165,6 +190,16 @@ class Meaning(unittest.TestCase):
                 self.assertEqual(screen(typed(common + body)[1]), want)
                 self.assertEqual(screen(compiled(common + body)[1]), want)
                 self.assertEqual(native(text)[1], want)
+
+    def test_a_listing_as_a_program(self):
+        """What FAST Interactive writes to tape reads like any native program."""
+        for text, want in LISTINGS:
+            for opt in (0, 1, 2):
+                with self.subTest(text, opt=opt):
+                    self.assertEqual(native(text, opt=opt)[1], want)
+        for text, error in REFUSED:
+            with self.subTest(text), self.assertRaisesRegex(ValueError, error):
+                native(text)
 
 
 if __name__ == "__main__":

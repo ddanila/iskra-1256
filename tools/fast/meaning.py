@@ -155,6 +155,8 @@ class Meaning:
     def __init__(self, procs, checked=False, raw=False):
         """CHECKED adds a test to each index. RAW memory access can change a counter."""
         self.names = {}
+        # Local names that hide others and have not been declared yet
+        self.later = set()
         self.procs = procs
         self.checked = checked
         self.raw = raw
@@ -165,6 +167,8 @@ class Meaning:
     # Names
 
     def look(self, name):
+        if name in self.later:
+            raise ValueError(f"{name} is declared further down")
         if name not in self.names:
             raise ValueError("unknown name " + name)
         return self.names[name]
@@ -647,6 +651,7 @@ class Meaning:
             _, name, kind, size, x = s
             if x is not None:
                 x = self.kept(x) if kind == "const" else self.into(x, kind)
+            self.later.discard(name)
             return op, name, kind, size, x
         if op == "set":
             return self.assignment(*s[1:])
@@ -736,6 +741,7 @@ class Meaning:
                     counters[x[1]] = kind
                     self.names[x[1]] = Name(kind)
         self.own |= set(counters)
+        self.later = {s[1] for s in declared if s[1] in names}
         return self.block(p.body), [
             ("decl", name, kind, None, None) for name, kind in counters.items()
         ]

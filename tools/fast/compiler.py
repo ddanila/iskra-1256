@@ -95,6 +95,7 @@ class Compiler(
         self.meaning = Meaning(self.procs, checked, not self.hides)
         self.pool = [cell(i) for i in [*range(32, 48), *range(24, 30), *range(48, 256)]]
         self.env = {"true": ("bool", (1,)), "false": ("bool", (0,))}
+        self.outer = {}
         self.learn()
         self.array = 1
         self.table_high = None
@@ -119,8 +120,11 @@ class Compiler(
                     raise ValueError("procedure call before main")
                 before = self.groups
                 self.groups = before.copy()
-                self.declare(self.settled(s))
+                s = self.settled(s)
+                self.declare(s)
                 self.learn()
+                if s[3] is not None and s[4] is not None:
+                    self.begin(s)
                 if segment and i < len(shared):
                     # The first segment has set it.
                     self.groups = before

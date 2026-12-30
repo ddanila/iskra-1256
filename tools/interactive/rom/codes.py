@@ -77,7 +77,7 @@ SIGNED_LOOP = GROUPED + OPERATOR["assign"]
 SIGNED_DIVEQ = 64 + OPERATOR["diveq"]
 SLOW = ("slt", "pow")  # without a routine in the main loop
 SYMBOL = dict(eol="", rp=")", rb="]", close="", comma=", ", to=" TO ", colon=" : ")
-SYMBOL |= {"assign": " = ", "eq": " = ", "ne": " != ", "lt": " < ", "gt": " > "}
+SYMBOL |= {"assign": " = ", "eq": " == ", "ne": " != ", "lt": " < ", "gt": " > "}
 SYMBOL |= {"le": " <= ", "ge": " >= ", "add": " + ", "sub": " - ", "mul": " * "}
 SYMBOL |= {"div": " / ", "pow": " ^ "}
 SYMBOL |= {n: f" {n.upper()} " for n in "or xor and slt norm shl shr mod qmul".split()}

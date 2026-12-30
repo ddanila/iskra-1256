@@ -61,9 +61,11 @@ class Semantics:
 
     def declare(self, s, pointer=False):
         _, name, t, n, val = s
-        if not re.fullmatch(NAME, name) or name in self.env:
+        # A local name can hide one from outside the procedure.
+        own = {k for k, v in self.env.items() if v is not self.outer.get(k)}
+        if not re.fullmatch(NAME, name) or name in own:
             raise ValueError("invalid or duplicate name " + name)
-        if other := next((k for k in self.env if k.lower() == name.lower()), None):
+        if other := next((k for k in own if k.lower() == name.lower()), None):
             raise ValueError(f"{name} differs from {other} only by case")
         if t == "const":
             if (
@@ -92,7 +94,7 @@ class Semantics:
                 self.env[name] = "decimal_array", (self.array, n)
                 self.array += 1
                 return
-            if t in PAIRS.values() and 1 <= n <= 128 and val is None:
+            if t in PAIRS.values() and 1 <= n <= 128:
                 if self.array >= 4 * self.kib:
                     raise ValueError("RAM exhausted")
                 self.env[name] = t + "_array", (self.array, n)
@@ -101,7 +103,7 @@ class Semantics:
             if t in PAIRS.values():
                 raise ValueError(f"expected {t} array of 1..128 elements")
             pages = 1 if 1 <= n <= 256 else n // 256 if n % 256 == 0 else 0
-            if t != "byte" or pages < 1 or val is not None:
+            if t != "byte" or pages < 1:
                 raise ValueError("expected byte array of 1..256 elements or whole pages")
             if self.array + pages > 4 * self.kib:
                 raise ValueError("RAM exhausted")
@@ -119,6 +121,28 @@ class Semantics:
             self.env[name] = t, tuple(v)
             if val is not None:
                 self.assign(name, val)
+
+    def begin(self, s):
+        """Give a variable, or each element of an array, its first value."""
+        _, name, t, n, val = s
+        if n is None:
+            return self.assign(name, val)
+        n_, sign = (val[1], -1) if isinstance(val, tuple) and val[0] == "neg" else (val, 1)
+        if not isinstance(n_, int):
+            raise ValueError("the elements of an array begin with a number")
+        v = (sign * n_ & 256 ** width(t) - 1).to_bytes(width(t), "little")
+        page, left = self.lookup(name)[1][0], n * width(t)
+        while left > 0:
+            self.move(("A6",), (min(left, 256) - 1,))
+            self.select(page)
+            again = self.label()
+            self.mark(again)
+            ops = []
+            for byte in reversed(v):
+                ops += [*self.load(byte), "ST [A6]", "ADD A6", "SUBK.ST 1"]
+            # The first element ends the loop with a borrow.
+            self.emit(*ops, "BW2 " + again)
+            page, left = page + 1, left - 256
 
     def demote(self, globals, procs):
         """Move the globals that these procedures use least to page zero.
@@ -183,7 +207,8 @@ class Semantics:
         if depth > 16:
             raise ValueError("call depth exceeds 16")
         self.line = p.line
-        self.env = (self.common_env if p.common else self.global_env).copy()
+        self.outer = self.common_env if p.common else self.global_env
+        self.env = self.outer.copy()
         self.free = [
             x
             for x in self.global_free

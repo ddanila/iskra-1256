@@ -165,7 +165,7 @@ class Statements:
                 if s[2] == "string":
                     self.string_op("clear_string", [s[1]])
                 if s[2] != "const" and s[4] is not None:
-                    self.assign(s[1], s[4])
+                    self.begin(s)
             elif op == "set":
                 self.assign(*s[1:])
             elif op == "do":

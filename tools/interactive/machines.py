@@ -7,7 +7,8 @@ from pathlib import Path
 from ..console import display
 from ..fast.common import keyboard_source
 from ..fast.projects import build as link
-from .observer import run
+from ..fast.syntax import SCREEN
+from .observer import Cassette, run
 from .rom import build
 from .rom.editor import FILL, FIRST, PAGES
 from .rom.machine import contacts, session
@@ -38,6 +39,24 @@ def compiled(text, keys=b"", strict=True, opt=2, tape=None, devices=None):
     )
     stats["rom"] = sum(map(bool, image["kind"]))
     return stats, events, ram
+
+
+def listed(text, strict=True):
+    """What LINE with a name records of a program, as text."""
+    tape = Cassette()
+    session(keyboard_source(text, strict)[0] + '<LINE>"TEXT"\n', tape=tape)
+    data = bytes(tape.data)
+    codes = data[: data.index(0)]
+    return "".join("\n" if c == 10 else SCREEN[c - 32] for c in codes)
+
+
+def native(text, keys=b"", checked=True):
+    """The same as compiled() for a native program."""
+    files = {"main.fast": text}
+    image = link(dict(entry="main.fast", files=files, args=[], checked=checked))
+    debug = image["debug"]
+    stops = {"DONE": debug["done"], "FAULT": debug.get("rangeTrap", 65535)}
+    return run((image["bytes"], image["kind"], stops), bytes(4096), keys)
 
 
 def screen(events):

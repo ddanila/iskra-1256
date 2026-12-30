@@ -31,7 +31,7 @@ def imported(entry, files):
                 line = ""
             elif code.startswith("export proc "):
                 line = code[7:]
-                if re.match(r"proc main\(", line):
+                if re.match(r"proc main\b", line):
                     raise ValueError(f"{name}:{n}: cannot export main")
             elif name != entry and code.startswith("proc "):
                 raise ValueError(f"{name}:{n}: expected export proc")

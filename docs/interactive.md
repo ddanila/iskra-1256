@@ -60,6 +60,7 @@ such as `<RUN>` act at once.
 | `<RUN>`, `<STOP>` | Start, or pause at the next statement |
 | `<STEP>`, `<CONTINUE>` | Execute one statement, or resume |
 | `save "LIFE"`, `load "LIFE"` | Keep the program [on tape](#programs-and-data-on-tape), or bring it back |
+| `<LINE>"LIFE"` | Write the listing to tape [as a text](#a-listing-on-tape) |
 | `verify "LIFE"`, `? rewind` | Compare the tape with memory, or wind it to the start |
 
 A pause shows `!` and the line number. You can look at variables and change them
@@ -81,7 +82,7 @@ An error shows `?`, a code and a line number, which is 0 for a line that is not 
 A line has up to 122 characters. A long table fits if it is written as text, since a character
 takes one key and a number up to four. A name has up to 12 Latin letters and digits. Case is ignored. Names at the keyboard
 need no declaration and start as a word of zero. A file must declare them, unless you
-pass `--relaxed`. LIST shows `==` as `=`, because both are one key.
+pass `--relaxed`. `==` and `=` are one key.
 
 A file can use longer names and more variables than the machine has names for. The converter
 shortens them, and gives one name to variables of procedures that never run together. It
@@ -167,6 +168,37 @@ Up to 14 zones of contents follow. A program goes to tape in its stored form, so
 is translated on the way. The number for a program therefore has to change whenever the
 codes of the language do, and a test checks this. Programs saved before FAST had fractions
 have 1 there and those from before `device` and `output` have 2, and `load` passes them over. Their data files still load. A zone takes about 1.3 s to record or read.
+
+#### A listing on tape
+
+`<LINE>"LIFE"` records the program as the text of a [native](fast.md#language) one, which a
+compiler can read. It begins at the present place of the tape and says `OK`.
+
+```text
+// LIFE
+BYTE CELLS[1024] = 0
+WORD N = 0
+PROC DRAW
+PUT CELLS[65 : 61]
+END
+PROC MAIN
+N = 1
+DRAW()
+END
+```
+
+* The arrays and tables come first. All other variables follow, and those of procedures are
+  among them, because the ROM keeps no local ones. Each starts at zero, as after RUN.
+* Then come the procedures, and the remaining statements as `MAIN`. A declaration with a
+  value becomes an assignment there.
+* The characters are display codes. A line ends with code 10 and the text with zeros, which
+  fill the last zone. There is no header, so `load` passes over it.
+* The ROM builds the zones in a page of memory that no line uses. Error 4 means that there
+  is none.
+* Give a variable another name if native FAST has a use for it, as `page` or `long`.
+
+The compiled text works with 16 bits nearly everywhere, because names at the keyboard are
+words. So it runs slower than the file it was typed from, if that declared bytes.
 
 The [tests](../tests/test_interactive_tape.py) save, erase and load every example and
 port. They also change bytes, remove zones and pulses, protect the tape, let it run out and

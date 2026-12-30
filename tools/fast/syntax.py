@@ -131,6 +131,15 @@ def uncommented(line):
     return line
 
 
+def small(source):
+    """A source in capital letters, as FAST Interactive writes it, in small ones."""
+    lines = source.splitlines()
+    if any(re.search("[a-z]", SPACES.sub(" ", uncommented(line))) for line in lines):
+        return source
+    fold = re.compile(r'"[^"]*"|//.*|[A-Z]+')
+    return fold.sub(lambda m: m[0].lower() if m[0].isalpha() else m[0], source)
+
+
 def logical_lines(source):
     """Yield numbered statements. A trailing comma continues on the next line."""
     held = None
@@ -275,6 +284,8 @@ def parse(source):
                     else None,
                     expr(val) if val else None,
                 )
+            elif s.startswith("fraction "):
+                raise ValueError("a native program has no fractions")
             elif found := screen_statement(s):
                 item = shown(*found)
             elif s.startswith("if "):
@@ -354,13 +365,14 @@ def parse(source):
                 continue
             n, s = rows.pop()
             line = n
-            m = re.fullmatch(rf"proc ({NAME})\((.*)\)(?:\s*:\s*(\w+))?", s)
+            m = re.fullmatch(rf"proc ({NAME})(?: ?\((.*)\))?(?:\s*:\s*(\w+))?", s)
             if not m:
                 raise ValueError("expected procedure")
             name, params, result = m.groups()
             args = []
-            for p in params.split(",") if params.strip() else []:
-                a, t = map(str.strip, p.split(":"))
+            for p in params.split(",") if (params or "").strip() else []:
+                a, colon, t = map(str.strip, p.partition(":"))
+                t = t if colon else "word"
                 if t not in TYPES or not re.fullmatch(NAME, a):
                     raise ValueError("bad parameter")
                 args.append((a, t))

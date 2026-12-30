@@ -17,7 +17,7 @@ from .grammar import (
     with_sign,
 )
 from .library import Library, used
-from .syntax import uncommented
+from .syntax import small, uncommented
 
 # The routine of an operator for fractions, and what fr_compare takes.
 FRACTION_OPS = {"+": "add", "-": "sub", "*": "mul", "/": "div", "^": "pow"}
@@ -817,7 +817,7 @@ def with_library(rows, names, library):
 def is_common(entry, text):
     """Whether a file holds a common program and no native one."""
     return entry.endswith(".fi") or not re.search(
-        r"(?m)^\s*(?:proc\s+main\s*\(|import\s+|extern\s+|segment\s*(?://|$))", text
+        r"(?m)^\s*(?:proc\s+main\b|import\s+|extern\s+|segment\s*(?://|$))", text
     )
 
 
@@ -826,7 +826,11 @@ def prepare(spec, libraries):
     entry = spec["entry"]
     if not entry.endswith((".fast", ".fi")) or entry not in spec["files"]:
         return spec
-    files = spec["files"]
+    files = {
+        name: small(text) if name.endswith((".fast", ".fi")) else text
+        for name, text in spec["files"].items()
+    }
+    spec = dict(spec, files=files)
     text = files[entry]
     library = Library(libraries)
     if is_common(entry, text):

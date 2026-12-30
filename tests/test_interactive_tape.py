@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from tools.fast.common import keyboard_source
 from tools.interactive.examples import EXAMPLES, source
-from tools.interactive.machines import compiled, screen, typed
+from tools.interactive.machines import compiled, listed, native, screen, typed
 from tools.interactive.observer import Cassette
 from tools.interactive.release import GAMES, port
 from tools.interactive.rom import codes, tape
@@ -231,6 +231,161 @@ class Faults(unittest.TestCase):
         # A program stops at the statement, which CONTINUE repeats.
         text = 'byte a[9]\nload "X", a[0 : 9]\n<RUN>'
         self.assertEqual(at(500, text, "= 5\n"), ["!2", "5", ""])
+
+
+# Every kind of line that a native program knows
+LINES = """word n = 7
+byte a[20]
+byte big[512]
+integer k = -2
+word w[5]
+table t = 1, "AB", 200
+proc f(x: byte, y)
+    word m = 3
+    word loc
+    if x == 5
+        while m < 5
+            m += 1
+        end
+    else if x > 3
+        print "NO"
+    else
+        return
+    end
+    print x, " ", y + m, " ", loc
+end
+n = 5
+f(n, 300)
+for i = 1 to 3
+    put t[1 : 2], "ЖЮ"
+    w[i] = i * 1000
+end
+a[0] = "TEXT"
+proc g()
+    print k : 5, n == 5, w[3], big[511]
+end
+g()
+repeat
+    n -= 1
+    if n == 2
+        break
+    end
+until not n
+put a[0 : 4]
+"""
+TEXT = """// TEXT
+BYTE A[20] = 0
+BYTE BIG[512] = 0
+WORD W[5] = 0
+TABLE T = 1, "AB", 200
+WORD N = 0
+INTEGER K = 0
+BYTE X = 0
+WORD Y = 0
+WORD M = 0
+WORD LOC = 0
+WORD I = 0
+PROC F(X: BYTE, Y)
+M = 3
+IF X == 5
+WHILE M < 5
+M += 1
+END
+ELSE IF X > 3
+PRINT "NO"
+ELSE
+RETURN
+END
+PRINT X, " ", Y + M, " ", LOC
+END
+PROC G
+PRINT K : 5, N == 5, W[3], BIG[511]
+END
+PROC MAIN
+N = 7
+K = -2
+N = 5
+F(N, 300)
+FOR I = 1 TO 3
+PUT T[1 : 2], "ЖЮ"
+W[I] = I * 1000
+END
+A[0] = "TEXT"
+G()
+REPEAT
+N -= 1
+IF N == 2
+BREAK
+END
+UNTIL NOT N
+PUT A[0 : 4]
+END
+"""
+
+
+class Texts(unittest.TestCase):
+    """LINE with a name records a program as the text of a native one."""
+
+    def test_text(self):
+        # A run changes some codes of the stored program, but not its text.
+        self.assertEqual(listed(LINES), TEXT)
+        cassette = Cassette()
+        session(keyboard_source(LINES)[0] + '<RUN><LINE>"TEXT"\n', tape=cassette)
+        other = Cassette()
+        session(keyboard_source(LINES)[0] + '<LINE>"TEXT"\n', tape=other)
+        self.assertEqual(cassette.data, other.data)
+
+    def test_the_text_compiles(self):
+        def check(name):
+            text = LINES if name is None else source(name)
+            pressed = b"" if name is None else keys(EXAMPLES[name][1])
+            want = screen(compiled(text, pressed)[1])
+            return screen(native(listed(text), pressed)[2]) == want
+
+        names = [None, *(n for n in EXAMPLES if n not in ("fraction", "frost"))]
+        with ThreadPoolExecutor(6) as pool:
+            for name, same in zip(names, pool.map(check, names), strict=True):
+                with self.subTest(name):
+                    self.assertTrue(same)
+
+    def test_places(self):
+        """A line may cross the end of a zone anywhere."""
+
+        def check(n):
+            before = "".join(f"{'Q' * (1 + i)} = {n}\n" for i in range(n % 11))
+            before += f"q = {'1' * (n % 5 + 1)}\n" * (n % 7)
+            head, _, rest = listed(before + LINES, strict=False).partition(
+                "PROC MAIN\n"
+            )
+            return head.startswith("// TEXT\n") and rest.endswith(
+                TEXT.partition("PROC MAIN\n")[2]
+            )
+
+        with ThreadPoolExecutor(6) as pool:
+            self.assertEqual(list(pool.map(check, range(77))), [True] * 77)
+
+    def test_other_files_stay_readable(self):
+        text = SUM + 'save "A"\n<LINE>"TEXT"\nsave "B"\n? rewind\nverify "B"\n<RUN>'
+        self.assertEqual(
+            say(text, Cassette(timed=True)), ["OK"] * 3 + ["A", "B", "OK", "210", ""]
+        )
+
+    def test_faults(self):
+        self.assertEqual(say(SUM + '<LINE>"T"\n', None), ["?14 0", ""])
+        locked = Cassette(protected=True, timed=True)
+        self.assertEqual(say(SUM + '<LINE>"T"\n', locked), ["?15 0", ""])
+        # The zone needs a page of its own.
+        full = keyboard_source(port("chess4"))[0]
+        self.assertEqual(say(full + '<LINE>"T"\n', Cassette()), ["?4 0", ""])
+
+    def test_stop(self):
+        text = keys(keyboard_source(port("life"))[0] + '<LINE>"T"\n')
+        for ms in (1500, 3000):
+            pressed = text + after(ms, STOP) + after(4000, keys("= 5\n"))
+            with self.subTest(ms):
+                shown = say(pressed, Cassette(timed=True))
+                self.assertEqual(shown[-2:], ["5", ""])
+                self.assertNotIn("OK", shown)
 
 
 if __name__ == "__main__":

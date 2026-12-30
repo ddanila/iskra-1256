@@ -121,7 +121,8 @@ RET""",
     # Lines before the first are walked for their indentation alone.
     yield (
         "within",
-        """set B8
+        """eq mute 3 tape
+set B8
 lt ln2 from2 no
 ne ln2 from2 above
 lt ln from no
@@ -132,7 +133,9 @@ lt upto ln no
 yes:
 set B8 1
 no:
-RET""",
+RET
+tape:
+go belongs""",
     )
     yield (
         "pressed",
@@ -150,15 +153,17 @@ RET""",
     )
     yield (
         "listline",
-        """set B0 ln
+        """page wp
+set A4 wp
+set A0 A5 1
+set block [A0]
+eq mute 3 bare
+set B0 ln
 set B1 ln2
 set width 3
 CALL decimal
 CALL space
-page wp
-set A4 wp
-set A0 A5 1
-set block [A0]
+page A4
 ADD [A5]
 ANDI 128
 XORI 0
@@ -166,7 +171,13 @@ BW1 plain
 say "*"
 plain:
 CALL indent
+bare:
+eq mute 0 head
+lt block %word head
+lt block %fraction named
+head:
 CALL listhead
+named:
 page A4
 ADD [A5]
 ANDI 127
@@ -263,7 +274,10 @@ set B1 1
 ready:
 CALL plainnumber
 say "]"
-go newline""",
+eq mute 3 tape
+go newline
+tape:
+go zero""",
     )
     yield (
         "d_table",
@@ -462,7 +476,7 @@ inc A0
 ADD [A0]
 ANDI 63
 ST B9
-eq mute 0 show
+ne mute 1 show
 page 1
 set A1 B9 {MARKED}
 set [A1] 1

@@ -35,6 +35,8 @@ RAM = {n: 0x36 + i for i, n in enumerate(CELLS)}
 SHARED = dict(typing="quoted", inexact="held")
 SHARED |= dict(mode="insert", entire="target", zones="upto", total="upto2")
 SHARED |= dict(togo="from", togo2="from2", naming="digits")
+# The parts of a listing on tape, when nothing is translated.
+SHARED |= dict(phase="begun", inproc="signs")
 # The linker works before a statement or a run.
 SHARED |= dict(lineend="made")
 RAM |= {name: RAM[other] for name, other in SHARED.items()}
