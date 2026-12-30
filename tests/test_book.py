@@ -177,6 +177,11 @@ class BookTests(unittest.TestCase):
         rows = book.outputs(terminal(loop))
         self.assertEqual(rows, ["ОШИБКА 22", "2 ЦИКЛ*"])
         self.assertEqual(book.outputs(terminal(["300=>И00"])), ["ОШИБКА 31"])
+        self.assertEqual(book.outputs(terminal(["№ А00>0ПЕЧАТЬ(А00,)"])), ["ОШИБКА 1"])
+        skip = ["№ А00<0ПЕРЕХ М01", "№ А00=0ПЕРЕХ М01", "№ ПЕЧАТЬ(А00,)", "№ М01"]
+        for value, rows in (("5", [" 5.0000000"]), ("0", []), ("5ЗН", [])):
+            text = terminal([*skip, f"{value}=>А00", "СЧЕТ 1"])
+            self.assertEqual(book.outputs(text)[1:], rows)
         for digits, free in ((4, 3063), (12, 3051)):
             text = terminal([f"СЕЛЕКТ(2,{digits},3)", "ЛИСТ"])
             self.assertEqual(memory(text), free)

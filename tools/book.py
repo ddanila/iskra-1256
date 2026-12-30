@@ -240,7 +240,7 @@ REFERENCES = {
 def page_order(page):
     stem = page.stem
     # Keep the original fragment URLs as the reading order changes.
-    if stem in ("01-desk", "01-history"):
+    if stem in ("01-desk", "01-history", "58-tape"):
         return ("56-history", stem)
     if stem == "01-keys":
         return ("37-zkeys", 0)
@@ -593,6 +593,8 @@ def sheet(page, records, numbers, pages=(), chapter=1):
                 for start, title in reversed(SUPPLEMENTS.items())
                 if page.stem >= start
             )
+            if page.stem == "58-tape":
+                label = SUPPLEMENTS["01-desk"]
             style = "practice parallel supplement"
         body = markup(blocks[0], records) + extra
         body += "".join(markup(b, records) for b in blocks[1:-1])
