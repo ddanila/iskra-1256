@@ -62,8 +62,9 @@ slowdowns in existing integer programs.
 
 Follow the [book plan](book/README.md) for a Russian introduction to the original
 П7. Leave FAST out. Run `make book` to review the Russian manuscript.
-Keep the six core chapters concise. Allow 70–80 A4 pages including optional
-applications, reference material and historical notes.
+Keep the six core chapters concise. Allow about 95 A4 pages including optional
+applications, reference material and historical notes. Match the budget and release
+order in the book plan to this section.
 
 - [x] Index the [language and diagnostics](book/inventory.tsv) against the factory appendix.
 - [x] Build native replay, HTML, A4 PDF and the keyboard card.
@@ -71,12 +72,23 @@ applications, reference material and historical notes.
 - [x] Teach data and control flow through the inspection of five parts, with separate solutions.
 - [x] Group related reference forms and link lessons and articles from an alphabetical index.
 - [ ] Review the workshop exercise and the pilot reference articles with the reader.
-- [ ] Extend the reference and index to the remaining language forms.
+- [ ] Say in the preface that the input language is ready at power-on and is not BASIC.
+  Link the BASIC comparison from there, since it is a newcomer's first question.
+- [ ] Extend the reference and index to the remaining language forms. Put three to five
+  short entries on a page instead of one. Take language forms before error codes, which
+  the diagnostic tables already explain. `build/book/coverage.json` lists what is missing.
+- [ ] Replay the cassette lesson as printed, with `ВЫВОД П`, rewind, `ВВОД П` and a run
+  of the reloaded program.
+- [ ] Reach the first calculation sooner. Move the pages on the 1980s desk and the
+  observatory to the historical notes at the back.
+- [ ] Find Chrome on macOS without setting `CHROME`, so that `make book` runs as described.
 - [x] Teach dialogue, editing, debugging and a cassette round trip.
 - [x] Add a keyboard map, eight applications, experiments and a BASIC comparison.
 - [x] Add symptom-based troubleshooting, the factory diagnostic tables and the reconstruction epilogue.
 - [ ] Review the Russian edition and test the complete reader walkthrough.
-- [ ] Translate, publish both editions and link them from DAC.
+- [ ] Publish the Russian edition as a trial release and link it from DAC beside the mode
+  selector. Collect corrections from its first readers.
+- [ ] Translate the corrected text and publish the English edition.
 
 ## FAST self-compilation
 
