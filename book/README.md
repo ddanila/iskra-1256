@@ -101,7 +101,7 @@ preserves the two different values printed for March 1989.
 
 ## Build the book
 
-With the normal native prerequisites, Chrome and Poppler installed, run
+With the normal native prerequisites, Chrome 131 or later and Poppler installed, run
 `make book`. The printer looks for `google-chrome` on PATH and on macOS
 checks the system and user Applications folders. Set `CHROME` to override it. Open
 `build/book/iskra-p7-ru.html`, `iskra-p7-ru.pdf` or `iskra-p7-card-ru.pdf` in
@@ -110,6 +110,11 @@ HTML shares the ISA manual’s [stylesheet](../isa/templates/manual.css) and
 [search](../isa/templates/search.js). Type a phrase to find pages, press Enter
 to open the first result or Escape to clear. The cover uses the display
 model’s dot patterns for `:СЧЕТ` in the ISA cover’s grid.
+
+The page breaks depend on letter widths, so the HTML embeds its [fonts](fonts/).
+They are subsets of Liberation Sans 2.1.5 and DejaVu Sans Mono 2.37 under their
+own licences. To add a character, extend the ranges in the
+[font script](../tools/book_fonts.py) and run it on the unpacked releases.
 
 In HTML, hide all answers before attempting the exercises and reveal each
 one as you go. Printing always includes the answers. On a timed stop, the
@@ -131,7 +136,10 @@ emulator delay and the text explains when to press ОСТАН by hand.
   the displayed input and check printed rows and return to keyboard wait.
   Echoes and right padding are omitted. Leading spaces in tables and plots matter.
 - `make book-pdf` and `make book-card` use the ISA manual's Chrome print
-  pipeline. Check the A4 pages visually after changing layout.
+  pipeline. Check the A4 pages visually after changing layout. The PDF build
+  prints twice to put the reference page numbers in the contents and the index.
+  `make book-check` alone shows a dash there, so run `make book` before
+  sharing the HTML.
 - Run `make book-export` to refresh the [trial edition](https://ddanila.github.io/dac/iskra-1256/book/iskra-p7-ru.html)
   in a sibling DAC checkout. Override `BOOK_DEST` for another staging directory.
   Review the HTML, PDF and card together before pushing DAC.
@@ -139,7 +147,8 @@ emulator delay and the text explains when to press ОСТАН by hand.
   starts. Once `en/` exists, missing pages, changed example IDs and stale
   Russian source hashes fail the check. See `build/book/translation.json`.
 
-Each Russian Markdown file is an A4 page. Separate the single title,
+Each Russian Markdown file is an A4 page, except that the `ref-` entries
+run on from one another in print. Separate the single title,
 subheadings, paragraphs, callouts and example markers with blank lines.
 Use `<!-- example: manual-05 -->` for a session. Begin each chapter
 with a numbered title such as `# 3. Как машина хранит данные`. The build

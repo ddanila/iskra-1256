@@ -143,7 +143,11 @@ def keymap():
         if len(labels) == 2 and group != "special":
             hint = f"Основной знак — {labels[0]}. Нижний регистр — {labels[1]}. {hint}"
         width = key_width(sw)
-        legend = "".join(f"<span>{escape(t)}</span>" for t in labels)
+        # In print, make each legend as large as its key allows.
+        legend = "".join(
+            f'<span style="--fit:{min(cap, 14.5 * width / max(1, len(t.strip("(")))):.1f}pt">{escape(t)}</span>'
+            for cap, t in zip((8.5, 7), labels)
+        )
         target = links.get(sw, "02-first" if sw <= 15 else "51-help")
         caps.append(
             f'<button type="button" class="{group}" data-switch="{sw}" data-page="{target}" '

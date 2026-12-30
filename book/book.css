@@ -1,4 +1,5 @@
 /* The shared ISA stylesheet supplies the page, cover, navigation and card. */
+:root,.cover h1,.matrix td{font-family:"Liberation Sans","DejaVu Sans Mono",sans-serif}
 .cover h1{font-size:3.1em;line-height:1.07;text-wrap:balance}
 .cover h2{color:#93ded1}
 aside{margin:1.2em 0;padding:.6em 1em;border-left:3px solid var(--rust);background:var(--mist)}
@@ -9,7 +10,7 @@ pre{margin:0 0 1em;line-height:1.36;white-space:pre;overflow:auto}
 .keys{display:flex;gap:.23em;flex-wrap:wrap;margin:1.2em 0}
 kbd{font:bold .9em "DejaVu Sans Mono",monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:4px;padding:.35em .43em;background:var(--mist)}
 kbd:last-child{background:var(--sea);color:white}
-section:not(.cover)>p:last-of-type{margin-top:1.5em}
+section>.quiet{margin-top:1.2em}
 @media screen and (max-width:720px){
  .cover h1{font-size:clamp(1.35em,6.7vw,3em)}
  .cover h2{font-size:1.6em}
@@ -62,15 +63,17 @@ figure .commands{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
  .parallel figure{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;column-gap:1em}
  .parallel figure figcaption{grid-column:1/-1}
  .parallel figure pre:first-of-type{grid-row:2/4}
- .parallel figure pre.answer{align-self:start}
  .parallel figure pre{font-size:9.5pt}
- #inspection pre,#reverse pre{font-size:9pt}
+ #reverse pre{font-size:9pt}
+ .parallel figure.long{grid-template-columns:2.4fr 1fr}
+ .parallel figure.long pre{font-size:8.4pt}
+ .parallel figure.long pre:first-of-type{columns:2;column-gap:1em}
  .parallel figure div.tag{margin-top:0}
 }
 .hardware{display:block;width:100%;margin:1em auto}
 .key-scroll{overflow:auto}
 .keymap{display:grid;grid-template-columns:repeat(48,1fr);grid-template-rows:repeat(13,1.48em);gap:1px;min-width:780px;background:var(--ink);padding:.55em;border-radius:.5em;font-size:12px}
-.keymap button{font:700 .88em/1.2 "DejaVu Sans",sans-serif;min-width:0;padding:0;border:0;background:var(--paper)}
+.keymap button{font:700 .88em/1.2 "Liberation Sans","DejaVu Sans Mono",sans-serif;min-width:0;padding:0;border:0;background:var(--paper)}
 .keymap span{display:block}
 .keymap span+span{font-size:.64em}
 .keymap .numeric{background:#ffdf9f;border-radius:1.6em}
@@ -80,20 +83,33 @@ figure .commands{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
 .keymap button:is(:hover,:focus,.selected){background:var(--sea);color:white;outline:2px solid white;z-index:1}
 .keyhint{padding:1em;background:var(--mist);min-height:5em}
 @media print{
- .keymap{min-width:0;font-size:9px}
- .keymap button{font-size:.85em}
+ .keymap{min-width:0;margin:0 -6mm;grid-template-rows:repeat(13,11.5pt)}
+ .keymap button span{font-size:var(--fit);line-height:1.1;letter-spacing:-.03em}
+ .keymap span+span{font-weight:400}
  .key-scroll{overflow:visible}
  .errors{font-size:9pt}
  .contents a{padding:.12em 0}
  .alphabet{font-size:8.7pt;line-height:1.2}
 }
-@media print{
- #roots pre,#calendar pre{font-size:8.7pt;line-height:1.13}
-}
 .keymap button.control{font-size:.64em;letter-spacing:-.05em}
 .keymap button[data-switch="83"]{font-size:.55em}
 .keyhint a{margin-left:.5em}
+/* Reference entries run on. Their running heads come from the page margins. */
+@page reference{
+ margin:25mm 17mm 21mm;background:#fffefa;
+ @top-left{content:"ISKRA / 1256";font:bold 7.7pt "DejaVu Sans Mono";letter-spacing:.09em;color:#12675d}
+ @top-right{content:"СПРАВОЧНИК";font:bold 7.7pt "DejaVu Sans Mono";letter-spacing:.09em;color:#12675d}
+ @bottom-left{content:"П7 / RU";font:bold 7.7pt "DejaVu Sans Mono";letter-spacing:.09em;color:#435e70}
+ @bottom-center{content:"Пробное издание · CREDIT";font:bold 7.7pt "DejaVu Sans Mono";letter-spacing:.09em;text-transform:uppercase;color:#435e70}
+ @bottom-right{content:counter(page);font:bold 7.7pt "DejaVu Sans Mono";letter-spacing:.09em;color:#435e70}
+}
 @media print{
- .keymap button.control{font-size:.68em}
- .keymap button[data-switch="83"]{font-size:.59em}
+ section.flow{page:reference;break-before:auto;min-height:0;padding:0;margin:0}
+ .flow+.flow{border-top:2px solid var(--sea);margin-top:1.6em;padding-top:1em}
+ .flow header,.flow footer{display:none}
+ .flow h1{font-size:1.7em}
+ .flow :is(h1,h2){break-after:avoid}
+ .flow :is(figure,aside,table,pre){break-inside:avoid}
+ .flow .quiet{break-before:avoid}
+ .flow p{orphans:3;widows:3}
 }

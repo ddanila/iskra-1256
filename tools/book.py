@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+from base64 import b64encode
 from tempfile import TemporaryDirectory
 from html import escape
 from pathlib import Path
@@ -247,6 +248,23 @@ def page_order(page):
     return (stem, 0)
 
 
+def flowing(page):
+    """Reference entries follow one another in print. Other files fill a page."""
+    return page.stem.startswith("ref-")
+
+
+def numbering(pages, printed=None):
+    """Map each file to its page. Only the printed layout can place the reference."""
+    if printed:
+        return {stem: f"{n:02}" for stem, n in printed.items()}
+    numbers = {}
+    known = True
+    for i, page in enumerate(pages, 1):
+        known = known and not flowing(page)
+        numbers[page.stem] = f"{i:02}" if known else "—"
+    return numbers
+
+
 def reference_entries(pages):
     return {
         rule: page.name
@@ -326,8 +344,10 @@ def example(key, record):
     else:
         caption = f"Практикум · {key}"
         link = f'<a target="_blank" rel="noopener" href="{DAC}#workbench">Вставить в эмуляторе ↗</a>'
+    # A long listing takes two printed columns, with the screen beside them.
+    size = ' class="long"' if len(lines) > 24 else ""
     return (
-        f'<figure id="{key}" title="{escape(record["credit"])}"><figcaption class="tag">{caption}'
+        f'<figure id="{key}"{size} title="{escape(record["credit"])}"><figcaption class="tag">{caption}'
         f'<span class="commands">{copy}{link}</span></figcaption>'
         f'<pre>{listing}</pre><div class="tag">Экран'
         f'<button aria-controls="answer-{key}" aria-expanded="true">Скрыть ответ</button></div>'
@@ -442,10 +462,10 @@ def sections(pages):
     return links
 
 
-def contents(pages):
+def contents(pages, numbers):
     sections_by_id = sections(pages)
     links = []
-    for i, page in enumerate(pages, 1):
+    for page in pages:
         stem = page.stem
         if stem not in sections_by_id and stem not in (
             *SUPPLEMENTS,
@@ -458,18 +478,19 @@ def contents(pages):
             if stem.startswith("ref-")
             else page.read_text().splitlines()[0][2:]
         )
-        links.append(f'<a href="#{stem}">{escape(heading)}<b>{i:02}</b></a>')
+        links.append(f'<a href="#{stem}">{escape(heading)}<b>{numbers[stem]}</b></a>')
     return "".join(links)
 
 
-def alphabetical(pages, records, part=None):
+def alphabetical(pages, records, part=None, numbers=None):
     rules = inventory()
-    numbers = {page.stem: i for i, page in enumerate(pages, 1)}
+    numbers = numbers or numbering(pages)
+    order = [page.stem for page in pages]
     entries = reference_entries(pages)
     terms = {}
 
     def add(term, stem):
-        terms.setdefault(term, {})[stem] = numbers[stem]
+        terms.setdefault(term, set()).add(stem)
 
     def name(rule):
         if rule.startswith("err"):
@@ -524,14 +545,14 @@ def alphabetical(pages, records, part=None):
         if part is not None and ("К" <= term[0].upper() <= "Я") != part:
             continue
         links = " ".join(
-            f'<a href="#{stem}">{n:02}</a>'
-            for stem, n in sorted(terms[term].items(), key=lambda item: item[1])
+            f'<a href="#{stem}">{numbers[stem]}</a>'
+            for stem in sorted(terms[term], key=order.index)
         )
         rows.append(f"<div><code>{escape(term)}</code><span>{links}</span></div>")
     return '<div class="alphabet">' + "".join(rows) + "</div>"
 
 
-def sheet(page, records, n, pages=(), chapter=1):
+def sheet(page, records, numbers, pages=(), chapter=1):
     blocks = page.read_text().strip().split("\n\n")
     style, label = "", "Глава 01"
     if page.stem == "00-title":
@@ -544,18 +565,16 @@ def sheet(page, records, n, pages=(), chapter=1):
         extra = ""
         if page.stem == "00-toc":
             style, label = "contents", "Содержание"
-            extra = contents(pages)
+            extra = contents(pages, numbers)
         elif page.stem == "card":
             style, label = "card", "Памятка"
-        elif page.stem.startswith("ref-"):
-            label = "Справочник"
-            if MARK.search(page.read_text()):
-                style = "practice parallel"
+        elif flowing(page):
+            style, label = "practice parallel flow", "Справочник"
         elif page.stem == "01-preface":
             label = "Предисловие"
         elif page.stem in ("zz-index", "zz-index-more"):
             style, label = "index", "Указатель"
-            extra = alphabetical(pages, records, page.stem == "zz-index-more")
+            extra = alphabetical(pages, records, page.stem == "zz-index-more", numbers)
         elif page.stem == "28-solutions":
             style, label = "practice parallel", "Решения"
         elif page.stem.startswith("01-") or page.stem >= "48-tricks":
@@ -574,16 +593,30 @@ def sheet(page, records, n, pages=(), chapter=1):
     return f"""<section id="{page.stem}" class="{style}">
     <header><span>ISKRA / 1256</span><span>{label}</span></header>
     {body}<footer><span>П7 &nbsp; / &nbsp; RU</span>
-    <span>Пробное издание · {MODERN}</span><span>{n:02}</span></footer></section>"""
+    <span>Пробное издание · {MODERN}</span><span>{numbers[page.stem]}</span></footer></section>"""
 
 
-def render(pages, records, name):
+def fonts():
+    """Embed the book's own fonts. The page breaks depend on their widths."""
+    rules = []
+    for kind, family in (("sans", "Liberation Sans"), ("mono", "DejaVu Sans Mono")):
+        for style, weight in (("regular", 400), ("bold", 700)):
+            data = (BOOK / f"fonts/{kind}-{style}.woff2").read_bytes()
+            rules.append(
+                f'@font-face{{font-family:"{family}";font-weight:{weight};'
+                f"src:url(data:font/woff2;base64,{b64encode(data).decode()})}}"
+            )
+    return "\n".join(rules)
+
+
+def render(pages, records, name, printed=None):
+    numbers = numbering(pages, printed)
     starts = chapters(pages)
     chapter = 0
     sheets = []
-    for i, page in enumerate(pages, 1):
+    for page in pages:
         chapter = starts.get(page.stem, chapter)
-        sheets.append(sheet(page, records, i, pages, chapter))
+        sheets.append(sheet(page, records, numbers, pages, chapter))
     content = "".join(sheets)
     nav = script = ""
     if len(pages) > 1:
@@ -604,8 +637,12 @@ def render(pages, records, name):
     targets = re.findall('(?:href="#|data-page=")([^"]+)"', nav + content)
     if len(set(ids)) != len(ids) or set(targets) - set(ids):
         raise ValueError("Duplicate or missing book anchor")
-    css = (
-        (TEMPLATES / "manual.css").read_text() + "\n" + (BOOK / "book.css").read_text()
+    css = "\n".join(
+        [
+            fonts(),
+            (TEMPLATES / "manual.css").read_text(),
+            (BOOK / "book.css").read_text().replace("CREDIT", MODERN),
+        ]
     )
     title = escape(pages[0].read_text().splitlines()[0][2:])
     html = (
@@ -618,20 +655,52 @@ def render(pages, records, name):
     return dest
 
 
+def layout(pages, pdf, count):
+    """Find the first printed page of each file from the PDF link targets."""
+    text = subprocess.check_output(["pdfinfo", "-dests", pdf], text=True)
+    targets = {
+        stem: int(n) for n, stem in re.findall(r'^ *(\d+) \[.*\] "(.+)"$', text, re.M)
+    }
+    flow = [i for i, page in enumerate(pages) if flowing(page)]
+    printed = {}
+    for i, page in enumerate(pages):
+        if flow and i > flow[-1]:
+            n = count - len(pages) + i + 1
+        elif i in flow:
+            n = targets[page.stem]
+        else:
+            n = i + 1
+        if targets.get(page.stem, n) != n:
+            raise ValueError(f"{page}: starts on page {targets[page.stem]}, not {n}")
+        printed[page.stem] = n
+    if not flow and count != len(pages):
+        raise ValueError(f"{pdf}: {count} pages instead of {len(pages)}")
+    return printed
+
+
 def publish(pages, records, name):
     src = render(pages, records, name)
-    text = print_html(src, src.with_suffix(".pdf"))
-    printed = text.split("\f")[:-1]
-    if len(printed) != len(pages):
-        raise ValueError(f"{name}: {len(printed)} pages instead of {len(pages)}")
-    for n, (page, body) in enumerate(zip(pages, printed), 1):
+    pdf = src.with_suffix(".pdf")
+    sheets = print_html(src, pdf).split("\f")[:-1]
+    printed = layout(pages, pdf, len(sheets))
+    if any(map(flowing, pages)):
+        # Print again with the page numbers in the contents and the index.
+        render(pages, records, name, printed)
+        sheets = print_html(src, pdf).split("\f")[:-1]
+        if layout(pages, pdf, len(sheets)) != printed:
+            raise ValueError(f"{name}: page numbers moved the text")
+    for n, body in enumerate(sheets, 1):
         if (
             not body.rstrip().endswith(f"{n:02}")
             or MODERN.lower() not in body.lower()
             or "\ufffd" in body
-            or any(key not in body.lower() for key in MARK.findall(page.read_text()))
         ):
-            raise ValueError(f"{page}: missing page marker, glyph or example")
+            raise ValueError(f"{name}, page {n}: missing page marker or glyph")
+    ends = [*list(printed.values())[1:], len(sheets)]
+    for page, end in zip(pages, ends):
+        body = "".join(sheets[printed[page.stem] - 1 : end]).lower()
+        if any(key not in body for key in MARK.findall(page.read_text())):
+            raise ValueError(f"{page}: missing example")
 
 
 def main(action):

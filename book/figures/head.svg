@@ -19,7 +19,7 @@
         <path d="M-4 -48V48M4 -48V48" stroke="#fcfaf1"/>
       </g>
   </defs>
-  <g font-family="DejaVu Sans,sans-serif" fill="#163048" font-size="24">
+  <g font-family="Liberation Sans,DejaVu Sans Mono,sans-serif" fill="#163048" font-size="24">
     <text x="15" y="28" font-weight="bold">Магнитная головка</text>
     <text x="446" y="28" font-weight="bold">Рабочая поверхность</text>
     <!-- Front view. The mounting hardware is shown schematically. -->

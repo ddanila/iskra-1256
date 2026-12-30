@@ -20,7 +20,7 @@ from tools.distribution import memory, terminal
 
 class BookTests(unittest.TestCase):
     def test_card(self):
-        html = book.sheet(book.BOOK / "card.md", {}, 1)
+        html = book.sheet(book.BOOK / "card.md", {}, {"card": "01"})
         self.assertIn('class="card"', html)
         self.assertIn("<td>выражение =&gt; А00</td>", html)
         self.assertIn("<footer>", html)
@@ -122,10 +122,30 @@ class BookTests(unittest.TestCase):
         index = book.alphabetical(pages, records)
         for stem in ("16-five", "ref-real", "24-grid", "ref-call"):
             n = pages.index(book.BOOK / "ru" / f"{stem}.md") + 1
-            self.assertIn(f'href="#{stem}">{n:02}</a>', index)
+            number = "—" if stem.startswith("ref-") else f"{n:02}"
+            self.assertIn(f'href="#{stem}">{number}</a>', index)
         self.assertLess(index.index("Ошибка 7"), index.index("Ошибка 13"))
         self.assertIn("Вложенные циклы", index)
         self.assertIn("Условный переход", index)
+
+    def test_printed_page_numbers(self):
+        pages = [Path(f"{s}.md") for s in ("01-a", "ref-b", "ref-c", "ref-d", "zz-e")]
+        dests = """Page  Destination                 Name
+   2 [ XYZ    0  842 null      ] "ref-b"
+   2 [ XYZ   48  310 null      ] "ref-c"
+   3 [ XYZ   48  500 null      ] "ref-d"
+   5 [ XYZ    0  842 null      ] "zz-e"
+"""
+        with patch.object(book.subprocess, "check_output", return_value=dests):
+            printed = book.layout(pages, "book.pdf", 5)
+            self.assertEqual(list(printed.values()), [1, 2, 2, 3, 5])
+            self.assertEqual(book.numbering(pages, printed)["ref-c"], "02")
+            with self.assertRaises(ValueError):
+                book.layout(pages[:1], "book.pdf", 2)
+            # The index link must agree with the page count.
+            with self.assertRaises(ValueError):
+                book.layout(pages, "book.pdf", 6)
+        self.assertEqual(book.numbering(pages)["zz-e"], "—")
 
     def test_inspection_repeated_runs(self):
         records = json.loads((book.BOOK / "examples.json").read_text())
