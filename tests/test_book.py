@@ -122,7 +122,7 @@ class BookTests(unittest.TestCase):
         index = book.alphabetical(pages, records)
         for stem in ("16-five", "ref-real", "24-grid", "ref-call"):
             n = pages.index(book.BOOK / "ru" / f"{stem}.md") + 1
-            number = "—" if stem.startswith("ref-") else f"{n:02}"
+            number = "—" if stem.startswith("ref-") else str(n)
             self.assertIn(f'href="#{stem}">{number}</a>', index)
         self.assertLess(index.index("Ошибка 7"), index.index("Ошибка 13"))
         self.assertIn("Вложенные циклы", index)
@@ -197,11 +197,50 @@ class BookTests(unittest.TestCase):
         for line, error in {
             "0HIP=>А00": 1,
             "-А01=>А00": 1,
+            "№ А00<=2ПЕРЕХ М00": 1,
+            "№ А00>=2ПЕРЕХ М00": 1,
+            "№ А00<>2ПЕРЕХ М00": 1,
+            "ПЕЧАТЬ(А00)": 1,
+            "ПЕЧАТЬ(А00(3,2),)": 1,
             "2ARCSIN=>А00": 28,
             "2ARCCOS=>А00": 28,
             "STR(СА00,7,5)=>СА01": 34,
         }.items():
             self.assertEqual(book.outputs(terminal([line])), [f"ОШИБКА {error}"], line)
+        day = ["№ НС=>СА00", "№ ПЕЧАТЬ(СА00,)", "СЧЕТ", "ПОНЕДЕЛЬНИК"]
+        self.assertEqual(book.outputs(terminal(day))[-1], "ПОНЕДЕЛЬ")
+
+    def test_printing_pause(self):
+        def steps(select):
+            lines = [select, "№ ЦИКЛ(И00,1,8)", "№ ПЕЧАТЬ(И00,)", "№ ЦИКЛ*", "СЧЕТ"]
+            proc = subprocess.run(
+                book.command(),
+                input=b"".join(map(book.encode, lines)),
+                capture_output=True,
+                check=True,
+                timeout=60,
+                env=dict(os.environ, ISKRA_RAM_KIB="4", ISKRA_LONG_RUN="1"),
+            )
+            return int(re.search(rb"after (\d+) instructions", proc.stderr)[1])
+
+        plain, short, long = map(
+            steps, ("СЕЛЕКТ(0,0,0)", "СЕЛЕКТ(0,0,5)", "СЕЛЕКТ(0,1,0)")
+        )
+        self.assertAlmostEqual((long - plain) / (short - plain), 2, delta=0.05)
+
+    def test_tape_names(self):
+        save = ["№ 3=>А00", 'ВЫВОД П("ОПЫТ",)', "СБРОС", "№ 4=>А00"]
+        save += ["№ П10", "№ 5=>А01", 'ВЫВОД П("КОРЕНЬ",)', "ВЫВОД П(,П10)"]
+        show = ["ПРОГР", "ЛИСТ"]
+        with TemporaryDirectory() as d:
+            tape = Path(d) / "a.tap"
+            terminal(save, dest=tape)
+            text = terminal(['ВВОД П("КОРЕНЬ",)', *show], source=tape)
+            self.assertIn("4=>", text)
+            self.assertNotIn("3=>", text)
+            text = terminal(["F05(1,2)", "ВВОД П(,)", *show], source=tape)
+            self.assertNotIn("4=>", text)
+            self.assertIn("5=>", text)
 
     def test_prose_about_jumps(self):
         records = json.loads((book.BOOK / "examples.json").read_text())
@@ -556,7 +595,12 @@ class BookTests(unittest.TestCase):
         halves = [book.alphabetical(pages, records, i) for i in (0, 1)]
         for rule, row in rules.items():
             self.assertIn(rule, entries)
-            name = f"Ошибка {int(rule[3:])}" if rule.startswith("err") else row["form"]
+            name = row["form"]
+            if rule.startswith("err"):
+                # The index leaves plain numbers to the error table.
+                if int(rule[3:]) not in ERRORS:
+                    continue
+                name = f"Ошибка {int(rule[3:])}"
             term = f"<code>{book.escape(name)}</code>"
             self.assertIn(term, index)
             self.assertEqual(sum(part.count(term) for part in halves), 1)

@@ -12,7 +12,7 @@ from html import escape
 from pathlib import Path
 
 from tools.book_inventory import BOOK, ROOT, OUT, inventory
-from tools.book_plates import plate
+from tools.book_plates import ERRORS, plate
 from tools.compatibility import cases, frames, verify
 from tools.console import SCREEN, command, display, encode
 from tools.credits import MODERN, listing
@@ -203,6 +203,28 @@ def chapters(pages):
             starts[page.stem] = int(match[1])
     return starts
 
+
+CONCEPTS = {
+    "Градусы, минуты, секунды": ("09-angles", "ref-radians"),
+    "Исправление программы": ("34-edit", "ref-cursor"),
+    "Кассета": ("ref-save",),
+    "Корень": ("02-first", "ref-power"),
+    "Лента": ("37-tape", "ref-save"),
+    "Остановка программы": ("26-stop", "ref-step"),
+    "Очистка экрана": ("45-guess", "ref-slice"),
+    "Ошибки": ("51-help", "53-codes"),
+    "Пауза при печати": ("ref-select",),
+    "Переменная": ("02-first", "ref-real"),
+    "Печать на бумаге": ("ref-select",),
+    "Скобки": ("07-brackets", "ref-group"),
+    "Степень": ("03-program", "ref-power"),
+    "Строка символов": ("18-words", "ref-string"),
+    "Табуляция": ("32-table", "ref-print"),
+    "Точность": ("10-precision", "ref-select"),
+    "Удаление операторов": ("35-erase", "ref-list"),
+    "Формат": ("31-format", "ref-width"),
+    "Эмулятор": ("01-preface",),
+}
 
 REFERENCES = {
     "reset": ("reset-key", "lower", "lock"),
@@ -545,6 +567,14 @@ def alphabetical(pages, records, part=None, numbers=None):
         "График": "43-plot",
     }.items():
         add(term, stem)
+    for term, stems in CONCEPTS.items():
+        for stem in stems:
+            add(term, stem)
+    # The error table lists every number. Keep those that lead anywhere else.
+    for code, stem in ERRORS.items():
+        add(f"Ошибка {code}", stem)
+    tables = {Path(name).stem for name in diagnostic_pages(rules).values()}
+    terms = {k: v for k, v in terms.items() if k == "Ошибки" or v - tables}
 
     def sort_key(term):
         text = term.casefold().replace("ё", "е")
@@ -555,7 +585,7 @@ def alphabetical(pages, records, part=None, numbers=None):
         if part is not None and ("К" <= term[0].upper() <= "Я") != part:
             continue
         links = " ".join(
-            f'<a href="#{stem}">{numbers[stem]}</a>'
+            f'<a href="#{stem}">{numbers[stem].lstrip("0")}</a>'
             for stem in sorted(terms[term], key=order.index)
         )
         rows.append(f"<div><code>{escape(term)}</code><span>{links}</span></div>")
