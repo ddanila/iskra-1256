@@ -20,5 +20,6 @@ test: book-check book-test circuit-library-tools
 BOOK_DEST ?= ../dac/public/iskra-1256/book
 .PHONY: book-export
 book-export: book
+	$(PYTHON) -m tools.book edition "$(BOOK_DEST)"
 	mkdir -p "$(BOOK_DEST)"
 	cp build/book/iskra-p7-ru.html build/book/iskra-p7-ru.pdf build/book/iskra-p7-card-ru.pdf "$(BOOK_DEST)/"

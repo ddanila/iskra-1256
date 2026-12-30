@@ -210,6 +210,20 @@ class BookTests(unittest.TestCase):
         day = ["№ НС=>СА00", "№ ПЕЧАТЬ(СА00,)", "СЧЕТ", "ПОНЕДЕЛЬНИК"]
         self.assertEqual(book.outputs(terminal(day))[-1], "ПОНЕДЕЛЬ")
 
+    def test_edition(self):
+        with TemporaryDirectory() as d, TemporaryDirectory() as out:
+            old, new = (Path(p) / "iskra-p7-ru.html" for p in (d, out))
+            new.write_text(f"<b>{book.edition()}</b> new")
+            with patch.object(book, "OUT", Path(out)):
+                book.check_edition(d)
+                old.write_text("<b>Пробное издание</b> old")
+                book.check_edition(d)
+                old.write_text(new.read_text())
+                book.check_edition(d)
+                old.write_text(f"<b>{book.edition()}</b> old")
+                with self.assertRaises(ValueError):
+                    book.check_edition(d)
+
     def test_printing_pause(self):
         def steps(select):
             lines = [select, "№ ЦИКЛ(И00,1,8)", "№ ПЕЧАТЬ(И00,)", "№ ЦИКЛ*", "СЧЕТ"]

@@ -143,7 +143,9 @@ emulator delay and the text explains when to press ОСТАН by hand.
   sharing the HTML.
 - Run `make book-export` to refresh the [trial edition](https://ddanila.github.io/dac/iskra-1256/book/iskra-p7-ru.html)
   in a sibling DAC checkout. Override `BOOK_DEST` for another staging directory.
-  Review the HTML, PDF and card together before pushing DAC.
+  Review the HTML, PDF and card together before pushing DAC. Raise the edition
+  number and date on the [title page](ru/00-title.md) first. The export refuses
+  to replace a published edition with different text under the same number.
 - `make book-translation` reports missing English pages until translation
   starts. Once `en/` exists, missing pages, changed example IDs and stale
   Russian source hashes fail the check. See `build/book/translation.json`.

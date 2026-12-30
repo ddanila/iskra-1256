@@ -413,6 +413,12 @@ def markup(block, records):
             + "<span>→</span>".join(f"<b>{escape(step)}</b>" for step in steps)
             + "</div>"
         )
+    if block.startswith("1. "):
+        items = [line.split(". ", 1) for line in block.splitlines()]
+        if [n for n, _ in items] != [str(n + 1) for n in range(len(items))]:
+            raise ValueError(f"Bad numbered list: {block}")
+        body = "".join(f"<li>{markup(text, records)[3:-4]}</li>" for _, text in items)
+        return f"<ol>{body}</ol>"
     if block.startswith("|"):
         rows = [
             [escape(cell.strip()) for cell in line.strip("|").split("|")]
@@ -439,7 +445,7 @@ def markup(block, records):
             + "</pre>"
         )
     if block == "<!-- exhibit -->":
-        return f'<p><a target="_blank" rel="noopener" href="{DAC}">Архив · Открыть «Искру-1256» ↗</a></p>'
+        return f'<p><a target="_blank" rel="noopener" href="{DAC}">{DAC.removeprefix("https://")} ↗</a></p>'
     if block.startswith("<!--") or block.count("`") % 2:
         raise ValueError(f"Bad markup: {block}")
     for prefix, tag in [("# ", "h1"), ("## ", "h2"), ("> ", "aside"), ("", "p")]:
@@ -510,7 +516,12 @@ def contents(pages, numbers):
             if stem.startswith("ref-")
             else page.read_text().splitlines()[0][2:]
         )
-        links.append(f'<a href="#{stem}">{escape(heading)}<b>{numbers[stem]}</b></a>')
+        if stem == "48-tricks":
+            links.append("<h2>Дополнения</h2>")
+        style = ' class="chapter-start"' if heading[0].isdigit() else ""
+        links.append(
+            f'<a href="#{stem}"{style}>{escape(heading)}<b>{numbers[stem]}</b></a>'
+        )
     return "".join(links)
 
 
@@ -598,9 +609,9 @@ def sheet(page, records, numbers, pages=(), chapter=1):
     if page.stem == "00-title":
         style, label = "cover", "Входной язык"
         title, subtitle = escape(blocks[0][2:]).split(". ", 1)
-        body = f"""<div><h1>{title}.</h1><h2>{subtitle}</h2>
+        body = f"""<div><h1>{title}</h1><h2>{subtitle}</h2>
         <p>{escape(blocks[1])}</p><p><b>{escape(blocks[2])}</b><br>{MODERN}</p></div>
-        {cover_grid()}<p>Русское издание &nbsp; / &nbsp; П7<br>Искра 1256 &nbsp; · &nbsp; Процессор интерпретирующий</p>"""
+        {cover_grid()}<p>Русское издание &nbsp; / &nbsp; П7<br>Искра-1256 &nbsp; · &nbsp; Процессор интерпретирующий</p>"""
     else:
         extra = ""
         if page.stem == "00-toc":
@@ -634,7 +645,7 @@ def sheet(page, records, numbers, pages=(), chapter=1):
     if page.stem == "ref-" + next(iter(REFERENCES)):
         intro = (BOOK / "reference.md").read_text().replace("](ru/", "](")
         body = "".join(markup(b, records) for b in intro.strip().split("\n\n")) + body
-    if flowing(page):
+    if flowing(page) or page.stem == "01-preface":
         # Paper cannot follow a link. Two digits hold the place in the first print.
         body = re.sub(
             r'<a href="#([a-z0-9-]+)">.*?</a>',
@@ -647,6 +658,20 @@ def sheet(page, records, numbers, pages=(), chapter=1):
     <header><span>ISKRA / 1256</span><span>{label}</span></header>
     {body}<footer><span>П7 &nbsp; / &nbsp; RU</span>
     <span>Пробное издание · {MODERN}</span><span>{numbers[page.stem]}</span></footer></section>"""
+
+
+def edition():
+    """Only the cover shows the edition. Raise its number with each publication."""
+    return (BOOK / "ru/00-title.md").read_text().split("\n\n")[2].strip()
+
+
+def check_edition(folder):
+    """Refuse to publish different text under a number that is already out."""
+    old, new = (Path(d) / "iskra-p7-ru.html" for d in (folder, OUT))
+    if not old.exists() or old.read_bytes() == new.read_bytes():
+        return
+    if f"<b>{edition()}</b>" in old.read_text():
+        raise ValueError(f"{edition()} is published. Raise it in book/ru/00-title.md")
 
 
 def folio(number):
@@ -760,7 +785,10 @@ def publish(pages, records, name):
             raise ValueError(f"{page}: missing example")
 
 
-def main(action):
+def main(action, folder=None):
+    if action == "edition":
+        check_edition(folder)
+        return
     OUT.mkdir(exist_ok=True, parents=True)
     rules = inventory()
     records = examples(rules)
@@ -780,4 +808,4 @@ def main(action):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])
