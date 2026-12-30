@@ -12,6 +12,7 @@ on:
       - 'mk/native.mk'
       - 'isa/**'
       - 'tools/isa_*.py'
+      - 'tools/print_html.py'
       - 'tools/assembler.py'
       - 'tools/logic_manual.py'
       - 'cosim/isa*'

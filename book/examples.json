@@ -1,0 +1,23 @@
+{
+  "manual-05": {"rules":["assign","start","sqrt"],"scan":7,"result":["= 302.91608"]},
+  "manual-28": {"rules":["number","run","clear","power"],"scan":25,"result":[" 10.000000 22.000000 8.1830695"]},
+  "manual-32": {"rules":["restart"],"scan":26,"result":[" 10.000000 22.000000 8.1830695"," 0.0000000 22.000000 7.6912861"]},
+  "manual-index": {"rules":["index"],"scan":52,"result":["  0","= 0.5000000"]},
+  "manual-tabs": {"rules":["print","tab"],"scan":44,"result":["СИНУС     ТАНГЕНС","    СЕК   РАД    ГРАД"]},
+  "manual-plot": {"rules":["loop","end-loop","sin"],"scan":44,"result":[
+    "          . *",
+    "          . *",
+    "          .     *",
+    "          .            *",
+    "          .                  *",
+    "          .                       *",
+    "          .                           *"
+  ]},
+  "manual-53": {"rules":["jump","less","label"],"scan":35,"rows":42,"result":[
+    "СТЕПЕНЬ = 0.0000000 1.0000000",
+    "СТЕПЕНЬ = 5.0000000 32.000000",
+    "…",
+    "СТЕПЕНЬ = 205.00000 5.1422016E+61"
+  ]},
+  "manual-errors": {"rules":["err01","err25","err28","divide"],"scan":73,"result":["ОШИБКА 1","ОШИБКА 25","ОШИБКА 28","ОШИБКА 28","= 56.000000"]}
+}

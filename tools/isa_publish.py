@@ -2,12 +2,10 @@
 
 import hashlib
 import json
-import os
 import re
-import subprocess
 import sys
-import tempfile
 
+from tools.print_html import print_html
 from tools import isa_ru as ru
 from tools.credits import MODERN, REPOSITORY
 from tools.isa_audit import SOURCES, TAG, VERSION, effects, primary, source_link
@@ -536,22 +534,7 @@ def render(parts, full, russian=False):
 def pdf(name, count):
     src = OUT / (name + ".html")
     dest = OUT / (name + ".pdf")
-    with tempfile.TemporaryDirectory() as profile:
-        subprocess.run(
-            [
-                os.environ.get("CHROME", "google-chrome"),
-                "--headless",
-                "--disable-gpu",
-                "--disable-background-networking",
-                f"--user-data-dir={profile}",
-                "--no-pdf-header-footer",
-                f"--print-to-pdf={dest}",
-                src.as_uri(),
-            ],
-            check=True,
-            timeout=80,
-        )
-    text = subprocess.check_output(["pdftotext", "-layout", dest, "-"], text=True)
+    text = print_html(src, dest)
     pages = text.split("\f")[:-1]
     if len(pages) != count or not all(
         VERSION in p and MODERN.lower() in p.lower() for p in pages

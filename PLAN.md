@@ -61,10 +61,15 @@ slowdowns in existing integer programs.
 **Программирование на входном языке «Искры-1256». Пятьдесят лет спустя**
 
 Follow the [book plan](book/README.md) for a Russian introduction to the original
-П7. Leave FAST out. Start with the [language inventory](book/inventory.tsv),
-then build the executable examples and publishing tools. Review the opening
-chapter and sample reference entries before completing the reference, tutorial,
-Russian edition and English translation.
+П7. Leave FAST out. Run `make book` to review the Russian prototype.
+
+- [x] Index the [language and diagnostics](book/inventory.tsv) against the factory appendix.
+- [x] Build native replay, HTML, A4 PDF and the keyboard card.
+- [ ] Review the opening chapter, ПЕЧАТЬ, ЦИКЛ, ПЕРЕХ and error 25 with the reader.
+- [ ] Complete the reference and alphabetical index.
+- [ ] Write the remaining lessons and five worked programs.
+- [ ] Review the Russian edition and test the complete reader walkthrough.
+- [ ] Translate, publish both editions and link them from DAC.
 
 ## FAST self-compilation
 

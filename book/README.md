@@ -65,3 +65,32 @@ results on the circuit model before interpreting them. Compare Артюхов's
 Aim for 50–60 pages. Give completeness priority. Write a table of squares,
 sample statistics, root finding and a guessing game for 4 KiB. Explain the
 credited Life listing through excerpts and distribute its full text electronically.
+
+## Build the prototype
+
+With the normal native prerequisites, Chrome and Poppler installed, run
+`make book`. Set `CHROME` to select a different Chrome executable. Open
+`build/book/iskra-p7-ru.html`, `iskra-p7-ru.pdf` or `iskra-p7-card-ru.pdf` in
+that directory. The factory scan and a DAC checkout are unnecessary. The
+HTML search filters the contents by the full text of each page.
+
+- `make book-check` validates the register and example links and renders
+  the HTML. `make book-html` is an alias. See `build/book/coverage.json`
+  for entries still to write. A rule used in a lesson may lack its own article.
+- `make book-test` starts each example on a fresh 4 KiB П7. The
+  [example records](examples.json) select sessions from `build/workloads.json`.
+  Their IDs also select the programs in DAC. Keep the listing only in the
+  workload. The build re-encodes the displayed spelling and compares contacts.
+  It checks the compatibility oracle, printed rows and return to keyboard wait.
+  Echoes and right padding are omitted. Leading spaces in tables and plots matter.
+- `make book-pdf` and `make book-card` use the ISA manual's Chrome print
+  pipeline. Check the A4 pages visually after changing layout.
+- `make book-translation` reports missing English pages until translation
+  starts. Once `en/` exists, missing pages, changed example IDs and stale
+  Russian source hashes fail the check. See `build/book/translation.json`.
+
+Each Russian Markdown file is an A4 page. Separate the single title,
+subheadings, paragraphs, callouts and example markers with blank lines.
+Use `<!-- example: manual-05 -->` for a session. A reference filename
+`ref-ID.md` names its inventory row. Start the English counterpart with
+`<!-- source-sha256: DIGEST -->` after reviewing the corresponding Russian page.

@@ -1,0 +1,40 @@
+:root{--ink:#172e35;--pine:#09635e;--accent:#a04425;--paper:#fffef9;--line:#c8d4cd}
+*{box-sizing:border-box}
+body{margin:0;background:#e6ebe7;color:var(--ink);font:13pt/1.44 'Liberation Serif',serif}
+nav,article{max-width:210mm;margin:1.6em auto;padding:16mm 21mm;background:var(--paper)}
+nav{display:grid;gap:8px;font:1rem sans-serif}
+a{color:var(--pine);text-underline-offset:.2em}
+header,figcaption{display:flex;justify-content:space-between;font: bold 10pt/1.3 sans-serif;color:var(--pine);letter-spacing:.03em}
+header{border-top:4px solid;padding:9px 0 0;margin-bottom:9mm}
+header span{font-weight:400}
+h1,h2{font-family:'Liberation Sans',sans-serif;line-height:1.1;text-wrap:balance}
+h1{font-size:29pt;letter-spacing:-.03em;margin:0 0 6mm}
+h2{font-size:16pt;margin:6mm 0 2mm;color:var(--pine)}
+p{margin:.65em 0}
+p:last-child{font:10.5pt/1.35 sans-serif;color:#465b60;border-top:1px solid var(--line);padding-top:3mm;margin-top:6mm}
+aside{margin:5mm 0;padding:1mm 0 1mm 5mm;border-left:3px solid var(--accent);font:11.5pt/1.45 'Liberation Sans',sans-serif}
+code,kbd,pre{font: .92em 'Liberation Mono',monospace}
+code{font-weight:bold;color:#084f4e}
+figure{margin:4mm 0}
+figcaption{color:var(--accent);margin-bottom:1.5mm;flex-wrap:wrap}
+pre{margin:0 0 3mm;padding:3mm 5mm;background:#eef2ec;font-size:11.5pt;line-height:1.3;overflow:auto}
+.screen{background:var(--ink);color:#e1f7dd}
+.keys{display:flex;gap:3px;flex-wrap:wrap;margin:4mm 0}
+kbd{border:1px solid #879997;border-bottom-width:3px;border-radius:4px;padding:.35em .43em;background:#faf9f0;font-weight:bold}
+kbd:last-child{background:var(--pine);color:white}
+[id="00-title"] h1{font-size:34pt;line-height:1.13;margin:20mm 0 15mm}
+[id="00-title"] h1:before{content:":_";display:block;font: bold 50pt/1.2 monospace;color:#d4f7bd;padding:7mm 10mm 30mm;margin-bottom:14mm;background:repeating-linear-gradient(0deg,#172e35,#172e35 2px,#1c363c 2px,#1c363c 4px)}
+@media(max-width:720px){
+  nav,article{padding:6vw;margin:4vw auto}
+  h1,article[id="00-title"] h1{font-size:1.8rem}
+  pre{font-size:clamp(10px,2.4vw,15px);padding:10px}
+  header,figcaption{font-size:.77rem}
+}
+@page{size:A4;margin:0}
+@media print{
+  nav{display:none}
+  body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  article{break-before:page;margin:0 auto;width:210mm;min-height:296mm;padding:15mm 21mm 10mm}
+  pre{overflow:visible}
+}
+input[type=search]{font:inherit;border:1px solid var(--pine);padding:.4em;max-width:100%}
