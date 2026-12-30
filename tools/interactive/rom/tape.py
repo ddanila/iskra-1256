@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 from .codes import COMMANDS, STATEMENT, WORDS
-from .editor import FILL, FIRST, PAGES
+from .editor import FILL
 from .translate import FRACTION, WORD
 
 LIBRARY = Path("examples/fast/lib/tape.asm")
@@ -53,16 +53,17 @@ inc A0 2
 set naming A0
 set A0 A0 [A0]
 inc A0
-set entire {PROGRAM}
+set err
 eq [A0] !eol program
-set entire
 inc A0
 CALL region
+set entire
 go tape
 program:
 eq mode {LOAD} ready
 CALL relink
 ready:
+set entire {PROGRAM}
 go tape""",
     )
     # RUN fills addresses into the program. Fill them all, so that a saved
@@ -329,10 +330,9 @@ dec zones
 ne zones 0 sums
 CALL head
 CALL sumzone
-set BF total
 """
         + at(CHECK)
-        + """SUB BF
+        + """SUB total
 ST [A1]
 RET""",
     )
@@ -493,27 +493,26 @@ go tape_state""",
         f"""set B0
 CALL tape_move
 CALL listen
+eq mute 0 plain
+CALL forget
+set A4 1
+set mute
+plain:
 eq err 0 fine
 ne entire {PROGRAM - 1} kept
-set B4 err
 CALL erase
 say "ERASED"
 CALL newline
-set err B4
 kept:
 eq err 94 stop
 page A4
 go failed
 stop:
-set err
-ne mute 0 text
 set A0 argc 255
 go stopline
-text:
-set mute
-go prompt
 fine:
 ne entire 0 program
+set A3 128
 page A4
 go next
 program:
@@ -531,22 +530,16 @@ CALL newline
 go prompt""",
     )
     # LINE "NAME" writes the program as the text of a native one. It begins with the name
-    # as a comment and ends with a zero byte. A page without lines holds the zone.
+    # as a comment and ends with a zero byte. The page of the variables holds the zone, so
+    # these are cleared behind it. What the program knows through them has to go before.
     yield (
         "textfile",
         f"""set immediate 1
 set entire {PROGRAM}
+set err
 CALL arm
 CALL writable
-page 2
-set A1 {FILL + FIRST}
-find:
-eq [A1] 255 found
-inc A1
-ne A1 {FILL + PAGES} find
-fail 4
-found:
-set origin A1 {256 - FILL}
+CALL drop
 set made
 set valid
 set paused
@@ -570,7 +563,6 @@ rest:
 set B0
 CALL textchar
 ne made 0 rest
-set mute
 go tapeend""",
     )
     # The arrays and tables come first, then all other variables, the procedures and
@@ -593,22 +585,22 @@ go newline""",
     yield "lines", "set inproc\nCALL wholelist\nset mute 3\nRET"
     yield (
         "scalars",
-        f"""set slot
+        f"""set which
 loop:
-set B9 slot
+set B9 which
 CALL record
 eq [A2] 0 done
 ADD.H [A2]
 ST kind
 ge kind {FRACTION + 1} next
-set block kind {STATEMENT["word"] - WORD}
+set begins kind {STATEMENT["word"] - WORD}
 CALL listhead
-set B9 slot
+set B9 which
 CALL nameat_show
 CALL zero
 next:
-inc slot
-JMP loop
+inc which
+ne which 64 loop
 done:
 RET""",
     )
@@ -659,7 +651,7 @@ JMP no""",
         "textchar",
         f"""eq B0 13 done
 set mode A6
-page origin
+page 1
 set A6 made
 set [A6] B0
 inc made
@@ -667,7 +659,7 @@ ne made 0 stays
 CALL breaks
 set B1 8
 loop:
-page origin
+page 1
 set A6 made
 set B0 [A6]
 CALL tape_put
@@ -688,7 +680,7 @@ cease 16""",
     yield (
         "s_rewind",
         """set argc A0
-set entire
+set err
 CALL ready
 ADDI 15
 ST B0

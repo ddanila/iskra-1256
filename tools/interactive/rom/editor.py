@@ -81,10 +81,10 @@ ne A1 {FILL + PAGES} free
 set nend {NAMES}
 set last {FIRST}
 page {FIRST}
-set A1
-set [A1] 2
-inc A1
-set [A1]
+set A2
+set [A2] 2
+inc A2
+set [A2]
 set valid
 set paused
 set stepk 128
@@ -93,8 +93,7 @@ RET""",
     c = COMMANDS
     yield (
         "prompt",
-        f"""set err
-set paper
+        f"""set paper
 set quoted
 set immediate
 set A6 128
@@ -166,7 +165,6 @@ go listing""",
         "entered",
         """set nest
 again:
-set err
 set typing 1
 set A6 128
 CALL peek
@@ -419,12 +417,9 @@ RET""",
         f"""page 2
 set A1 wp {FILL}
 set size [A1]
-ADD size
-ADD len
-BW2 full
-ADD size
-ADD len
 ADDK 1
+ADD size
+ADD len
 BW2 full
 set A2 size 1
 set A1 A2 len
@@ -487,10 +482,10 @@ set [A1] A2
 set A1 wp {FILL}
 set [A1] A5
 page wp
-set A1 A5
-set [A1] 2
-inc A1
-set [A1]
+set A2 A5
+set [A2] 2
+inc A2
+set [A2]
 go putline""",
     )
     yield (
@@ -540,9 +535,8 @@ JMP down
 done:
 page 2
 set A1 wp {FILL}
-set BF len
 ADD size
-SUB BF
+SUB len
 ST [A1]
 set valid
 set paused
@@ -597,6 +591,7 @@ SUBK 1
 SUB BF
 ST B0
 set B1
+set width
 CALL decimal
 CALL newline
 RET""",
@@ -615,6 +610,7 @@ eq immediate 0 show
 set B0
 set B1
 show:
+set width
 CALL decimal
 CALL newline
 go prompt""",

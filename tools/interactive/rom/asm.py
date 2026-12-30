@@ -24,26 +24,35 @@ from .codes import CLASS, OPERAND, OPERATOR, STATEMENT
 
 # Page zero. The translator's stack is 00..17, the arithmetic uses 30..35, and
 # number output and the linker 70..7F.
-CELLS = """err raw quoted target target2 insert immediate
+CELLS = """raw quoted target target2 insert immediate
 stepk paused ipo ipb valid seed seed2 nend nsave nrec
-newkind want fresh slot lv prec items sliced
+fresh prec items sliced
 block ln ln2 last eo nest from from2 upto upto2 mute
-width digits origin made argc argo argp column held
-depth opos unary block2 signs begun sign paper""".split()
+origin made argc argo argp column held
+depth opos unary begun sign paper""".split()
 RAM = {n: 0x36 + i for i, n in enumerate(CELLS)}
-# The tape works between statements, when the editor's cells are free.
-SHARED = dict(typing="quoted", inexact="held")
-SHARED |= dict(mode="insert", entire="target", zones="upto", total="upto2")
-SHARED |= dict(togo="from", togo2="from2", naming="digits")
-# The parts of a listing on tape, when nothing is translated.
-SHARED |= dict(phase="begun", inproc="signs")
-# The linker works before a statement or a run.
-SHARED |= dict(lineend="made")
+# The tape works between statements, when the editor's cells are free, and a listing on
+# tape translates nothing.
+SHARED = dict(typing="quoted", mode="insert", naming="column")
+SHARED |= dict(phase="begun", inproc="prec", which="items")
 RAM |= {name: RAM[other] for name, other in SHARED.items()}
-# A register takes a byte less than a cell each time. These serve here while a line is
-# read, stored, linked or listed. A running program has other uses for them. The words
-# for a kind of name and for the size of a page never meet.
-REGISTERS = dict(tok="BB", kind="BA", size="BA", len="BE", wp="BD")
+# A register takes a byte less than a cell each time. Each group serves in a part of the
+# work where nothing else needs these, and a running program has other uses for most.
+# The number of an error waits in A7. Only a translation and the arithmetic change that.
+REGISTERS = dict(err="A7")
+# A number that is shown
+REGISTERS |= dict(width="BC", digits="BA")
+# The scanner and the editor. A kind of name and the size of a page never meet.
+REGISTERS |= dict(tok="BB", kind="BA", size="BA", len="BE", wp="BD")
+# A program that is linked
+REGISTERS |= dict(lineend="B0", linetail="B1", branched="B2")
+# A line that is translated
+REGISTERS |= dict(note="A0", signs="A5", inexact="B4", lv="B5")
+REGISTERS |= dict(want="BD", slot="B2", block2="B3", newkind="B3")
+# A line that is listed
+REGISTERS |= dict(many="B4", prior="B5", nth="B6", begins="BB")
+# The tape, once the drive is ready
+REGISTERS |= dict(entire="A3", zones="BC", total="BE", togo="B4", togo2="B6")
 assert max(RAM.values()) < 0x70, max(RAM.values())
 PREFIX = {
     "%": STATEMENT,
@@ -293,7 +302,7 @@ def share(blocks, cold):
                     size += n
                     last = ends(row)
                     after = rows[j + 1][0] if j + 1 < len(rows) else ""
-                    if size < 4 or re.search(r"\.ST \d", after):
+                    if size < 3 or re.search(r"\.ST \d", after):
                         if last:
                             break
                         continue
@@ -309,7 +318,9 @@ def share(blocks, cold):
                     places.setdefault((key, size), []).append((name, i))
                     if last:
                         break
-        best, chosen = 1, None
+        # A call takes two bytes, and one more into the other half. What costs next to
+        # nothing pays in the end, as more routines of a page then end alike.
+        best, chosen = -0.3, None
         for (key, size), found in places.items():
             if len(found) < 2:
                 continue
@@ -320,7 +331,7 @@ def share(blocks, cold):
                     end[name] = i + len(key)
             n = len(apart)
             gain = (
-                n * (size - 3) - size if ends(key[-1]) else n * (size - 2.4) - size - 1
+                n * (size - 3) - size if ends(key[-1]) else n * (size - 2.1) - size - 1
             )
             if gain > best:
                 best, chosen = gain, (key, size, apart)
@@ -346,6 +357,38 @@ def share(blocks, cold):
 
 GO = re.compile(r"DISPATCH page\((\w+)\)\n\.byte lo\(\1\)[ \t]*\n?")
 ROOM = 236  # for a joined block, which has to fit a page with others
+
+
+def nest(blocks, fixed, *kinds):
+    """Put a routine that has one caller in the place of the call.
+
+    This saves the call, the return and a level of the stack. ACC and the flags are the
+    same behind it. One that ends in a jump may find a better place through that. Only
+    routines of the same kind come together, as each kind is packed in its own way.
+    """
+    text = dict(blocks)
+    words = {n: Counter(re.findall(r"\w+", s)) for n, s in blocks}
+    for name, _ in blocks:
+        labels = re.findall(r"(?m)^(\w+):", text[name])
+        users = [n for n in text if n != name and any(words[n][k] for k in labels)]
+        if name in fixed or len(users) != 1 or words[name][name] > 1:
+            continue
+        user = users[0]
+        call = f"\nCALL {name}\n"
+        if (
+            sum(words[user][k] for k in labels) != 1
+            or call not in text[user]
+            or any((name in kind) != (user in kind) for kind in kinds)
+            or length(text[user]) + length(text[name]) > ROOM
+            or not text[name].endswith("RET\n")
+        ):
+            continue
+        # The last RET goes, and any other becomes a jump to the end.
+        body = GO.sub(r"CALL \1\nRET\n", text.pop(name)).removesuffix("RET\n")
+        body = re.sub(r"(?m)^RET$", f"JMP {name}_zend", body)
+        text[user] = text[user].replace(call, f"\n{body}{name}_zend:\n")
+        words[user] = Counter(re.findall(r"\w+", text[user]))
+    return list(text.items())
 
 
 def join(blocks, fixed, hot):
@@ -738,9 +781,9 @@ def place(routines, fixed, hot, whole=()):
         raise ValueError("duplicate routines", {n for n in names if names.count(n) > 1})
     if unknown := set(hot) - {n for n, _ in blocks}:
         raise ValueError(f"no routines {unknown}")
-    raws = {n for n, _, raw in routines if raw and not n.startswith("fr_")}
-    apart = raws | set(fixed) | set(hot) | set(whole) | {n for n, _ in pool.routines()}
+    apart = {*fixed, *hot, *whole, *(n for n, _ in pool.routines())}
     blocks = share(blocks, {n for n, _ in blocks} - apart)
+    blocks = nest(blocks, fixed, hot, whole)
     joined = join(blocks, fixed, hot)
     front = {n for n, _, row in joined if set(row) & set(hot)}
     # The halves share their endings to a different degree.
@@ -753,6 +796,7 @@ def place(routines, fixed, hot, whole=()):
     else:
         raise full
     home = {n: name for name, _, row in joined for n in row}
+    nested = re.findall(r"(?m)^(\w+)_zend:", "".join(texts.values()))
     out = []
     for name, _, _ in joined:
         text = texts[name]
@@ -770,6 +814,6 @@ def place(routines, fixed, hot, whole=()):
     source = "".join(out)
     data, kind, _, _, names = assembler.assemble(source)
     # A routine extends over those inside it.
-    cost = {n: names.pop(f"{n}_zend".upper()) - names[n.upper()] for n in home}
+    cost = {n: names.pop(f"{n}_zend".upper()) - names[n.upper()] for n in nested}
     source = re.sub(r"(?m)^\w+_zend:\n", "", source)
     return source, (bytes(data), bytes(kind), names), cost

@@ -17,8 +17,9 @@ HOT = (
 # time, the call of KEY in the next three tells the DAC what a program waits for, and
 # programs spend enough of their time in the others for a further call to show.
 WHOLE = (
-    "s_wait s_key s_ask readnumber "
-    "product chance shuffle s_poll slice span stretch limits fn_bxor "
+    "s_wait s_key key arm s_ask readnumber tape_put tape_get tape_wait "
+    "product align sized radius fn_bxor "
+    "chance shuffle s_poll slice span stretch limits "
     "fr_shift fr_top fr_clear fr_copy fr_put fr_swap fr_move fr_finish"
 ).split()
 

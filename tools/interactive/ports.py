@@ -593,7 +593,11 @@ def thoughts(events, keys):
 
 
 def duel(wait, think):
-    """Play one game. The time of a key decides between equal moves, so vary it."""
+    """Play one game. The time of a key decides between equal moves, so vary it.
+
+    The loops that wait for a key take 8 to 14 ms in the different versions, and a step
+    near one of these would not change the choice.
+    """
 
     def play_game(play_):
         late = [0] * len(GAME)
@@ -601,7 +605,7 @@ def duel(wait, think):
             keys = after(wait, b"\x01")
             for n, (move, _) in enumerate(GAME):
                 for i, key in enumerate(move):
-                    ms = 300 + 13 * late[n] * (i == 2) if i else think if n else 6000
+                    ms = 300 + 11 * late[n] * (i == 2) if i else think if n else 6000
                     keys += after(ms, bytes([int(key)]))
             keys += finish(think)
             replies = thoughts(*play_(keys))[1]

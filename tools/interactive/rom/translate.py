@@ -56,9 +56,9 @@ def gates():
 def routines():
     yield (
         "emit",
-        """ST BD
+        """ST BF
 page 1
-set [A7] BD
+set [A7] BF
 inc A7
 ge A7 250 full
 RET
@@ -238,7 +238,7 @@ fail 1""",
     yield (
         "t_loop",
         f"""CALL scalar
-set argc lv
+set note lv
 emit lv
 give @eq expect
 set argp !assign
@@ -251,7 +251,7 @@ CALL wholly
 give @until_ expect
 give !to passing
 CALL wholly
-emit !eol argc 0 0 0 0
+emit !eol note 0 0 0 0
 RET""",
     )
     yield (
@@ -304,7 +304,7 @@ RET""",
     # name[index] = "text" stores the text from that element on.
     yield (
         "t_copy",
-        """ne argc !assign bad
+        """ne note !assign bad
 CALL t_text
 give @eol expect
 emit !eol
@@ -469,7 +469,7 @@ fail 8""",
 give {PROC} name
 CALL setkind
 emit lv 0 0 0 0 0
-set argc
+set note
 ne tok @lparen done
 CALL advance
 eq tok @rp close
@@ -488,7 +488,7 @@ CALL advance
 typed:
 CALL setkind
 emit lv
-inc argc
+inc note
 ne tok @comma ended
 CALL advance
 JMP loop
@@ -498,7 +498,7 @@ close:
 CALL advance
 page 1
 set A1 135
-set [A1] argc
+set [A1] note
 done:
 RET""",
     )
@@ -513,13 +513,13 @@ go callee""",
         f"""ne kind {PROC} wrong
 give %call restate
 emit lv 0
-set argc
+set note
 ne tok @lparen done
 CALL advance
 eq tok @rp close
 loop:
 CALL wholly
-inc argc
+inc note
 ne tok @comma ended
 give !comma passing
 JMP loop
@@ -530,7 +530,7 @@ close:
 CALL advance
 page 1
 set A1 131
-set [A1] argc
+set [A1] note
 done:
 RET
 wrong:
@@ -544,11 +544,11 @@ eq kind {PROC} call
 eq tok @lbracket item
 eq kind {FRACTION} part
 ge kind {WORDS} wrong
-set argc lv
+set note lv
 CALL storing
 give B9 restate
 set argo A1
-emit argc
+emit note
 go t_value
 call:
 go callee
@@ -602,7 +602,7 @@ RET""",
     # name[from : count] = number
     yield (
         "t_tell",
-        f"""ne argc {ARRAY} wrong
+        f"""ne note {ARRAY} wrong
 give !colon passing
 CALL expression
 give @rb expect
@@ -632,7 +632,7 @@ RET""",
     )
     yield (
         "assignitem",
-        f"""set argc kind
+        f"""set note kind
 give %leta restate
 eq kind {ARRAY} fine
 eq kind {WORDS} fine
@@ -655,12 +655,12 @@ fail 7""",
     yield (
         "changes",
         f"""CALL storing
-set argc !assign
+set note !assign
 eq B9 1 plain
-set argc B9 {OPERATOR["addeq"] - STATEMENTS.index("addto")}
+set note B9 {OPERATOR["addeq"] - STATEMENTS.index("addto")}
 plain:
 set argo A7
-emit argc
+emit note
 eq argp {REAL} part
 eq tok @quote chars
 go t_value
@@ -757,11 +757,11 @@ fail 13""",
         "newrecord",
         """set A2 nend len
 eq [A1] 0 append
-set A5 A1
+set B8 A1
 set A1 nend
 up:
 set [A2] [A1]
-eq A1 A5 moved
+eq A1 B8 moved
 dec A1
 dec A2
 JMP up

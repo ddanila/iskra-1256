@@ -156,7 +156,7 @@ RET""",
         """page wp
 set A4 wp
 set A0 A5 1
-set block [A0]
+set begins [A0]
 eq mute 3 bare
 set B0 ln
 set B1 ln2
@@ -173,8 +173,8 @@ plain:
 CALL indent
 bare:
 eq mute 0 head
-lt block %word head
-lt block %warray named
+lt begins %word head
+lt begins %warray named
 head:
 CALL listhead
 named:
@@ -183,7 +183,7 @@ ADD [A5]
 ANDI 127
 ADD A5
 ST eo
-ADD block
+ADD begins
 DISPATCH page(lists)
 .byte """
         + ",".join(
@@ -233,7 +233,7 @@ tab:
     )
     yield (
         "listhead",
-        "ADD block\nADDI lo(tab)\nTABLE\nST B9\neq B9 0 none\nADD B9\nCALL text0\n"
+        "ADD begins\nADDI lo(tab)\nTABLE\nST B9\neq B9 0 none\nADD B9\nCALL text0\n"
         "none:\nRET\ntab:\ntexts 0 "
         + json.dumps([HEAD.get(s, "") for s in STATEMENTS]),
     )
@@ -244,7 +244,7 @@ tab:
     yield "d_named", "CALL nameat\ngo unparse_rest"
     yield (
         "d_stored",
-        "CALL nameat\nADD block\nADDI lo(tab)\nTABLE\nCALL text1\ngo unparse\n"
+        "CALL nameat\nADD begins\nADDI lo(tab)\nTABLE\nCALL text1\ngo unparse\n"
         "tab:\ntexts 1 " + json.dumps(STORED),
     )
     yield (
@@ -266,7 +266,7 @@ say "["
 inc A0
 set B0
 set B1 [A0]
-eq block %pages ready
+eq begins %pages ready
 set B0 B1
 set B1
 ne B0 0 ready
@@ -284,28 +284,28 @@ go zero""",
         """CALL nameat
 say " = "
 inc A0
-set argo [A0]
-set A2 A0 argo
+set many [A0]
+set A2 A0 many
 inc A2
-set argp A2
-set argc
+set prior A2
+set nth
 loop:
 page A4
-set A2 argp
+set A2 prior
 ge A2 eo value
-ne [A2] argc value
+ne [A2] nth value
 inc A2
 set B9 [A2]
 inc A2
-set argp A2
-set argc argc B9
+set prior A2
+set nth nth B9
 CALL inquotes_chars
 JMP next
 value:
-inc argc
+inc nth
 CALL nextnumber
 next:
-eq argc argo done
+eq nth many done
 CALL comma
 JMP loop
 done:
@@ -319,8 +319,8 @@ go newline""",
         """CALL nameat
 say "("
 inc A0
-set argo [A0]
-eq argo 0 close
+set many [A0]
+eq many 0 close
 CALL unparse_flat
 close:
 say ")"
@@ -330,8 +330,8 @@ go newline""",
         "d_proc",
         f"""CALL nameat
 inc A0 5
-set argo [A0]
-eq argo 0 done
+set many [A0]
+eq many 0 done
 say "("
 loop:
 CALL nameat
@@ -342,8 +342,8 @@ JMP word
 short:
 say ": BYTE"
 word:
-dec argo
-eq argo 0 close
+dec many
+eq many 0 close
 CALL comma
 JMP loop
 close:
@@ -380,11 +380,11 @@ page A4
 inc A0
 CALL symbolcode
 eq B8 !eol done
-set argp B8
+set prior B8
 CALL symbol
-eq argp !rp operator
-eq argp !rb operator
-eq argp !close operator
+eq prior !rp operator
+eq prior !rb operator
+eq prior !close operator
 JMP operand
 special:
 CALL specials

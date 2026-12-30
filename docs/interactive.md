@@ -193,8 +193,8 @@ END
   value becomes an assignment there.
 * The characters are display codes. A line ends with code 10 and the text with zeros, which
   fill the last zone. There is no header, so `load` passes over it.
-* The ROM builds the zones in a page of memory that no line uses. Error 4 means that there
-  is none.
+* The ROM builds the zones in the memory of the variables, so a listing needs no room and
+  any program can be listed. All variables are 0 afterwards, as RUN makes them too.
 * Give a variable another name if native FAST has a use for it, as `page` or `long`.
 
 The compiled text works with 16 bits nearly everywhere, because names at the keyboard are
@@ -280,12 +280,12 @@ output with that of the compiled program, and replays an edit session, the print
 and transfers to and from tape on both circuit models. The complete 32 by 16 Mandelbrot takes 55.3 s, and its escape pattern
 matches an exact calculation.
 
-The ROM itself is packed when it is built. Code that several routines contain is kept
-once and called, and a routine that others end in is placed inside one of them. A call
-preserves ACC and the flags, so this is safe anywhere the call stack has room. The
-routines in which programs spend their time are left whole and are placed first, so that
-the most used statements follow the table that selects them without a further jump, see
-[the lists](../tools/interactive/rom/__init__.py). The ports use up to twelve of the
+The ROM itself is packed when it is built. Code that several routines contain is kept once
+and called, and a routine that others end in or that only one calls is placed inside
+another. A call preserves ACC and the flags, so this is safe anywhere the call stack has
+room. The routines in which programs spend their time are left whole and are placed first,
+so that the most used statements follow the table that selects them without a further jump,
+see [the lists](../tools/interactive/rom/__init__.py). The ports use up to ten of the
 sixteen levels of the call stack.
 
 ### How fractions fit in

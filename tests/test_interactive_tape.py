@@ -46,6 +46,17 @@ load "", b[0 : 5]
 put b[0 : 5], "*"
 """
 SHOWN = "5 43 0\r\nHELLO*"
+# It keeps the addresses of an array and of a procedure in its variables.
+CALLS = """byte a[4]
+word n
+proc add(v)
+n += v
+a[2] = n
+end
+add(3)
+add(4)
+print a[2]
+"""
 
 
 def say(text, cassette):
@@ -382,9 +393,23 @@ class Texts(unittest.TestCase):
         self.assertEqual(say(SUM + '<LINE>"T"\n', None), ["?14 0", ""])
         locked = Cassette(protected=True, timed=True)
         self.assertEqual(say(SUM + '<LINE>"T"\n', locked), ["?15 0", ""])
-        # The zone needs a page of its own.
+
+    def test_full_memory(self):
+        """A program may use all names and leave no free page."""
         full = keyboard_source(port("chess4"))[0]
-        self.assertEqual(say(full + '<LINE>"T"\n', Cassette()), ["?4 0", ""])
+        self.assertEqual(say(full + '<LINE>"T"\n', Cassette()), ["OK", ""])
+
+    def test_variables_make_room(self):
+        """They are 0 behind a listing, also behind one that STOP has ended."""
+        text = (
+            keyboard_source(CALLS)[0]
+            + '<RUN><LINE>"T"\n= n\n= a[2]\n<RUN>\n7 add(5)\n<RUN>'
+        )
+        want = ["7", "OK", "0", "0", "7", "8", ""]
+        self.assertEqual(say(text, Cassette(timed=True)), want)
+        line = keys(keyboard_source(CALLS)[0] + '<LINE>"T"\n')
+        stopped = line + after(1500, STOP) + after(4000, keys("= n\n7 add(5)\n<RUN>"))
+        self.assertEqual(say(stopped, Cassette(timed=True))[-3:], ["0", "8", ""])
 
     def test_stop(self):
         text = keys(keyboard_source(port("life"))[0] + '<LINE>"T"\n')

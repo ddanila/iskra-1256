@@ -326,14 +326,14 @@ set B3 B1
         "fprint",
         """CALL feval
 set width
-set digits 255
-ne [A0] !colon show
+ne [A0] !colon plain
 CALL fpush
 page A4
 inc A0
 eq [A0] #fraction both
 dec A0
 CALL eval
+set digits 255
 JMP known
 both:
 CALL feval
@@ -345,6 +345,9 @@ ST digits
 known:
 set width B0
 CALL fpop
+JMP show
+plain:
+set digits 255
 show:
 CALL fshow
 go printing_sep""",
@@ -396,8 +399,7 @@ CALL fr_format
 ne [$74] 0 show
 ne [$72] 0 show
 set [$72] 1
-set BF [$71]
-set [$71] BF 1
+inc [$71]
 show:
 go fshow_digit""",
     )

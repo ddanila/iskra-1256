@@ -264,9 +264,8 @@ class Route(unittest.TestCase):
                 played(lambda keys: compiled(text, keys, tape=tape())[1]),
             )
 
-        # A program needs a free page to be listed, and CHESS4 leaves none. The other one
-        # does not fit the card.
-        self.each(work, [p for p in PORTS if p.name not in ("chess4", "izluchatel")])
+        # This one does not fit the card.
+        self.each(work, [p for p in PORTS if p.name != "izluchatel"])
 
 
 if __name__ == "__main__":

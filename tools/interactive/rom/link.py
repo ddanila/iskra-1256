@@ -40,6 +40,7 @@ def routines():
         "link",
         f"""set A3 128
 set valid
+set err
 page 2
 set A1 {FILL + FIRST}
 set A2 {USED + FIRST}
@@ -74,7 +75,7 @@ RET
 open:
 quit 5""",
     )
-    # lineend is the last byte of the line and eo the place two before its end.
+    # lineend is the last byte of the line and linetail the place two before its end.
     yield (
         "linkline",
         """page wp
@@ -83,7 +84,7 @@ ANDI 127
 ADD A5
 SUBK 1
 ST lineend
-set eo lineend 255
+set linetail lineend 255
 set A1 A5 1
 set B8 [A1]
 ADD B8
@@ -98,7 +99,7 @@ DISPATCH page(links)
     yield (
         "l_opens",
         """set B6 A5 255
-set B7 eo
+set B7 linetail
 go pushblock""",
     )
     # A loop keeps its limit in the line. Clear it, so that what is saved on tape
@@ -106,7 +107,7 @@ go pushblock""",
     yield (
         "l_loop",
         """page wp
-set A1 eo 254
+set A1 linetail 254
 set [A1]
 inc A1
 set [A1]
@@ -231,7 +232,7 @@ RET""",
     yield (
         "l_else",
         field("block")
-        + f"""set argo B8
+        + f"""set branched B8
 eq A3 128 bad
 ne [A1] {STATEMENT["if"]} bad
 """
@@ -242,17 +243,17 @@ ne [A1] {STATEMENT["if"]} bad
 CALL chain
 set B7 wp
 set B6 lineend
-ne argo %elif fill
+ne branched %elif fill
 set B6 A5 3
 fill:
 CALL exit
 """
         + field("fp")
         + """set [A1]
-ne argo %elif done
+ne branched %elif done
 set [A1] wp
 dec A1
-set [A1] eo
+set [A1] linetail
 done:
 RET
 bad:
@@ -267,7 +268,7 @@ quit 5""",
         + """set B6 [A1]
 inc A1
 set B7 [A1]
-set B4 eo
+set B4 linetail
 set B5 wp
 CALL fill
 go popblock
