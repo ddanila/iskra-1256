@@ -141,7 +141,9 @@ def replay(text=EDIT, steps=STEPS, tape=None, devices=None):
     waits = [row for row in rows if row[0] == b"W"]
     if len(waits) != len(keys) + 1:
         raise ValueError("the circuit stopped before the last key")
-    fast, _, _, events = session(keys, tape=tape, devices=devices)
+    # The circuit starts with empty RAM, and SAVE records unused bytes of a page as well.
+    empty = bytes(4096)
+    fast, _, _, events = session(keys, ram=empty, tape=tape, devices=devices)
     if shown != fast:
         raise ValueError(("the circuit shows other text", shown))
     if [int(r[2], 16) for r in rows if r[0] == b"P"] != [c for c, _ in events["W"]]:
