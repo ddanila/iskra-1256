@@ -58,6 +58,10 @@ slowdowns in existing integer programs.
 
 ## A book on the П7 input language
 
+**Программирование на входном языке «Искры-1256». Пятьдесят лет спустя**
+
+Keep the book focused on the original machine. Leave FAST out for now.
+
 The [instruction set manual](isa/README.md) covers the processor. Nothing comparable
 covers the language people type at the colon. The factory
 [programming manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
