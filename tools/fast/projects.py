@@ -31,7 +31,9 @@ def libraries():
     names = ("console", "device", "display", "keyboard", "tape")
     names += ("fraction", "functions", "fractext", "fractcall")
     files = [*(name + ".asm" for name in names), SOURCE]
-    return {name: (root / name).read_text() for name in files}
+    texts = {name: (root / name).read_text() for name in files}
+    texts[SOURCE] += (root / "tape.fast").read_text()
+    return texts
 
 
 def build(spec):

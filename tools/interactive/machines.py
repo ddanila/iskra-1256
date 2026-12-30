@@ -77,6 +77,13 @@ def built_on_iskra(text, kib=32):
     return memory, kinds.ljust(size, b"\0") + b"\1" * size, stops
 
 
+def recompiled(text, keys=b"", strict=True, tape=None, devices=None):
+    """Compile on the Iskra what LINE with a name records, and start that."""
+    card = built_on_iskra(listed(text, strict))
+    stats, ram, events = run(card, bytes(4096), keys, tape=tape, devices=devices)
+    return stats, events, ram
+
+
 def one_iskra(text, seed=1, kib=32):
     """Type a program, write it to tape, compile it and start it, all on one Iskra.
 

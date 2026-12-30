@@ -67,7 +67,6 @@ extern proc fr_accept(code: byte): byte
 byte held = 255
 word seed = 1
 byte paper = 0
-byte tape_head[40]
 table digits = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
 // The character of each key contact
 table glyphs = "0123456789.-+/* ;           : , Ъ!        ()ЙЦУКЕНГШЩЗХФЫВАПРОЛД",
@@ -312,88 +311,6 @@ proc power(x: word, n: word): word
         n = n shr 1
     end
     return result
-end
-
-// The tape. A fault stops the drive and the program.
-proc tape_ready(): byte
-    byte state = 8
-    while (state and 8) != 0
-        state = tape_state()
-    end
-    if (state and 1) == 0
-        refuse()
-    end
-    return state
-end
-
-proc tape_fail()
-    tape_move(0)
-    refuse()
-end
-
-proc tape_next()
-    byte waited = 0
-    byte found = 1
-    while found == 1
-        found = tape_seek(waited)
-        waited = 1
-    end
-    if found != 0
-        tape_fail()
-    end
-end
-
-proc tape_record(value: byte, command: byte)
-    if tape_put(value, command) != 0
-        tape_fail()
-    end
-end
-
-// Finish the header and record it.
-proc tape_start()
-    tape_head[0] = 70
-    tape_head[1] = 73
-    tape_head[2] = 1
-    byte sum = 0
-    for i = 0 to 38
-        sum += tape_head[i]
-    end
-    tape_head[39] = 0 - sum
-    if (tape_ready() and 16) != 0
-        refuse()
-    end
-    tape_move(4)
-    tape_rest(250)
-    byte command = 8
-    for i = 0 to 255
-        if i < 40
-            tape_record(tape_head[i], command)
-        else
-            tape_record(0, command)
-        end
-        command = 9
-    end
-    tape_rest(40)
-end
-
-// Whether the next zone is the header of a part of an array.
-proc tape_header(): byte
-    tape_next()
-    byte sum = 0
-    for i = 0 to 255
-        word got = tape_get()
-        if got > 255
-            return 0
-        end
-        if i < 40
-            tape_head[i] = got
-        end
-        sum += got
-    end
-    if sum != 0 or tape_head[0] != 70 or tape_head[1] != 73 or tape_head[2] != 1
-        return 0
-    end
-    return tape_head[3] == 0
 end
 
 proc pick(limit: word): word

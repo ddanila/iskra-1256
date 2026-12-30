@@ -1,0 +1,215 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// Parts of arrays on tape, for the programs of both FAST compilers. The format is that of
+// tools/interactive/rom/tape.py, and tape.asm drives the tape.
+
+// The header of a file is at the beginning. Behind it is the name in the statement, first
+// its length and then its letters.
+byte tape_head[57]
+
+// A fault stops the drive and the program.
+proc tape_ready(): byte
+    byte state = 8
+    while (state and 8) != 0
+        state = tape_state()
+    end
+    if (state and 1) == 0
+        refuse()
+    end
+    return state
+end
+
+proc tape_fail()
+    tape_move(0)
+    refuse()
+end
+
+proc tape_next()
+    byte waited = 0
+    byte found = 1
+    while found == 1
+        found = tape_seek(waited)
+        waited = 1
+    end
+    if found != 0
+        tape_fail()
+    end
+end
+
+proc tape_record(code: byte, command: byte)
+    if tape_put(code, command) != 0
+        tape_fail()
+    end
+end
+
+// Finish the header and record it.
+proc tape_start()
+    tape_head[0] = 70
+    tape_head[1] = 73
+    tape_head[2] = 1
+    byte sum = 0
+    for i = 0 to 38
+        sum += tape_head[i]
+    end
+    tape_head[39] = 0 - sum
+    if (tape_ready() and 16) != 0
+        refuse()
+    end
+    tape_move(4)
+    tape_rest(250)
+    byte command = 8
+    for i = 0 to 255
+        if i < 40
+            tape_record(tape_head[i], command)
+        else
+            tape_record(0, command)
+        end
+        command = 9
+    end
+    tape_rest(40)
+end
+
+// Whether the next zone is the header of a part of an array.
+proc tape_header(): byte
+    tape_next()
+    byte sum = 0
+    for i = 0 to 255
+        word got = tape_get()
+        if got > 255
+            return 0
+        end
+        if i < 40
+            tape_head[i] = got
+        end
+        sum += got
+    end
+    if sum != 0 or tape_head[0] != 70 or tape_head[1] != 73 or tape_head[2] != 1
+        return 0
+    end
+    return tape_head[3] == 0
+end
+
+// A statement calls this, and then the next one with each letter of the name.
+proc tape_name()
+    tape_head[40] = 0
+end
+
+proc tape_letter(code: byte)
+    byte letters = tape_head[40] + 1
+    tape_head[40] = letters
+    tape_head[40 + letters] = code
+end
+
+// The header but for the sums
+proc tape_title(size: word)
+    tape_head[3] = 0
+    tape_head[4] = size
+    tape_head[5] = size shr 8
+    tape_head[6] = 0
+    tape_head[7] = 0
+    for i = 8 to 24
+        tape_head[i] = 0
+        if i - 8 <= tape_head[40]
+            tape_head[i] = tape_head[i + 32]
+        end
+    end
+end
+
+// The sum of each zone
+proc tape_sums(offset: byte, size: word, p: page)
+    for zone = 25 to 38
+        byte sum = 0
+        for i = 0 to 255
+            if size != 0
+                sum += p[offset]
+                offset += 1
+                if offset == 0
+                    p += 1
+                end
+                size -= 1
+            end
+        end
+        tape_head[zone] = sum
+    end
+end
+
+proc tape_save(origin: word, size: word, p: page)
+    p += origin shr 8
+    byte offset = origin
+    tape_title(size)
+    tape_sums(offset, size, p)
+    tape_start()
+    while size != 0
+        byte command = 8
+        for i = 0 to 255
+            byte code = 0
+            if size != 0
+                code = p[offset]
+                offset += 1
+                if offset == 0
+                    p += 1
+                end
+                size -= 1
+            end
+            tape_record(code, command)
+            command = 9
+        end
+        tape_rest(40)
+    end
+    tape_move(0)
+end
+
+// Go to the file with the name in the statement, or to the next one if it has none.
+proc tape_find()
+    byte found = tape_ready()
+    tape_move(12)
+    repeat
+        found = tape_header()
+        if tape_head[40] != 0
+            for i = 0 to tape_head[40]
+                if tape_head[i + 8] != tape_head[i + 40]
+                    found = 0
+                end
+            end
+        end
+    until found != 0
+end
+
+proc tape_load(place: word, size: word, p: page)
+    p += place shr 8
+    byte offset = place
+    tape_find()
+    word remaining = (word(tape_head[5]) shl 8) + tape_head[4]
+    if remaining > size
+        tape_fail()
+    end
+    byte zone = 25
+    while remaining != 0
+        tape_next()
+        byte sum = 0
+        for i = 0 to 255
+            word got = tape_get()
+            if got > 255
+                tape_fail()
+            end
+            sum += got
+            if remaining != 0
+                p[offset] = got
+                offset += 1
+                if offset == 0
+                    p += 1
+                end
+                remaining -= 1
+            end
+        end
+        if sum != tape_head[zone]
+            tape_fail()
+        end
+        zone += 1
+    end
+    tape_move(0)
+end
+
+proc tape_rewind()
+    byte state = tape_ready()
+    tape_move(15)
+end

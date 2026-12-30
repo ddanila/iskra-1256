@@ -1212,6 +1212,13 @@ class Compiler(unittest.TestCase):
         self.assertEqual(selfhost.compile_and_run(text)["result"], 155)
         self.assertEqual(on_host(text), 155)
 
+    def test_segments_share_random_numbers(self):
+        text = (
+            "word first = 0\nsegment\nproc main()\nfirst = random(1000)\nrestart\nend\n"
+            "segment\nproc main(): byte\nreturn byte(random(1000)) xor byte(first)\nend\n"
+        )
+        self.assertEqual(selfhost.compile_and_run(text)["result"], on_host(text))
+
     def test_library(self):
         """The compiler has the tokens of library.fast, and only what a program uses."""
         text = (selfhost.HERE / "self/compiler.fast").read_text()
@@ -1372,8 +1379,9 @@ class Compiler(unittest.TestCase):
             (SEGMENTS.replace("restart\nend\n", "restart\n"), 5, 14, True),
             ("table a = 1" + 224 * ", 1" + "\n" + whole, 4, 1, False),
         ]
-        names = "".join(f"byte a{i} = {i}\n" for i in range(160))
-        cases.append((names + whole, 13, 160, False))
+        many = selfhost.SHARED - selfhost.VARIABLES + 1
+        names = "".join(f"byte a{i} = {i}\n" for i in range(many))
+        cases.append((names + whole, 13, many, False))
         # The processor remembers 16 calls, wherever the procedures stand.
         first, *rest = chain(17)
         for order in ([first, *rest], [*rest[::-1], first]):

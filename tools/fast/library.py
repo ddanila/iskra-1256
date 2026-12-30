@@ -28,7 +28,7 @@ STATEMENTS = "print write put at input key poll wait output".split()
 STATEMENT = re.compile(rf"({'|'.join(STATEMENTS)})(?: (?![-+*/]?=(?!=))(.+))?")
 OPERATORS = re.compile(r"\b(random|device) ?\(|(\^)|(?<=[\w)\]] )(qmul|norm) ")
 PROCEDURE = re.compile(r"(?:export |extern )?proc (\w+)")
-DECLARED = re.compile(r"(\w+): |^ +(?:byte|word|integer|long) (\w+)|for (\w+) =", re.M)
+DECLARED = re.compile(r"(\w+): |^ +(?:byte|word|integer|long|page) (\w+)|for (\w+) =", re.M)
 
 
 def statement(text):

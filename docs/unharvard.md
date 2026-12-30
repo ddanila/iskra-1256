@@ -186,6 +186,8 @@ shows the same screens as the program that was typed.
   reads one, and `data[first] = "TEXT"` stores a text.
 * [Parts of a text](fast.md#parts-of-a-text) are compared with `==` and `!=`, `number( )`
   reads the number in one, and `data[first : count] = number` writes a number into one.
+* `save`, `load` and `rewind` keep [parts of arrays on tape](interactive.md#programs-and-data-on-tape).
+  `device` and `output` drive [other devices](interactive.md#the-printer-and-other-devices).
 * `if`, `else if`, `else`, `while`, `while true`, `repeat` and `until`, `for` with `to` or
   `downto`, `break`, `continue`, `return` and `restart`.
 * Expressions have `+`, `-`, `*`, `/`, `mod`, `shl`, `shr`, `and`, `or`, `xor`, `not`, the
@@ -201,12 +203,18 @@ shows the same screens as the program that was typed.
 
 These are missing: fractions, `long`, `fixed` and `decimal`, records, arrays inside
 procedures, tables with a sign, hexadecimal and binary numbers, statements that go on in the
-next line, tape data and devices, `peek`, `poke`, `min`, `max`, `isqrt` and `mulwide`, imports and assembly.
+next line, `peek`, `poke`, `min`, `max`, `isqrt` and `mulwide`, imports and assembly.
 
 The processor has no instruction for a product, a shift or the bits of two variables, and
 the screen and the keyboard need several each. Procedures of a
 [library](../examples/fast/self/library.fast) do that, and only those that a program uses
-become a part of it. They are FAST, and the sixth segment holds their tokens. Whole bytes
+become a part of it. They are FAST, and the sixth segment holds their tokens. The fifth one
+holds those for tape and devices, which few programs need. The
+[same procedures](../examples/fast/lib/tape.fast) serve the Python compiler, and so does the
+machine code [for the tape](../examples/fast/lib/tape.asm) and
+[for devices](../examples/fast/lib/device.asm). That stands in the library as code with
+marks where it calls something, where it has its own address and where it takes a parameter.
+A program with `save` or `load` gives up one page of RAM for the header of a file. Whole bytes
 move without them, so `x shr 8` is as fast as an assignment if `x` has no sign. Bits with a number on one side need no procedure either.
 
 The library cannot read a table, which stands in the code of the program. So a part of a
@@ -228,8 +236,8 @@ which keeps their order.
 | `a shr 3` as `integer` | 1.3 ms | 192 bytes |
 
 Indent with spaces if you want to. Names have up to 15 letters, digits and `_`, and capital
-letters count as small ones. The global variables and those of one procedure may be 159
-together, where a word counts twice. A segment has room for 166 procedures, 12 arrays and
+letters count as small ones. The global variables and those of one procedure may be 158
+together, where a word counts twice. A segment has room for 157 procedures, 12 arrays and
 13 tables. A name takes its length and 5 bytes more at the end of RAM. Blocks may be 16
 deep, where a `for` counts twice and each `else if` once more. With 8 KiB of data RAM the
 source may have about 280 short statements like `a += 1`.
@@ -276,17 +284,17 @@ over in ACC, so that the procedure stores it once for all its callers.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 153.0 KB |
-| Segments by the Python compiler | 1,051, 4,942, 6,531, 7,571, 1,505, 3,084 and 7,985 bytes |
-| Segments by the Iskra | 1,418, 4,826, 6,746, 7,718, 1,771, 3,733 and 7,885 bytes |
-| Data RAM written | 65,260 bytes |
+| Source | 164.4 KB |
+| Segments by the Python compiler | 1,149, 4,988, 6,653, 7,568, 3,648, 3,194 and 8,028 bytes |
+| Segments by the Iskra | 1,542, 4,860, 6,861, 7,718, 4,125, 4,321 and 8,116 bytes |
+| Data RAM written | 65,262 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 243 s of processor time |
-| Zones read and recorded | 876 and 143 |
+| From power-on to `OK` | 254 s of processor time |
+| Zones read and recorded | 941 and 157 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
-22 minutes.
+24 minutes.
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
 language, with two generations of the compiler and with the Python compiler. They check

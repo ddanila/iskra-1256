@@ -5,7 +5,7 @@ from pathlib import Path
 
 from tools.console import display
 from tools.interactive.corpus import firmware
-from tools.interactive.machines import compiled, screen, typed
+from tools.interactive.machines import recompiled, compiled, screen, typed
 from tools.interactive.observer import run
 from tools.interactive.ports import p7_keys, program
 from tools.interactive.release import ATTACHED, DEVICES, LONG, replay
@@ -13,7 +13,7 @@ from tools.interactive.rom.machine import contacts, session
 
 SCIENCE = Path("examples/fast/science")
 PRINTER = dict(ISKRA_PRINTER="1")
-MACHINES = (typed, compiled)
+MACHINES = (typed, compiled, recompiled)
 
 
 def p7(lines, devices=None):
@@ -94,13 +94,16 @@ class Devices(unittest.TestCase):
     def test_everything_that_is_shown_goes_to_paper(self):
         text = (
             "byte t[3]\nword n\noutput 12\ninput n\nt[0 : 3] = n\nat 1, 2\nput t[0 : 3], 33\n"
-            "write -n, 1.5 : 5.2\noutput 5\noutput 12\nprint n"
+            "write -n{}\noutput 5\noutput 12\nprint n"
         )
         keys = bytes(contacts("42\n"))
-        sheets = [m(text, keys, devices=PRINTER)[1] for m in MACHINES]
-        self.assertEqual(*map(paper, sheets))
-        self.assertIn(b" 42!-42 1.50", paper(sheets[0]))
-        self.assertEqual([screen(s) for s in sheets], ["", ""])
+        # The compiler on the Iskra has no fractions.
+        for more, machines in ((", 1.5 : 5.2", MACHINES[:2]), ("", MACHINES)):
+            sheets = [m(text.format(more), keys, devices=PRINTER) for m in machines]
+            first, *others = [paper(events) for _, events, _ in sheets]
+            self.assertIn(b" 42!-42", first)
+            self.assertEqual(others, [first] * len(others))
+            self.assertEqual({screen(events) for _, events, _ in sheets}, {""})
 
     def test_missing_devices(self):
         """П7 stops with error 43 or, for a printer without paper, with 44."""
@@ -140,11 +143,13 @@ class Devices(unittest.TestCase):
         self.assertEqual(shown("output 12\nprint 5\n<RUN>\n= 6\n")[-1], "6")
         text = "WORD A = 2 * DEVICE(36, (4 + 1), -A) + 1"
         self.assertEqual(shown(text + "\n<LIST>"), ["  1 " + text])
-        text = "print 1 + device(36, 4 * (3 - 2), device(36, 4, 9)) / 256 * 5, device(36, 4, 0)"
+        # The compiler on the Iskra needs no call of DEVICE behind its first argument.
         analog = dict(ISKRA_ANALOG="0")
-        for machine in MACHINES:
-            events = machine(text, devices=analog)[1]
-            self.assertEqual(screen(events).split(), ["11512"])
+        text = "print 1 + device(36, 4 * (3 - 2), {}) / 256 * 5, device(36, 4, 0)"
+        for last, machines in (("device(36, 4, 9)", MACHINES[:2]), ("9", MACHINES)):
+            for machine in machines:
+                events = machine(text.format(last), devices=analog)[1]
+                self.assertEqual(screen(events).split(), ["11512"])
 
     def test_circuit(self):
         self.assertGreater(replay(DEVICES, LONG, devices=ATTACHED), 0)

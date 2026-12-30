@@ -190,100 +190,12 @@ SAME = (
     return 1
 end"""
 )
-# The format is that of tools/interactive/rom/tape.py.
+# The end of the array is no place for a part of it.
 SAVE = """proc save_A(at: word, size: word)
     byte last = A[at + size - 1]
-    tape_head[3] = 0
-    tape_head[4] = size
-    tape_head[5] = size shr 8
-    tape_head[6] = 0
-    tape_head[7] = 0
-    word next = at
-    word left = size
-    for zone = 25 to 38
-        byte sum = 0
-        for i = 0 to 255
-            if left != 0
-                sum += A[next]
-                next += 1
-                left -= 1
-            end
-        end
-        tape_head[zone] = sum
-    end
-    tape_start()
-    while size != 0
-        byte command = 8
-        for i = 0 to 255
-            byte value = 0
-            if size != 0
-                value = A[at]
-                at += 1
-                size -= 1
-            end
-            tape_record(value, command)
-            command = 9
-        end
-        tape_rest(40)
-    end
-    tape_move(0)
+    tape_save(at, size, A)
 end"""
-LOAD = """proc load_A(at: word, size: word)
-    byte last = A[at + size - 1]
-    word left = tape_head[4] + tape_head[5] * 256
-    if left > size
-        tape_fail()
-    end
-    byte zone = 25
-    while left != 0
-        tape_next()
-        byte sum = 0
-        for i = 0 to 255
-            word got = tape_get()
-            if got > 255
-                tape_fail()
-            end
-            sum += got
-            if left != 0
-                A[at] = got
-                at += 1
-                left -= 1
-            end
-        end
-        if sum != tape_head[zone]
-            tape_fail()
-        end
-        zone += 1
-    end
-    tape_move(0)
-end"""
-FIND = """proc find_T()
-    byte state = tape_ready()
-    tape_move(12)
-    byte found = 0
-    while found == 0
-        found = tape_header()
-        CHECK
-    end
-end"""
-SAME_NAME = """if tape_head[8] != LENGTH
-            found = 0
-        end
-        for i = 0 to LAST
-            if tape_head[9 + i] != T[i]
-                found = 0
-            end
-        end"""
-COPY_NAME = """for i = 0 to LAST
-        tape_head[9 + i] = T[i]
-    end"""
-TITLE = """proc title_T()
-    for i = 9 to 24
-        tape_head[i] = 0
-    end
-    tape_head[8] = LENGTH
-    CHECK
-end"""
+LOAD = SAVE.replace("save", "load")
 
 
 @cache
@@ -723,28 +635,24 @@ class Native(Text):
     def do_ask(self, *part):
         self.add("input " + self.part(("slice", *part)))
 
-    def file(self, source, text, check):
-        """Call a procedure for the name of a file on tape."""
-        source = source.replace("CHECK", check if text else "")
-        source = source.replace("LENGTH", str(len(text)))
-        source = source.replace("LAST", str(max(len(text), 1) - 1))
-        self.add(self.fill(source, T=self.kept(text or " ")) + "()")
-
-    def cassette(self, source, symbol, *span):
-        name = self.fill(source, A=self.name(symbol))
-        self.add(f"{name}({', '.join(map(self.text, span))})")
+    def cassette(self, name, source, symbol, *span):
+        """The name goes letter by letter."""
+        self.call("tape_name")
+        for letter in name:
+            self.call("tape_letter", ord(letter))
+        call = self.fill(source, A=self.name(symbol))
+        self.add(f"{call}({', '.join(map(self.text, span))})")
 
     def do_save(self, text, *part):
-        self.file(TITLE, text, COPY_NAME)
-        self.cassette(SAVE, *part)
+        self.use("tape_save")
+        self.cassette(text, SAVE, *part)
 
     def do_load(self, text, *part):
-        self.file(FIND, text, SAME_NAME)
-        self.cassette(LOAD, *part)
+        self.use("tape_load")
+        self.cassette(text, LOAD, *part)
 
     def do_rewind(self):
-        self.add(f"byte {self.fresh_name('state')} = {self.use('tape_ready')}()")
-        self.call("tape_move", 15)
+        self.call("tape_rewind")
 
     def do_key(self, symbol):
         self.add("key " + self.name(symbol))

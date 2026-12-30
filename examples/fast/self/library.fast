@@ -1,14 +1,16 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 // What the compiler on the Iskra adds to a program for * / MOD SHL SHR, for AND OR XOR
-// between two values, for strings, and for the screen and the keyboard. A segment of
-// compiler.fast holds these procedures as tokens.
-// `python3 -m tools.fast.selfhost --library` makes them.
+// between two values, for strings, for the screen and the keyboard, and for devices.
+// `python3 -m tools.fast.selfhost --library` puts these procedures into compiler.fast as
+// tokens, with tape.fast and the machine code of tape.asm and device.asm.
 
 // These have cells of their own in every program, the last ones of page zero: how much of a
-// part of an array is left and whether it was the same so far, a key that waits, or 255, the
-// last random number, and the place of the next character.
+// part of an array is left and whether it was the same so far, the device that OUTPUT chose,
+// less the display, a key that waits, or 255, the last random number, and the place of the
+// next character.
 byte rest
 byte same
+byte paper
 byte held
 word seed
 byte spot
@@ -168,8 +170,9 @@ proc arm()
     io(13)
 end
 
-// MAIN begins with this if the program needs a key or a random number.
+// MAIN begins with this if the program needs a key, a random number or a printer.
 proc start()
+    paper = 0
     held = 255
     seed = 1
     arm()
@@ -607,6 +610,50 @@ proc tell(first_: word, count: byte, text: page, n: word, minus: byte)
             minus = 0
         end
     end
+end
+
+// What a program must not do stops it here.
+proc refuse()
+    while true
+    end
+end
+
+// A missing device stops the program, as in П7.
+proc device_(which: byte, command: byte, code: byte): word
+    if choose(which) == 0
+        refuse()
+    end
+    return exchange(command, code)
+end
+
+// This takes the place of PUT in a program with OUTPUT. A printer takes each byte as the last
+// of its line, once it is ready.
+proc send(code: byte)
+    if paper == 0
+        xchg(5)
+        io(0)
+        xchg(code)
+        io(9)
+        return
+    end
+    if choose(paper xor 5) == 0
+        refuse()
+    end
+    word state = 256
+    while state shr 8 == 1
+        state = exchange(4, 0)
+    end
+    if state shr 8 != 2
+        refuse()
+    end
+    if code >= 96
+        code += 128
+    end
+    state = exchange(10, code)
+end
+
+proc output_(which: byte)
+    paper = which xor 5
 end
 
 proc main()

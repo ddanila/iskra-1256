@@ -17,7 +17,7 @@ from tools.interactive.machines import (
     one_iskra,
     screen,
 )
-from tools.interactive.observer import run
+from tools.interactive.observer import Cassette, run
 from tools.interactive.ports import PORTS, chosen, since
 from tools.interactive.rom.machine import contacts
 
@@ -132,22 +132,25 @@ class Route(unittest.TestCase):
         def work(port):
             text = re.sub(r"const pace = \d+", "const pace = 0", port.source())
             card = built_on_iskra(listed(text))
+            recorded = port.tapes and port.tapes()[1]
+
+            def tape():
+                return recorded and Cassette(recorded)
 
             def played(attempt):
                 keys = chosen(port.keys, lambda k: since(attempt(k), 0))
                 return port.follow(*since(attempt(keys), 0))[1]
 
             return (
-                played(lambda keys: run(card, bytes(4096), keys)[2]),
-                played(lambda keys: compiled(text, keys)[1]),
+                played(lambda keys: run(card, bytes(4096), keys, tape=tape())[2]),
+                played(lambda keys: compiled(text, keys, tape=tape())[1]),
             )
 
         # A program needs a free page to be listed, and CHESS4 leaves none.
         games = [
             p
             for p in PORTS
-            if not re.search(r"(?m)^fraction|^load", p.source())
-            and p.name not in ("chess4", "eclipse")
+            if not re.search(r"(?m)^fraction", p.source()) and p.name != "chess4"
         ]
         self.assertGreater(len(games), 8)
         self.each(work, games)

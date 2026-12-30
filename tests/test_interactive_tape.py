@@ -7,13 +7,21 @@ from concurrent.futures import ThreadPoolExecutor
 
 from tools.fast.common import keyboard_source
 from tools.interactive.examples import EXAMPLES, source
-from tools.interactive.machines import compiled, listed, native, screen, typed
+from tools.interactive.machines import (
+    compiled,
+    listed,
+    native,
+    recompiled,
+    screen,
+    typed,
+)
 from tools.interactive.observer import Cassette
 from tools.interactive.release import GAMES, port
 from tools.interactive.rom import codes, tape
 from tools.interactive.rom.editor import FILL, FIRST, PAGES
 from tools.interactive.rom.machine import after, contacts, session
 
+MACHINES = (typed, compiled, recompiled)
 SUM = "word x = 0\nfor i = 1 to 20\nx += i\nend\nprint x\n"
 STOP = bytes([codes.COMMANDS["<STOP>"]])
 # Two files, read back in part and by the next name.
@@ -128,17 +136,17 @@ class Programs(unittest.TestCase):
 class Data(unittest.TestCase):
     def test_typed_and_compiled_share_tapes(self):
         tapes = []
-        for write in (typed, compiled):
+        for write in MACHINES:
             cassette = Cassette()
             write(DATA, tape=cassette)
             tapes.append(cassette.data)
-            for read in (typed, compiled):
+            for read in MACHINES:
                 _, events, _ = read(BACK, tape=Cassette(cassette.data))
                 self.assertEqual(screen(events), SHOWN)
-        self.assertEqual(*tapes)
+        self.assertEqual(tapes, tapes[:1] * len(MACHINES))
 
     def test_timed_drive(self):
-        for run in (typed, compiled):
+        for run in MACHINES:
             _, events, _ = run(
                 DATA + BACK.split("\n", 2)[2].replace("b[5]", "c[5]"),
                 tape=Cassette(timed=True),

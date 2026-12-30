@@ -107,14 +107,14 @@ def input_tape(text, by=1):
 # Tokens with more behind them, and how many bytes that is. The rest have none.
 OPERANDS = {2: 1, 7: 1, 9: 3, 16: 5, 25: 2, 26: 2, 29: 1, 30: 2, 31: 2, 51: 1, 52: 1}
 OPERANDS |= {53: 1}
-SKIP, DO, PROC, TABLE, LIBRARY, HELP, OPEN = 2, 7, 16, 17, 18, 31, 53
+SKIP, END, DO, PROC, TABLE, LIBRARY, HELP, OPEN = 2, 5, 7, 16, 17, 18, 31, 53
 STORE, WIDE_STORE, INDEX, WIDE_INDEX = 25, 26, 51, 52
 # Calls name a procedure. The library counts up from FIRST, and a program down to 229.
-FIRST, LAST_OWN = 24, 229
+FIRST = 24
 # The variables of the library come last, and so does its table.
-VARIABLES, SHARED, ARRAYS, TABLES, GLYPHS = 64, 223, 230, 242, 255
-# The variables that need a first value, and the procedure that gives it
-HELD, START = 225, 10
+VARIABLES, SHARED, ARRAYS, TABLES, GLYPHS = 64, 222, 230, 242, 255
+# The variables that need a first value: PAPER, HELD and SEED
+FIRST_VALUES = range(224, 227)
 
 
 def tokens(text):
@@ -136,16 +136,135 @@ def tokens(text):
         at += size
 
 
-def library():
-    """The tables of compiler.fast with the procedures of library.fast.
+# The registers of tape.asm and device.asm that a program does not have for its variables.
+# The lower byte of a result stands in ACC, and the upper one in B0.
+REGISTERS = {"B1": "A6", "B2": "A7", "B3": "A0"}
+WORD_REGISTERS = {**REGISTERS, "B0": "A6", "B1": "B0"}
+CODE, CALLED, PLACE, PARAMETER, PLAIN = 28, 1, 2, 3, 3
+# The array of the library
+HEAD = 19
 
-    The procedures get their numbers in the order of the library.
+
+class Routine:
+    """A procedure in assembly that becomes a part of the library."""
+
+    def __init__(self, name, body):
+        self.name = name
+        cells = re.findall(r"(?m)^\.param \w+, byte, (\w+)", body)
+        result = re.search(r"(?m)^\.result (\w+), (\w+)", body)
+        self.result = result and result[1]
+        registers = WORD_REGISTERS if self.result == "word" else REGISTERS
+
+        def rename(text):
+            return re.sub(r"\bB[0-3]\b", lambda m: registers.get(m[0], m[0]), text)
+
+        self.params = list(map(rename, cells))
+        rows = [r for r in body.splitlines() if not re.match(r"\.\w+ ", r)]
+        text = rename(re.sub(r"\.(?=[a-z])", "", "\n".join(rows)))
+        if result:
+            text = re.sub(r"\bRET\b", f"ADD {rename(result[2])}\nRET", text)
+        self.text = text
+        self.calls = sorted(set(re.findall(r"CALL (\w+)", text)))
+
+    def declaration(self):
+        """A procedure with the same parameters for the compiler."""
+        params = ", ".join(f"value{i}: byte" for i in range(len(self.params)))
+        result = f": {self.result}\n    return 0" if self.result else ""
+        return f"proc {self.name}({params}){result}\nend\n\n"
+
+    def assembled(self, at):
+        """The code at an address, and where it calls what."""
+        after = 0x3F00
+        others = "".join(f"{name}:\nRET\n" for name in self.calls)
+        source = f".org ${at:04X}\n{self.text}\n.org ${after:04X}\n{others}"
+        made = check(source)
+        if "error" in made:
+            raise ValueError(f"{self.name}: {made['error']}")
+        end = max(i for i in range(after) if made["kind"][i]) + 1
+        rows = source.splitlines()
+        calls = {
+            int(pc) - at: rows[line - 1].split()[1]
+            for pc, line in made["lines"].items()
+            if rows[line - 1].strip().startswith("CALL ")
+        }
+        return made["bytes"][at:end], calls
+
+    def tokens(self, numbers):
+        """The code in pieces. What differs at another address is a place in it."""
+        start = 0x2010
+        code, calls = self.assembled(start)
+        moved, _ = self.assembled(start + 0x113)
+        pieces = []
+        for i, cell in enumerate(self.params):
+            store = check(f".org $2000\nST {cell}\n")["bytes"][0x2000]
+            pieces += [[PARAMETER, VARIABLES + i], [PLAIN + 1, store]]
+        at = 0
+        while at < len(code):
+            if at in calls:
+                pieces.append([CALLED, numbers[calls[at]]])
+                at += 2
+                continue
+            if code[at] != moved[at]:
+                pieces.append([PLACE, code[at] - (start & 255) + 2 * len(self.params)])
+            elif pieces and pieces[-1][0] > PLAIN:
+                pieces[-1][0] += 1
+                pieces[-1].append(code[at])
+            else:
+                pieces.append([PLAIN + 1, code[at]])
+            at += 1
+        return bytes([CODE, *sum(pieces, []), 0, END])
+
+
+@lru_cache
+def routines():
+    """What drives the tape and the devices, for native programs as well."""
+    found = {}
+    for file in ("device", "tape"):
+        text = (HERE / f"lib/{file}.asm").read_text()
+        for name, body in re.findall(r"(?ms)^\.proc (\w+)\n(.*?)^\.endproc", text):
+            found[name] = Routine(name, body)
+    return found
+
+
+def callers_first(calls):
+    """Pairs of a caller and what it calls, those of each before those of what it calls."""
+    below = {}
+    for caller, callee in calls:
+        below.setdefault(caller, set()).add(callee)
+
+    def height(n):
+        return 1 + max(map(height, below.get(n, ())), default=0)
+
+    return sorted(calls, key=lambda pair: (-height(pair[0]), pair))
+
+
+def library():
+    """The tables of compiler.fast with library.fast, tape.fast and the machine code, and
+    the first number that the library does not have.
+
+    What only the library calls gets the last numbers, and the order gives the others.
     """
 
     shared = ARRAYS - SHARED
+    own = (HERE / "self/library.fast").read_text()
+    start, end = own.index("proc "), own.index("proc main()")
+    # The variables stand first, and MAIN last.
+    head, tape = re.split(
+        r"(?m)^(?=// A fault)", (HERE / "lib/tape.fast").read_text(), maxsplit=1
+    )
+    text = own[:start] + head
+    text += "".join(r.declaration() for r in routines().values())
+    text += own[start:end] + tape + own[end:]
+    names = re.findall(r"(?m)^proc (\w+)", text)
+    first = re.findall(r"(?m)^proc (\w+)", own[:end])
+    first += [n for n in re.findall(r"(?m)^proc (\w+)", tape) if tape.count(n) == 1]
+    order = [*first, *(n for n in names if n not in first and n != "main")]
+    numbers = {name: FIRST + i for i, name in enumerate(order)}
 
     def variable(n):
         """The numbers of the variables of the library, of others and of its table."""
+        if n == ARRAYS:
+            return HEAD
         if n < VARIABLES or ARRAYS <= n < TABLES:
             return n
         if n >= TABLES:
@@ -156,42 +275,88 @@ def library():
         """The same token with the numbers that its names have in the library."""
         op, *rest = token
         if op in (PROC, OPEN, DO) and rest[0] >= FIRST + 100:
-            rest[0] = FIRST + LAST_OWN - rest[0]
+            rest[0] = numbers[given[rest[0]]]
         if op == PROC:
             rest[1] = variable(rest[1])
         elif op in (STORE, WIDE_STORE, INDEX, WIDE_INDEX):
             rest[0] = variable(rest[0])
         return bytes([variable(op), *rest])
 
-    found, calls, tables, reader = [], [], b"", 0
-    for token in map(number, tokens((HERE / "self/library.fast").read_text())):
-        if token[0] == LIBRARY:
+    rows = list(tokens(text))
+    # The compiler counts down in the order in which it meets the names.
+    given = dict(zip((row[1] for row in rows if row[0] == PROC), names))
+    found, calls, tables, reader, name = {}, set(), b"", None, None
+    for row in map(number, rows):
+        if row[0] == LIBRARY:
             break
-        if token[0] == TABLE:
-            tables = token
-        elif token[0] == PROC:
-            found.append(token)
-        elif found and token[0] != SKIP:
-            found[-1] += token
-            if token[0] == INDEX and token[1] == GLYPHS:
-                reader = len(found) - 1
-            if token[0] in (OPEN, DO, HELP) and token[1] >= FIRST:
-                calls.append((FIRST + len(found) - 1, token[1]))
-            elif token[0] in (HELD, HELD + 1) and len(found) - 1 > START:
+        if row[0] == TABLE:
+            tables = row
+        elif row[0] == PROC:
+            name = row[1]
+            found[name] = row
+        elif name and row[0] != SKIP:
+            found[name] += row
+            if row[0] == INDEX and row[1] == GLYPHS:
+                reader = name
+            if row[0] in (OPEN, DO, HELP) and row[1] >= FIRST:
+                calls.add((name, row[1]))
+            elif row[0] in FIRST_VALUES and name != numbers["start"]:
                 # MAIN has to give these their first values.
-                calls.append((FIRST + len(found) - 1, FIRST + START))
-    # The table goes with the procedure that reads it. The last one is MAIN.
+                calls.add((name, numbers["start"]))
+    for routine in routines().values():
+        name = numbers[routine.name]
+        found[name] = found[name][:6] + routine.tokens(numbers)
+        calls |= {(name, numbers[callee]) for callee in routine.calls}
+    # In a program with OUTPUT this one has the number of the other.
+    send = numbers["send"]
+    found[send] = bytes([PROC, numbers["put_"]]) + found[send][2:]
+    # The table goes with the procedure that reads it.
     found[reader] = tables + found[reader]
-    data = b"".join(bytes([len(x)]) + x for x in found[:-1])
-    parts = [data[i : i + 224] for i in range(0, len(data), 224)]
-    pairs = [n for pair in sorted(set(calls), reverse=True) for n in pair]
+    for name, n in numbers.items():
+        if len(found[n]) > 255:
+            raise ValueError(f"{name} is too long for a part of the library")
+    pairs = [n for pair in callers_first(calls) for n in pair]
+    rare = numbers["refuse"]
+    parts = {n: bytes([len(found[n])]) + found[n] for n in numbers.values()}
     return [
-        f"table {name} = {', '.join(map(str, part))}\n"
-        for name, part in [
-            *((f"library_{i}", part) for i, part in enumerate(parts, 1)),
-            ("calls", [*pairs, 0]),
-        ]
+        f"table calls = {', '.join(map(str, [*pairs, 0]))}\n",
+        f"const p_rare = {rare}\n",
+        f"const p_end = {FIRST + len(numbers)}\n",
+        stored("rare", b"".join(p for n, p in parts.items() if n >= rare)),
+        stored("library", b"".join(p for n, p in parts.items() if n < rare)),
     ]
+
+
+def stored(name, data):
+    """Tables with this data, and a procedure that reads them."""
+    parts = [data[i : i + 224] for i in range(0, len(data), 224)]
+    rows = [
+        f"table {name}_{i} = {', '.join(map(str, part))}\n"
+        for i, part in enumerate(parts, 1)
+    ]
+    reads = [f"return {name}_{i}[spot]\n" for i in range(1, len(parts) + 1)]
+    chosen = [
+        f"    if part == {i}\n        {read}    end\n"
+        for i, read in enumerate(reads[:-1])
+    ]
+    last = "    " + reads[-1]
+    return "".join([*rows, f"\nproc in_{name}(): byte\n", *chosen, last, "end\n"])
+
+
+def renew():
+    """Put the library into compiler.fast."""
+    path = HERE / "self/compiler.fast"
+    text = path.read_text()
+    for new in library():
+        word, name = new.split()[:2]
+        old = rf"{word} {name} = .*\n"
+        if name.endswith("_1"):
+            end = f"proc in_{name[:-2]}"
+            old = rf"(?s){old[:-4]}.*?\n{end}\(\): byte\n.*?\nend\n"
+        text, found = re.subn(old, lambda _: new, text)  # noqa: B023
+        if found != 1:
+            raise ValueError(f"compiler.fast has no place for {name}")
+    path.write_text(text)
 
 
 class Error(ValueError):
@@ -376,7 +541,7 @@ def main():
     parser.add_argument("source", type=Path, nargs="?", default=HERE / "self/gcd.fast")
     parser.add_argument("-o", type=Path, default=OUT, help="folder for the cassettes")
     parser.add_argument(
-        "--library", action="store_true", help="show the tables for library.fast"
+        "--library", action="store_true", help="put the library into compiler.fast"
     )
     parser.add_argument(
         "--rtl",
@@ -393,7 +558,7 @@ def main():
             parser.exit(1, "the Verilog model differs\n")
         return
     if args.library:
-        print(*library(), sep="", end="")
+        renew()
         return
     try:
         text = args.source.read_text()
