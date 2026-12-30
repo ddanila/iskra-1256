@@ -193,6 +193,16 @@ class BookTests(unittest.TestCase):
                 page += "\n".join(map(str, examples[key]["result"]))
             self.assertRegex(page, rf"(?i)ошибк[аиу] {code}\b")
 
+    def test_prose_about_reference(self):
+        for line, error in {
+            "0HIP=>А00": 1,
+            "-А01=>А00": 1,
+            "2ARCSIN=>А00": 28,
+            "2ARCCOS=>А00": 28,
+            "STR(СА00,7,5)=>СА01": 34,
+        }.items():
+            self.assertEqual(book.outputs(terminal([line])), [f"ОШИБКА {error}"], line)
+
     def test_prose_about_jumps(self):
         records = json.loads((book.BOOK / "examples.json").read_text())
         wrong = [s.replace("=20П", "<20П") for s in records["equal"]["lines"]]

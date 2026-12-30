@@ -162,6 +162,8 @@ link to a local Markdown filename for internal navigation. Use a
 Group three to five short entries on a page. Keep longer worked articles where
 the explanation depends on several screenfuls. The build rejects missing or
 duplicate language forms. The diagnostic tables remain separate.
+[reference.md](reference.md) introduces the reference above its first entry.
+Put an entry's example before the text that explains it.
 A reference filename `ref-ID.md` names its primary inventory row. List
 the primary ID and any related forms in `REFERENCES` in the book builder,
 in reading order. An index term links to its first example and its reference

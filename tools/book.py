@@ -601,10 +601,26 @@ def sheet(page, records, numbers, pages=(), chapter=1):
         body += f'<div class="quiet">{markup(blocks[-1], records)}</div>'
     # A plate leaves room for page numbers, which only the finished layout knows.
     body = re.sub(r'<b data-number="([^"]+)"></b>', lambda m: str(numbers[m[1]]), body)
+    if page.stem == "ref-" + next(iter(REFERENCES)):
+        intro = (BOOK / "reference.md").read_text().replace("](ru/", "](")
+        body = "".join(markup(b, records) for b in intro.strip().split("\n\n")) + body
+    if flowing(page):
+        # Paper cannot follow a link. Two digits hold the place in the first print.
+        body = re.sub(
+            r'<a href="#([a-z0-9-]+)">.*?</a>',
+            lambda m: (
+                f'{m[0]}<span class="folio"> (с.\u00a0{folio(numbers[m[1]])})</span>'
+            ),
+            body,
+        )
     return f"""<section id="{page.stem}" class="{style}">
     <header><span>ISKRA / 1256</span><span>{label}</span></header>
     {body}<footer><span>П7 &nbsp; / &nbsp; RU</span>
     <span>Пробное издание · {MODERN}</span><span>{numbers[page.stem]}</span></footer></section>"""
+
+
+def folio(number):
+    return "00" if number == "—" else number.lstrip("0")
 
 
 def fonts():
