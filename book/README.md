@@ -43,7 +43,7 @@ Use the factory appendix §§2.3.5, 5.3–5.4 and 5.13.12 for terminology and
 the progression from keys to results. The [Dushanbe notes](../docs/fortran-1986.md),
 pp. 6–7, show how to set ordinary mathematical notation beside machine input.
 Borrow the teaching technique and write fresh sentences. Check П7 semantics
-against П7 sources. Write `ПУСК` only for the key that ends a line and «запуск» for starting
+against П7 sources. Write «символ» for any character and «знак» for signs, operations, punctuation and decimal places. Write `ПУСК` only for the key that ends a line and «запуск» for starting
 a program with `СЧЕТ`. Keep the decimal comma in Russian prose, the point in
 input, and the original spelling on keys. Read the rendered lesson aloud
 and follow the steps once, watching for accidental repeated instructions.
