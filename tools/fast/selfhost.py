@@ -109,8 +109,8 @@ OPERANDS = {2: 1, 7: 1, 9: 3, 16: 5, 25: 2, 26: 2, 29: 1, 30: 2, 31: 2, 51: 1, 5
 OPERANDS |= {53: 1}
 SKIP, DO, PROC, TABLE, LIBRARY, HELP, OPEN = 2, 7, 16, 17, 18, 31, 53
 STORE, WIDE_STORE, INDEX, WIDE_INDEX = 25, 26, 51, 52
-# Calls name a procedure. The numbers of the library come before those of a program.
-FIRST, OWN = 64, 95
+# Calls name a procedure. The library counts up from FIRST, and a program down to 229.
+FIRST, LAST_OWN = 24, 229
 # The variables of the library come last, and so does its table.
 VARIABLES, SHARED, ARRAYS, TABLES, GLYPHS = 64, 225, 230, 242, 255
 START = 10
@@ -154,8 +154,8 @@ def library():
     def number(token):
         """The same token with the numbers that its names have in the library."""
         op, *rest = token
-        if op in (PROC, OPEN, DO) and rest[0] >= OWN:
-            rest[0] += FIRST - OWN
+        if op in (PROC, OPEN, DO) and rest[0] >= FIRST + 100:
+            rest[0] = FIRST + LAST_OWN - rest[0]
         if op == PROC:
             rest[1] = variable(rest[1])
         elif op in (STORE, WIDE_STORE, INDEX, WIDE_INDEX):
@@ -173,10 +173,10 @@ def library():
         elif found and token[0] != SKIP:
             found[-1] += token
             if token[0] in (OPEN, DO, HELP) and token[1] >= FIRST:
-                calls.append((len(found) - 1, token[1] - FIRST))
+                calls.append((FIRST + len(found) - 1, token[1]))
             elif token[0] in (SHARED, SHARED + 1) and len(found) - 1 > START:
                 # MAIN has to give these their first values.
-                calls.append((len(found) - 1, START))
+                calls.append((FIRST + len(found) - 1, FIRST + START))
     # The last one is MAIN. The table goes with the procedure before it.
     found[-2] = tables + found[-2]
     data = b"".join(bytes([len(x)]) + x for x in found[:-1])

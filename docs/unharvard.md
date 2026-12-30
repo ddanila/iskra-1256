@@ -96,7 +96,7 @@ build the first copy. `make fast-self` repeats the whole chain in simulation and
 compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
 Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 64. The
-compiler has five [segments](fast.md#segments), as it is longer than the card. The
+compiler has seven [segments](fast.md#segments), as it is longer than the card. The
 programs that it makes run with 4 KiB unless their arrays need more.
 
 1. The Iskra starts cold with a cassette that holds the
@@ -104,22 +104,25 @@ programs that it makes run with 4 KiB unless their arrays need more.
    [cassette of its own](#from-the-keyboard-to-a-program).
 2. The first segment puts the words of the language into data RAM, and the monitor loads
    the second one.
-3. The second segment reads the source zone by zone and checks names, types and blocks. It
-   keeps about one byte for each word, called a token below, and puts the operators of an
-   expression behind their operands. Then it winds the tape to the third segment, and the
-   monitor loads that one.
+3. The second segment reads the source zone by zone. It knows the words, the names and the
+   blocks, keeps about one byte for each word, called a token below, and puts the operators
+   of an expression behind their operands. Then it winds the tape to the third segment, and
+   the monitor loads that one.
 4. The third segment moves the tokens to the end of RAM and writes them from the beginning
-   again. On the way it [settles each expression](#how-an-expression-is-settled), and a
-   `for` loop becomes an `if` and a `repeat`.
-5. The fourth segment adds the procedures of the library that the program uses. It also
-   follows the calls and refuses a program that nests more than 16 of them.
-6. The fifth segment makes the code. It goes over the tokens of each segment of the program
+   again, as the next one does. It checks types and arguments, gives the variables their
+   cells and turns statements for the screen into calls of the library.
+5. The fourth segment [settles each expression](#how-an-expression-is-settled). A `for` loop
+   becomes an `if` and a `repeat`.
+6. The fifth segment follows the calls. It refuses a program that nests more than 16 of them
+   and notes what each segment of the program uses of the library. The sixth one adds those
+   procedures.
+7. The seventh segment makes the code. It goes over the tokens of each segment of the program
    until no address changes any more. This needs no tape, so a wrong program is found before
    anything is recorded.
-7. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
+8. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
    blank one and press any key but `N`. Another round records the program, rewinds and
    shows `OK`. СБРОС starts the monitor, which loads the new program.
-8. With `N` the same cassette stays in. The program goes **behind its source and over
+9. With `N` the same cassette stays in. The program goes **behind its source and over
    whatever follows there**. Then the tape winds to its start, the compiler skips itself
    and the source, and the program starts by itself.
 
@@ -134,8 +137,8 @@ With [FAST Interactive on the card](#the-firmware-on-the-card) one Iskra does ev
 3. Turn the power off. Put in the cassette with the compiler and turn the power on again.
 4. The compiler finds no source behind itself and shows `SOURCE TAPE`. Put in the cassette
    with the listing and press a key.
-5. When it has read the listing it shows `COMPILER TAPE`. Put its cassette in again, as four
-   segments are still to come, and press a key.
+5. When it has read the listing it shows `COMPILER TAPE`. Put its cassette in again, as the
+   other segments are still to come, and press a key.
 6. At `NEW TAPE Y/N` put in a blank cassette and press a key. After `OK` press СБРОС, and the
    program runs.
 
@@ -203,8 +206,8 @@ next line, comparing texts and turning them into numbers, tape data and devices,
 The processor has no instruction for a product, a shift or the bits of two variables, and
 the screen and the keyboard need several each. Procedures of a
 [library](../examples/fast/self/library.fast) do that, and only those that a program uses
-become a part of it. They are FAST, and the fourth segment holds their tokens. Whole bytes move without them, so `x shr 8` is as fast as an assignment if
-`x` has no sign. Bits with a number on one side need no procedure either.
+become a part of it. They are FAST, and the sixth segment holds their tokens. Whole bytes
+move without them, so `x shr 8` is as fast as an assignment if `x` has no sign. Bits with a number on one side need no procedure either.
 
 A sign needs a procedure only for `/`, `mod` and `shr`. Sums, products, bits and `shl` are
 the same with and without one. A comparison first moves both sides up by half their range,
@@ -222,7 +225,7 @@ which keeps their order.
 
 Indent with spaces if you want to. Names have up to 15 letters, digits and `_`, and capital
 letters count as small ones. The global variables and those of one procedure may be 161
-together, where a word counts twice. A segment has room for 135 procedures, 12 arrays and
+together, where a word counts twice. A segment has room for 175 procedures, 12 arrays and
 13 tables. A name takes its length and 5 bytes more at the end of RAM. Blocks may be 16
 deep, where a `for` counts twice and each `else if` once more. With 8 KiB of data RAM the
 source may have about 280 short statements like `a += 1`.
@@ -236,7 +239,7 @@ pages stops the program, and so does a division by zero.
 
 ### How an expression is settled
 
-The third segment gives each token of an expression a row of facts, and works on the rows
+The fourth segment gives each token of an expression a row of facts, and works on the rows
 in three steps.
 
 1. From the front it works out the greatest value of each part and whether it may be below 0.
@@ -251,7 +254,7 @@ A condition with `and` or `or` skips what no longer matters. If one of the later
 something, divides by a variable or reads a string, all sides are worked out as one
 expression. The Python compiler does the same, so `random` goes on in the same way in both.
 
-So the fifth segment finds only bytes and words, and never has to ask about a sign.
+So the last segment finds only bytes and words, and never has to ask about a sign.
 
 ### What it takes
 
@@ -269,17 +272,17 @@ over in ACC, so that the procedure stores it once for all its callers.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 132.6 KB |
-| Segments by the Python compiler | 993, 8,070, 7,512, 4,075 and 8,057 bytes |
-| Segments by the Iskra | 1,373, 7,475, 7,595, 4,517 and 7,924 bytes |
-| Data RAM written | 61,027 bytes |
+| Source | 144.0 KB |
+| Segments by the Python compiler | 997, 4,772, 5,431, 7,223, 1,468, 2,590 and 8,057 bytes |
+| Segments by the Iskra | 1,373, 4,743, 5,514, 7,229, 1,746, 3,189 and 8,074 bytes |
+| Data RAM written | 65,246 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 193 s of processor time |
-| Zones read and recorded | 760 and 120 |
+| From power-on to `OK` | 212 s of processor time |
+| Zones read and recorded | 825 and 135 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
-18 minutes.
+21 minutes.
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
 language, with two generations of the compiler and with the Python compiler. They check
