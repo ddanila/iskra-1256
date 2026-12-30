@@ -97,7 +97,7 @@ def ocr():
 def inventory():
     rows = {}
     with (BOOK / "inventory.tsv").open() as source:
-        for row in csv.DictReader(source, delimiter="\t"):
+        for row in csv.DictReader(source, delimiter="\t", quoting=csv.QUOTE_NONE):
             key = row["id"]
             if (
                 not re.fullmatch("[a-z][a-z0-9-]*", key)

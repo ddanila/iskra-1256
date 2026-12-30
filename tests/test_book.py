@@ -31,6 +31,7 @@ class BookTests(unittest.TestCase):
         self.assertEqual(rules["err25"]["scan"], "73")
         self.assertEqual(rules["err52"]["scan"], "74")
         self.assertNotIn("err24", rules)
+        self.assertEqual(rules["quoted"]["form"], '"…"')
 
     def test_replay(self):
         transcript = ":1/0=>A00\r\n\tOШИБKA 25\r\n:7*8=>A00\r\n= 56.000000\r\n:"
@@ -228,6 +229,76 @@ class BookTests(unittest.TestCase):
         self.assertIn("2 ПEЧATЬ(A00,)", terminal([*typo, "ПРОГР", "ЛИСТ"]))
         stopped = ["№ ЦИКЛ(И00,1,2)", "СЧЕТ", "№ ЦИКЛ*", "ПРОГР", "ЛИСТ"]
         self.assertIn("2 ЦИKЛ(И00,1,2)", terminal(stopped))
+
+    def test_insertion_point(self):
+        program = ["№ 1=>А00", "№ 2=>А01", "№ 3=>А02"]
+        listing = ["ПРОГР", "ЛИСТ"]
+        added = "№ ПЕЧАТЬ(А02,)"
+        loop = ["№ ЦИКЛ(И00,0.3,1)", "№ ПЕЧАТЬ(И00,)", "№ ЦИКЛ*", "СЧЕТ ~30"]
+        for start in ([*program, "СЧЕТ 1СТОП"], loop):
+            self.assertIn("1 ПEЧATЬ", terminal([*start, added]))
+            text = terminal([*start, "ПРОГР 1", added])
+            self.assertIn("2 ПEЧATЬ", text)
+        edit = [*program, "РЕД 1", "@4f", "№ 5=>А00"]
+        rows = book.outputs(terminal([*edit, added, "СЧЕТ"]))
+        self.assertEqual(rows[-1], " 0.0000000")
+        rows = book.outputs(terminal([*edit, *listing, added, "СЧЕТ"]))
+        self.assertEqual(rows[-1], " 3.0000000")
+        # A longer program needs ЛИСТ until the free memory appears.
+        long = ["№ 1=>А00"] * 20 + ["РЕД 1", "@51", *listing]
+        self.assertIn(":16 ПEЧATЬ", terminal([*long, added]))
+        self.assertIn(":21 ПEЧATЬ", terminal([*long, "ЛИСТ", added]))
+        # After a normal run the number is wrong but the line goes last.
+        text = terminal([*program, "СЧЕТ", added, *listing])
+        self.assertIn(":0 ПEЧATЬ", text)
+        self.assertIn("\n4 ПEЧATЬ", text)
+
+    def test_integer_sign(self):
+        lines = ["1-2=>И00", "ПЕЧАТЬ(И00,)", "300=>И01"]
+        rows = book.outputs(terminal(lines))
+        self.assertEqual(rows[1:], ["  1", "ОШИБКА 31"])
+        loop = ["№ 2=>И00", "№ ЦИКЛ(И00,1ЗН,1)", "№ ПЕЧАТЬ(И00,)", "№ ЦИКЛ*"]
+        self.assertEqual(book.outputs(terminal([*loop, "СЧЕТ"])), ["  2", "  1"])
+
+    def test_missing_subroutine_key(self):
+        rom = image("p7")
+        for lines, waits in (
+            (["№ 2=>А00", "№ ПЕЧАТЬ(А00,)", "@5b"], False),
+            (["№ П01", "№ 5=>А00", "@5b"], True),
+        ):
+            for engine in ("reference", "edge"):
+                run = subprocess.run(
+                    [OUT / f"library-{engine}", "0", "0", "0", "4", "1500000", "0"],
+                    input=rom + b"".join(map(book.encode, lines)),
+                    capture_output=True,
+                    check=True,
+                    timeout=180,
+                ).stdout.decode()
+                self.assertEqual("S 1500000 budget" not in run, waits)
+
+    def test_repeated_question(self):
+        records = json.loads((book.BOOK / "examples.json").read_text())
+        lines = records["mean"]["lines"]
+        lines = lines[: lines.index("СЧЕТ") + 1]
+        for reply in ("@51", "2+"):
+            script = [*lines, "19.8", "19.9", reply, "СЧЕТ 3", "20", "20.1", "20.2"]
+            rows = book.outputs(terminal(script))
+            self.assertIn("ОШИБКА 1", rows)
+            self.assertEqual(rows[-1], " 100.00000 20.000000")
+
+    def test_lost_root(self):
+        records = json.loads((book.BOOK / "examples.json").read_text())
+        lines = records["roots"]["lines"]
+        lines = lines[: lines.index("СЧЕТ") + 1]
+        rows = book.outputs(terminal([*lines, "1", "20000", "1", "А02/(А00*А05)=>А06"]))
+        self.assertEqual(rows[-2:], [" 0.0000000 -20000.000", "=-0.0000500"])
+
+    def test_wage_format(self):
+        records = json.loads((book.BOOK / "examples.json").read_text())
+        lines = records["wage"]["lines"]
+        lines = lines[: lines.index("СЧЕТ")]
+        rows = book.outputs(terminal([*lines, "СЧЕТ", "497", "СЧЕТ", "498"]))
+        self.assertEqual(rows[1::2], [" 999.00", " 100.10E+01"])
 
     def test_format_truncates(self):
         lines = ["9.996=>А00", "А00+0.005=>А01"]
