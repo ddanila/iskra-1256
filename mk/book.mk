@@ -10,6 +10,8 @@ book-test: functional workload-catalog
 book-check book-translation book-card book-pdf: workload-catalog
 	$(PYTHON) -m tools.book $(@:book-%=%)
 
+book-check book-pdf: build/bosgi/reference
+
 book-html: book-check
 
 test: book-check book-test

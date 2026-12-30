@@ -72,7 +72,10 @@ With the normal native prerequisites, Chrome and Poppler installed, run
 `make book`. Set `CHROME` to select a different Chrome executable. Open
 `build/book/iskra-p7-ru.html`, `iskra-p7-ru.pdf` or `iskra-p7-card-ru.pdf` in
 that directory. The factory scan and a DAC checkout are unnecessary. The
-HTML search filters the contents by the full text of each page.
+HTML shares the ISA manual’s [stylesheet](../isa/templates/manual.css) and
+[search](../isa/templates/search.js). Type a phrase to find pages, press Enter
+to open the first result or Escape to clear. The cover uses the display
+model’s dot patterns for `:СЧЕТ` in the ISA cover’s grid.
 
 - `make book-check` validates the register and example links and renders
   the HTML. `make book-html` is an alias. See `build/book/coverage.json`

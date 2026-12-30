@@ -10,9 +10,11 @@ from html import escape
 
 from tools.book_inventory import BOOK, ROOT, OUT, inventory
 from tools.compatibility import cases, verify
-from tools.console import command, display, encode
+from tools.console import SCREEN, command, display, encode
+from tools.credits import MODERN
 from tools.print_html import print_html
 
+TEMPLATES = ROOT / "isa/templates"
 DAC = "https://ddanila.github.io/dac/iskra-1256.html"
 MARK = re.compile(r"^<!-- example: ([a-z0-9-]+) -->$", re.M)
 GLYPHS = str.maketrans("ABCEHKMOPTX", "АВСЕНКМОРТХ")
@@ -156,9 +158,9 @@ def example(key, record):
     listing = escape("\n".join(record["lines"]))
     result = escape("\n".join(record["result"]))
     return (
-        f'<figure id="{key}" title="{escape(record["credit"])}"><figcaption>Набор · {key} · скан {record["scan"]} '
+        f'<figure id="{key}" title="{escape(record["credit"])}"><figcaption class="tag">Набор · {key} · скан {record["scan"]} '
         f'<a href="{DAC}?program={key}">Открыть в эмуляторе ↗</a></figcaption>'
-        f'<pre>{listing}</pre><figcaption>Экран</figcaption><pre class="screen">{result}</pre></figure>'
+        f'<pre>{listing}</pre><figcaption class="tag">Экран</figcaption><pre class="answer">{result}</pre></figure>'
     )
 
 
@@ -175,6 +177,22 @@ def markup(block, records):
             + "".join(f"<kbd>{escape(k)}</kbd>" for k in labels)
             + "</div>"
         )
+    if block.startswith("|"):
+        rows = [
+            [escape(cell.strip()) for cell in line.strip("|").split("|")]
+            for line in block.splitlines()
+        ]
+        if (
+            len(rows) < 3
+            or any(len(row) != 2 for row in rows)
+            or rows[1] != ["---", "---"]
+        ):
+            raise ValueError(f"Expected a two-column table: {block}")
+        head = "".join(f"<th>{cell}</th>" for cell in rows[0])
+        body = "".join(
+            f"<tr><td>{term}</td><td>{meaning}</td></tr>" for term, meaning in rows[2:]
+        )
+        return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
     if block == "<!-- exhibit -->":
         return f'<p><a href="{DAC}">Архив · Открыть «Искру-1256» ↗</a></p>'
     if block.startswith("<!--") or block.count("`") % 2:
@@ -187,35 +205,75 @@ def markup(block, records):
             return f"<{tag}>{body}</{tag}>"
 
 
-def render(pages, records, name):
-    links, content = [], []
-    for i, page in enumerate(pages, 1):
-        blocks = page.read_text().strip().split("\n\n")
-        heading = escape(blocks[0][2:])
-        links.append(f'<a href="#{page.stem}">{heading}</a>')
-        body = "".join(markup(b, records) for b in blocks)
-        content.append(
-            f'<article id="{page.stem}"><header>Искра-1256 · П7 <span>Пробное издание / {i:02}</span></header>{body}</article>'
-        )
-    css = (BOOK / "book.css").read_text()
-    search = (
-        """<label>Поиск по тексту <input type="search" id="query"></label>
-    <script>
-    document.querySelector('#query').oninput = function () {
-      const term = this.value.trim().toLowerCase();
-      for (const link of document.querySelectorAll('nav a')) {
-        const page = document.getElementById(link.hash.slice(1));
-        link.hidden = !page.textContent.toLowerCase().includes(term);
-      }
-    };
-    </script>"""
-        if len(pages) > 1
-        else ""
+def cover_grid():
+    """The ISA cover's 32 × 8 grid with the БОСГИ renderer's five-dot letters."""
+    word = ":СЧЕТ"
+    cells = bytes(SCREEN.index(c) for c in word).ljust(1024)
+    raster = subprocess.check_output(
+        [ROOT / "build/bosgi/reference"], input=bytes([64, 0, 0, 0]) + cells
     )
+    dots = []
+    for y in range(8):
+        for x in range(32):
+            slot, bit = divmod(x - 1, 6)
+            color = "#456078"
+            if 0 <= slot < len(word) and bit < 5 and y < 7:
+                row = raster[(y + 2) * 64 + slot]
+                if row & (16 >> bit):
+                    color = "#f5a380" if slot == 0 else "#83d8c6"
+            dots.append(
+                f'<rect x="{22 * x}" y="{22 * y}" width="16" height="16" rx="2" fill="{color}"/>'
+            )
+    return f'<svg viewBox="0 0 700 178" role="img" aria-label="{word}">{"".join(dots)}</svg>'
+
+
+def sheet(page, records, n):
+    blocks = page.read_text().strip().split("\n\n")
+    style, label = "", "Глава 01"
+    if page.stem == "00-title":
+        style, label = "cover", "Входной язык"
+        title, subtitle = escape(blocks[0][2:]).split(". ", 1)
+        body = f"""<div><h1>{title}.</h1><h2>{subtitle}</h2>
+        <p>{escape(blocks[1])}</p><p><b>{escape(blocks[2])}</b><br>{MODERN}</p></div>
+        {cover_grid()}<p>Русское издание &nbsp; / &nbsp; П7<br>Искра 1256 &nbsp; · &nbsp; Процессор интерпретирующий</p>"""
+    else:
+        if page.stem == "card":
+            style, label = "card", "Памятка"
+        elif page.stem.startswith("ref-"):
+            label = "Справочник"
+        elif page.stem == "01-preface":
+            label = "Предисловие"
+        body = "".join(markup(b, records) for b in blocks[:-1])
+        body += f'<div class="quiet">{markup(blocks[-1], records)}</div>'
+    return f"""<section id="{page.stem}" class="{style}">
+    <header><span>ISKRA / 1256</span><span>{label}</span></header>
+    {body}<footer><span>П7 &nbsp; / &nbsp; RU</span>
+    <span>Пробное издание · {MODERN}</span><span>{n:02}</span></footer></section>"""
+
+
+def render(pages, records, name):
+    content = "".join(sheet(page, records, i) for i, page in enumerate(pages, 1))
+    nav = script = ""
+    if len(pages) > 1:
+        nav = """<nav><a href="#00-title">ИСКРА / 1256</a><a href="#01-preface">Предисловие</a>
+        <a href="#02-first">Глава 1</a><a href="#ref-print">Справочник</a>
+        <a href="#ref-err25">Ошибки</a>
+        <input type="search" aria-label="Поиск по тексту" placeholder="Слово, команда, пример">
+        <div id="matches" aria-live="polite" data-index="main section" data-empty="Совпадений нет"></div></nav>"""
+        script = (TEMPLATES / "search.js").read_text()
+    ids = re.findall(' id="([^"]+)"', nav + content)
+    if len(set(ids)) != len(ids) or set(
+        re.findall('href="#([^"]+)"', nav + content)
+    ) - set(ids):
+        raise ValueError("Duplicate or missing book anchor")
+    css = (
+        (TEMPLATES / "manual.css").read_text() + "\n" + (BOOK / "book.css").read_text()
+    )
+    title = escape(pages[0].read_text().splitlines()[0][2:])
     html = (
         f'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        f"<title>{escape(pages[0].read_text().splitlines()[0][2:])}</title><style>{css}</style>"
-        f"<body><nav>{search}{''.join(links)}</nav><main>{''.join(content)}</main></body></html>"
+        f"<title>{title}</title><style>{css}</style>"
+        f"<body>{nav}<main>{content}</main><script>{script}</script></body></html>"
     )
     dest = OUT / f"{name}.html"
     dest.write_text(html)
@@ -230,9 +288,10 @@ def publish(pages, records, name):
         raise ValueError(f"{name}: {len(printed)} pages instead of {len(pages)}")
     for n, (page, body) in enumerate(zip(pages, printed), 1):
         if (
-            f"/ {n:02}" not in body
+            not body.rstrip().endswith(f"{n:02}")
+            or MODERN.lower() not in body.lower()
             or "\ufffd" in body
-            or any(key not in body for key in MARK.findall(page.read_text()))
+            or any(key not in body.lower() for key in MARK.findall(page.read_text()))
         ):
             raise ValueError(f"{page}: missing page marker, glyph or example")
 

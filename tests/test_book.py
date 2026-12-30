@@ -9,6 +9,13 @@ from tools import book
 
 
 class BookTests(unittest.TestCase):
+    def test_card(self):
+        html = book.sheet(book.BOOK / "card.md", {}, 1)
+        self.assertIn('class="card"', html)
+        self.assertIn("<td>выражение =&gt; А00</td>", html)
+        self.assertIn("<footer>", html)
+        self.assertNotIn("|---", html)
+
     def test_inventory(self):
         rules = book.inventory()
         self.assertEqual(rules["err25"]["scan"], "73")
