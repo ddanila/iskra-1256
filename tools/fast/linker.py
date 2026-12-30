@@ -106,6 +106,7 @@ def _project(spec, expanded, check):
     if fast:
         combined, locations = sources(entry, files)
         source, imports = declarations(combined, modules, entry, locations)
+        homes = locations
         if "_written" in spec:
             original, origins, source_names = spec["_written"]
             origins = {int(i): n for i, n in origins.items()}
@@ -128,6 +129,7 @@ def _project(spec, expanded, check):
                 modules=imports,
                 generate=False,
                 checked=bool(spec.get("checked")),
+                origins=homes,
             )
         except ValueError as exc:
             match = re.match(r"line (\d+): (.*)", str(exc))

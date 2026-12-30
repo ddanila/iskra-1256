@@ -22,6 +22,8 @@ class Programs:
     def __init__(self, seed):
         self.rng = random.Random(seed)
         self.loops = 0
+        # Whether a loop can count in G, which the procedure reads too
+        self.shared = False
 
     def expression(self, depth=2):
         pick = self.rng.random()
@@ -55,7 +57,7 @@ class Programs:
             return f"random({self.rng.choice([6, 256, 1000])})"
         if pick < 0.75:
             return str(self.rng.choice([0, 1, 7, 95, 96, 255, 256, 40000, 65535]))
-        return self.rng.choice(["w", "v", "b", "c", "s", self.element()])
+        return self.rng.choice(["w", "v", "b", "c", "s", "g", self.element()])
 
     def element(self):
         name, size = self.rng.choice(
@@ -117,7 +119,11 @@ class Programs:
             return [f"if {self.expression()}", *inside, *other, "end"]
         self.loops += 1
         i = f"i{self.loops}"
+        shared = kind < 0.9 and self.shared
+        if shared:
+            i, self.shared = "g", False
         inside = self.block(depth - 1, True)
+        self.shared |= shared
         if kind < 0.9:
             start = self.rng.randrange(5)
             return [f"for {i} = {start} to b mod 6", *inside, "end"]
@@ -129,10 +135,11 @@ class Programs:
         self.loops = 100
         procedure = self.block(1, False)
         self.loops = 0
+        self.shared = True
         main = self.block(2, False) + self.block(2, False)
         head = (
             'byte few[5]\nbyte all[256]\nword wide[9]\ntable t = 1, "ABC", 200, 0, 9\n'
-            "byte line[10]\ninteger low[4]\ninteger s = -300\nword w = 500\nword v\nbyte b = 77\nbyte c\n"
+            "byte line[10]\nword g\ninteger low[4]\ninteger s = -300\nword w = 500\nword v\nbyte b = 77\nbyte c\n"
             "proc mix(x, y: byte)\nword z = x + y\nw = z * 3\nc += y\n"
         )
         tail = 'print w, " ", v, " ", b, " ", c, " ", s, line[4 : 5] == "0"\nfor n = 0 to 4\nwrite few[n], ",", wide[n], ","\nend'
@@ -180,6 +187,17 @@ class CommonLanguage(unittest.TestCase):
             "byte b\nfor b = 250 to 255\nwrite b\nend\nprint b\nword n = 5\n"
             "for i = n to n - 1\nprint 0\nend\nfor n = 1 to n + 2\nwrite n\nend\n"
             "for i = 65533 to 65535\nif i == 65534\ncontinue\nend\nprint i\nend",
+        )
+
+    def test_shared_counters(self):
+        """A loop counts in a variable that others can read."""
+        self.both(
+            "word i\nproc show()\nwrite i\nend\nfor i = 1 to 3\nshow()\nend\nprint i",
+            want="1233",
+        )
+        self.both(
+            "word i = 9\nproc count()\nfor i = 1 to 3\nput 46\nend\nend\ncount()\nprint i",
+            want="...3",
         )
 
     def test_procedures(self):

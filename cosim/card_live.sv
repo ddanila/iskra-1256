@@ -118,7 +118,8 @@ module card_live #(parameter BOARDS=2);
         begin sw=number; down=closed; #1; contact=1; #1; contact=0; #1; end
     endtask
     string folder;
-    integer key,limit,retired=0,steps=0,fd;
+    integer key,retired=0,fd;
+    longint limit,steps=0;
     reg [14:0] last=0;
     initial begin
         if(!$value$plusargs("folder=%s",folder)) folder="build/card";

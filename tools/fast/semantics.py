@@ -157,7 +157,8 @@ class Semantics:
         self.line = p.line
         names = self.common_names if p.common else self.global_names
         try:
-            body, counters = self.meaning.procedure(p, names)
+            near = {n for n in names if self.homes.get(n) == self.file_of(p.line)}
+            body, counters = self.meaning.procedure(p, names, near)
         except ValueError:
             self.line = self.meaning.line or p.line
             raise

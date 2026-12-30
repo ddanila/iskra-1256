@@ -1573,8 +1573,8 @@ proc push_block(p: page, i: byte)
     blocks += 1
 end
 
-// A loop from A to B becomes IF and REPEAT. The counter is a new variable, or one of this
-// procedure.
+// A loop from A to B becomes IF and REPEAT. The counter is a new variable, unless there is
+// one of that name.
 proc count_loop()
     skip()
     read_word()
@@ -1587,7 +1587,7 @@ proc count_loop()
         name = variable_
         type_ = 0
         declare(0)
-    else if found < local or found >= t_arrays or (kind and 6) != 0
+    else if found >= t_arrays or (kind and 6) != 0
         fail(12)
     end
     wanted(61)

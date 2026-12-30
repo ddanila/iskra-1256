@@ -1164,6 +1164,16 @@ class Compiler(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "the program stopped"):
                     selfhost.compile_and_run(f"{head}{body}\nend\n")
 
+    def test_shared_counter(self):
+        """A loop counts in a global variable, and a procedure can read it."""
+        text = (
+            "byte g = 9\nword total = 0\nproc add()\n    total += g\nend\n"
+            "proc main(): byte\n    for g = 1 to 5\n        add()\n    end\n"
+            "    return byte(total) * 10 + g\nend\n"
+        )
+        self.assertEqual(selfhost.compile_and_run(text)["result"], 155)
+        self.assertEqual(on_host(text), 155)
+
     def test_library(self):
         """The compiler has the tokens of library.fast, and only what a program uses."""
         text = (selfhost.HERE / "self/compiler.fast").read_text()
@@ -1275,7 +1285,6 @@ class Compiler(unittest.TestCase):
             "length(text)": 1,
             "a = 0x10": 1,
             "arr[f(a)] += 1": 6,
-            "for g = 1 to 2": 12,
             "const k = 1": 6,
             "byte big[16]": 6,
         }

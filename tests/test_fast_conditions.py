@@ -143,24 +143,6 @@ end"""
                 got = run(Compiler(src, opt), [i, x])[0]["result"]
                 self.assertEqual(got, want, (opt, i, x))
 
-    def test_loop_leaves_a_global_alone(self):
-        # An importing file may use the name of a library's loop variable.
-        source = """byte i
-proc work(): byte
-    byte n = 0
-    for i = 1 to 3
-        n += i
-    end
-    return n
-end
-proc main(k: byte): byte
-    i = 70
-    return work() + i + k
-end"""
-        for opt in (0, 1, 2):
-            stats = run(Compiler(source, opt), [3])[0]
-            self.assertEqual(stats["result"], 79)
-
     def test_truth_values(self):
         source = """proc main(a: byte, b: byte): byte
     byte x = byte(a == 1 or b > 3)

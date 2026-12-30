@@ -236,8 +236,8 @@ def on_rtl(text, kib=LEAST, seed=1):
         for path, data in ((folder / "monitor.hex", loader()), (ram, ram.read_bytes())):
             path.write_text(data.hex("\n"))
         (folder / "before.tap").write_bytes(input_tape(text, 2))
-        # About 20 settled steps make an instruction. The bench counts to 2**31.
-        limit = min(40 * end.instructions, 2**31 - 1)
+        # About 20 settled steps make an instruction.
+        limit = 40 * end.instructions
         actions = f"+folder={folder}", f"+key={NO}", f"+limit={limit}"
         done = subprocess.run(
             [f"{RTL}{kib // 4}/Vcard_live", *actions],

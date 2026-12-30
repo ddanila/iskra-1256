@@ -711,24 +711,26 @@ class Meaning:
             raise ValueError("a loop below 0 needs a declared counter")
         return "byte" if all(v.high < 256 for v in limits) else "word"
 
-    def procedure(self, p, names):
+    def procedure(self, p, names, near):
         """Settle the body of a procedure. NAMES are those outside it.
 
+        NEAR has the ones of the same file, in which a loop can count.
         The result is that body and the declarations of its counters.
         """
         self.names, self.counters, self.kind = dict(names), {}, p.result
         nodes = list(walk(p.body))
         declared = [x for x in nodes if len(x) == 5 and x[0] == "decl"]
         self.own = {s[1] for s in declared} | {a for a, _ in p.args}
+        near = {n for n in near if names[n].kind in RANGE and names[n].number is None}
         for name, kind in p.args:
             self.names[name] = Name(kind)
         for s in declared:
             self.local(s)
-        # A loop counts in the procedure's own variable, even if a global has
-        # the same name. An importing file cannot disturb a library this way.
+        # A loop without a variable gets one. That of another file does not count, so
+        # an importing file cannot disturb a library.
         counters = {}
         for x in nodes:
-            if len(x) == 6 and x[0] == "for" and x[1] not in self.own:
+            if len(x) == 6 and x[0] == "for" and x[1] not in self.own | near:
                 kind = self.counter(x[2], x[4])
                 if counters.get(x[1]) != "word":
                     counters[x[1]] = kind

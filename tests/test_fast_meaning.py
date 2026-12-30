@@ -84,9 +84,11 @@ SHOWN = [
 ]
 
 
-def native(text, keys=b"", **more):
+def native(text, keys=b"", files=(), **more):
     """The result of a native program and what it shows."""
-    image = build(dict(entry="main.fast", files={"main.fast": text}, **more))
+    image = build(
+        dict(entry="main.fast", files={"main.fast": text, **dict(files)}, **more)
+    )
     debug = image["debug"]
     stops = {"DONE": debug["done"], "FAULT": debug.get("rangeTrap", 65535)}
     _, ram, events = run((image["bytes"], image["kind"], stops), bytes(4096), keys)
@@ -108,6 +110,21 @@ class Meaning(unittest.TestCase):
             for (body, want, opt), got in pool.map(one, cases):
                 with self.subTest(body, opt=opt):
                     self.assertEqual(got, want)
+
+    def test_counters_of_other_files(self):
+        """A loop counts in a global variable, but not in that of another file."""
+        library = (
+            "export proc turns(): byte\n    byte n = 0\n    for i = 1 to 3\n"
+            "        n += i\n    end\n    return n\nend\n"
+        )
+        text = (
+            'import "count.fast"\nword i = 50\nbyte k = 0\nproc own()\n'
+            "    for k = 1 to 4\n    end\nend\nproc main(): byte\n    own()\n"
+            "    return turns() + i + k\nend\n"
+        )
+        for level in (0, 1, 2):
+            found = native(text, files={"count.fast": library}, opt=level)
+            self.assertEqual(found[0], 60)
 
     def test_errors(self):
         for body, why in ERRORS:

@@ -109,8 +109,9 @@ argument of a function and the right side of `+=` are expressions of their own.
   signed expressions.
 * Division truncates toward zero and the remainder has the sign of the dividend.
 * The minus binds before every operator, so `-2 ^ 2` is 4.
-* The counter of a loop is a byte if both limits fit and a word otherwise. A loop below 0
-  needs a declared counter, as `integer i`.
+* A loop counts in the variable of that name, which keeps the last value afterwards. Without
+  one it gets its own, a byte if both limits fit and a word otherwise. The variables of an
+  imported file do not count. A loop below 0 needs a declared counter, as `integer i`.
 * `a ^ b` raises to a whole power from 0 to 32767 and wraps like `*`.
 * `random(6)` gives a number from 0 to 5.
 
@@ -271,8 +272,6 @@ uninitialized variables and arrays alone so the loader can supply data.
   the page number by value. An index that is wrong for certain is a compile error. `word scores[64]` and `integer scores[64]` accept 1–128
   elements, stored low byte first, and also fill a page. A word
   element takes 21–22 µs to read or write and a byte about 6 µs. Use `--kib` for 4, 8, 16, 32, 48 or 64 KiB.
-* Leave the loop variable to the compiler. It belongs to
-  the procedure, even if a global variable has the same name.
 * Declare a result as `proc square(x: byte): word`. Every way to
   the end needs a `return`, except behind `while true` without a `break`. Omit the result type for a procedure
   without a value. Arguments are passed by value. Frames are static,

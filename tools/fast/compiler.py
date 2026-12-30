@@ -28,6 +28,7 @@ class Compiler(
         modules=None,
         generate=True,
         checked=False,
+        origins=None,
         segment=0,
         siblings=(),
     ):
@@ -86,6 +87,9 @@ class Compiler(
                 raise ValueError("duplicate procedure " + name)
             self.procs[name] = m.signature
         self.bodies = {}
+        # The file of each line, and of each global variable
+        self.file_of = lambda line: (origins or {}).get(line, ("",))[0]
+        self.homes = {s[1]: self.file_of(line) for line, s in self.globals}
         self.tables = {}
         self.active = set()
         self.meaning = Meaning(self.procs, checked, not self.hides)
