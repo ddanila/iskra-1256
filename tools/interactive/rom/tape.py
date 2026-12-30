@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .codes import COMMANDS, STATEMENT, WORDS
 from .editor import FILL, FIRST, PAGES
-from .translate import BYTE, INTEGER, WORD
+from .translate import FRACTION, WORD
 
 LIBRARY = Path("examples/fast/lib/tape.asm")
 MAGIC = (70, 73, 1)
@@ -600,17 +600,9 @@ CALL record
 eq [A2] 0 done
 ADD.H [A2]
 ST kind
-eq kind {WORD} word_
-eq kind {BYTE} byte_
-ne kind {INTEGER} next
-say "INTEGER "
-JMP name
-byte_:
-say "BYTE "
-JMP name
-word_:
-say "WORD "
-name:
+ge kind {FRACTION + 1} next
+set block kind {STATEMENT["word"] - WORD}
+CALL listhead
 set B9 slot
 CALL nameat_show
 CALL zero
@@ -623,7 +615,8 @@ RET""",
     # RUN clears all variables, so the text has to do it.
     yield "zero", 'say " = 0"\ngo newline'
     # Whether a line belongs to this part. B8 is the answer. Only the depth tells the END
-    # of a procedure from others before the first run.
+    # of a procedure from others before the first run. A declaration of 3 or 4 bytes gives no
+    # value.
     yield (
         "belongs",
         """set B8
@@ -637,10 +630,11 @@ lt [A1] %ask array
 other:
 eq phase 1 no
 lt [A1] %word used
-ge [A1] %fraction used
+ge [A1] %warray used
 ADD [A5]
-ANDI 127
-XORI 3
+ADDK 3
+ANDI 124
+XORI 4
 BW1 no
 used:
 eq phase 2 inner

@@ -174,7 +174,7 @@ CALL indent
 bare:
 eq mute 0 head
 lt block %word head
-lt block %fraction named
+lt block %warray named
 head:
 CALL listhead
 named:

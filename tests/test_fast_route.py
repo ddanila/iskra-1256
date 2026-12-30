@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from tests.test_fast_common import Programs
 from tests.test_fast_meaning import LISTINGS, native
+from tests.test_fractions import Formulas
 from tools.fast import selfhost
 from tools.interactive.examples import EXAMPLES, source
 from tools.console import display
@@ -16,6 +17,7 @@ from tools.interactive.machines import (
     listed,
     one_iskra,
     screen,
+    typed,
 )
 from tools.interactive.observer import Cassette, run
 from tools.interactive.ports import PORTS, chosen, since
@@ -53,6 +55,93 @@ print n * 2
 input name[1 : 4]
 put name[1 : 4]
 """
+# What random formulas do not have. Each part goes on with the values of the one before.
+FRACTIONS = """const g = 9.81
+const h = -0.5
+fraction x = 1.5
+fraction y
+fraction t[20]
+fraction u[50] = 0
+byte a[256]
+word n = 7
+integer i = -4
+proc add(v: word)
+y += v / 4.0
+end
+proc area(r: word): word
+fraction q = r * r * 3.1415927
+u[1] = q
+return integer(q)
+end
+proc main
+print y, " ", u[1]
+add(3)
+add(integer(x * 10))
+print y, " ", area(3), " ", u[1]
+{}
+end
+"""
+PARTS = [
+    """print g * 2, " ", h, " ", h * -3
+for n = 0 to 19
+t[n] = n * 1.5 - 3
+end
+n = 7
+t[x * 2 + 1] += t[x + 3] / 2
+t[n] *= t[t[4]] + t[n - 1]
+u[49] = t[n]
+print t[4], " ", t[7], " ", u[49], u[48]
+u[area(1) - 2] = x + area(2)
+print u[1]""",
+    """a[0] = " 12.5E1  -3.75 "
+x = number(a[0 : 8])
+y = x + number(a[8 : 7]) * number(a[8 : 7])
+print x, " ", y, " ", number(a[0 : 4]) + 1.5
+a[n : 10] = y * 100
+put a[0 : 20]
+a[x / 50 : y - 130] = x / 3
+put a[0 : 20]
+print 1.5 * (a[2 : 2] == "2.") + (a[1 : 2] == a[1 : 2])""",
+    """if x > 2 or y < -3 or n == 7 and x == 1.5
+print "A"
+end
+if not (x > 1) or x - 1.5
+print "B"
+else
+print "C"
+end
+while x < 100
+x = x * 3
+n += 1
+if n == 9
+continue
+end
+print x, " ", n
+end
+repeat
+y -= 0.5
+until y <= 2
+print y""",
+    """print x : 8.3, "!", x : 5.1, "!", h : 12.4, x : n + 3, "!", h : n * 2 + 1
+fraction w = 9.2
+write x : w, n, "A", h
+put 65 + x
+at integer(x), integer(y)
+print sqrt(x * x + 4) - atan(1) * 4, " ", tan(0.5), " ", exp(1), " ", 2 ^ 0.5""",
+    """input x
+print x * 2
+input x
+input n
+print x / n""",
+]
+FAULTS = """print 1E63 * 10
+print 1 / (x - 1.5)
+print sqrt(h)
+print ln(0.0)
+print t[20 + n]
+n = integer(1E5 * x)
+a[0 : 3] = 1.23456
+x = number(a[0 : 4])"""
 
 
 def as_command(text):
@@ -79,8 +168,7 @@ class Route(unittest.TestCase):
             text, keys = source(name), bytes(contacts(EXAMPLES[name][1]))
             return self.shown(listed(text), keys), screen(compiled(text, keys)[1])
 
-        # The compiler on the Iskra has no fractions.
-        self.each(work, [n for n in EXAMPLES if n != "fraction"])
+        self.each(work, EXAMPLES)
 
     def test_one_iskra(self):
         """Typed, written to tape, compiled and started without another computer."""
@@ -126,8 +214,38 @@ class Route(unittest.TestCase):
 
         self.each(work, range(40))
 
-    def test_games(self):
-        """The games without fractions show what the common program shows."""
+    def test_fractions(self):
+        numbers = bytes(contacts("-2.5E1\n.75\n3\n"))
+
+        def work(part):
+            text, keys = FRACTIONS.format(part), numbers * ("input" in part)
+            return self.shown(text, keys), native(text, keys)[1]
+
+        self.each(work, PARTS)
+
+        def stops(line):
+            text = FRACTIONS.format(line)
+            for go in (self.shown, native):
+                with self.assertRaises(ValueError):
+                    go(text)
+            return None, None
+
+        self.each(stops, FAULTS.split("\n"))
+
+    def test_random_formulas(self):
+        def work(seed):
+            text = Formulas(seed).text()
+            try:
+                shown = screen(typed(text)[1])
+            except ValueError:  # an endless loop or a constant out of range
+                return None, None
+            # An error shows as a question mark. Then there may be less to list.
+            return shown if "?" in shown else self.shown(listed(text)), shown
+
+        self.each(work, range(40))
+
+    def test_ports(self):
+        """The ported programs show what the common program shows."""
 
         def work(port):
             text = re.sub(r"const pace = \d+", "const pace = 0", port.source())
@@ -146,14 +264,9 @@ class Route(unittest.TestCase):
                 played(lambda keys: compiled(text, keys, tape=tape())[1]),
             )
 
-        # A program needs a free page to be listed, and CHESS4 leaves none.
-        games = [
-            p
-            for p in PORTS
-            if not re.search(r"(?m)^fraction", p.source()) and p.name != "chess4"
-        ]
-        self.assertGreater(len(games), 8)
-        self.each(work, games)
+        # A program needs a free page to be listed, and CHESS4 leaves none. The other one
+        # does not fit the card.
+        self.each(work, [p for p in PORTS if p.name not in ("chess4", "izluchatel")])
 
 
 if __name__ == "__main__":

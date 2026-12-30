@@ -80,59 +80,11 @@ PARSE_FRACTION = (
     """proc fraction_A(at: word, left: byte)
 """
     + LAST
-    + """    byte c = char_A(at, left)
-    while c == 32
-        if left == 0
-            refuse()
-        end
-        at += 1
-        left -= 1
-        c = char_A(at, left)
-    end
-    byte minus = 0
-    if c == 45
-        minus = 1
-        at += 1
-        left -= 1
-        c = char_A(at, left)
-    end
-    fr_blank()
-    repeat
-        take_figure(c)
-        at += 1
-        left -= 1
-        c = char_A(at, left)
-    until c == 32
-    while left != 0
-        if char_A(at, left) != 32
-            refuse()
-        end
-        at += 1
-        left -= 1
-    end
-    end_figures(minus)
+    + """    read_fraction(at, left, A)
 end"""
 )
-TELL_FRACTION = (
-    """proc digits_A(at: word, left: byte)
-"""
-    + LAST
-    + """    fr_page()
-    byte size = fr_format(255)
-    if size > left
-        refuse()
-    end
-    while left > size
-        A[at] = 32
-        at += 1
-        left -= 1
-    end
-    while left != 0
-        A[at] = fr_letter()
-        at += 1
-        left -= 1
-    end
-end"""
+TELL_FRACTION = PARSE_FRACTION.replace("fraction_A", "digits_A").replace(
+    "read", "write"
 )
 TELL = (
     """proc tell_A(at: word, left: byte, n: word, minus: byte)

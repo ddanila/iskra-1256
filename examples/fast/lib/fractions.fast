@@ -1,0 +1,117 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// What fractions need besides fraction.asm, functions.asm and fractext.asm, for the programs
+// of both FAST compilers. The value of an expression stays where the library keeps it.
+
+proc settle()
+    if fr_fault() != 0
+        refuse()
+    end
+end
+
+proc element(base: byte, size: byte, index: word): byte
+    if index >= size
+        refuse()
+    end
+    return base + index * 5
+end
+
+proc show_fraction(decimals: byte, width: byte)
+    byte size = fr_format(decimals)
+    while width > size
+        put(32)
+        width -= 1
+    end
+    byte c = fr_letter()
+    while c != 0
+        put(c)
+        c = fr_letter()
+    end
+end
+
+proc take_figure(c: byte)
+    if c == 46
+        c = 98
+    else if c == 69
+        c = 14
+    else if c == 45
+        c = 81
+    else if c >= 48 and c <= 57
+        c -= 48
+    else
+        refuse()
+    end
+    if fr_accept(c) != 0
+        refuse()
+    end
+end
+
+proc end_figures(minus: byte)
+    if fr_ended() != 0
+        refuse()
+    end
+    if minus != 0
+        fr_negate()
+    end
+end
+
+// A character of a part of an array, or a space behind it
+proc sign_at(place: word, left: byte, text: page): byte
+    if left == 0
+        return 32
+    end
+    text += place shr 8
+    return text[byte(place)]
+end
+
+proc read_fraction(place: word, left: byte, text: page)
+    byte c = sign_at(place, left, text)
+    while c == 32
+        if left == 0
+            refuse()
+        end
+        place += 1
+        left -= 1
+        c = sign_at(place, left, text)
+    end
+    byte minus = 0
+    if c == 45
+        minus = 1
+        place += 1
+        left -= 1
+        c = sign_at(place, left, text)
+    end
+    fr_blank()
+    repeat
+        take_figure(c)
+        place += 1
+        left -= 1
+        c = sign_at(place, left, text)
+    until c == 32
+    while left != 0
+        if sign_at(place, left, text) != 32
+            refuse()
+        end
+        place += 1
+        left -= 1
+    end
+    end_figures(minus)
+end
+
+// Write the digits, aligned to the right.
+proc write_fraction(place: word, left: byte, text: page)
+    fr_page()
+    byte size = fr_format(255)
+    if size > left
+        refuse()
+    end
+    while left != 0
+        byte c = 32
+        if left <= size
+            c = fr_letter()
+        end
+        page p = text + (place shr 8)
+        p[byte(place)] = c
+        place += 1
+        left -= 1
+    end
+end

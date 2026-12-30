@@ -110,7 +110,8 @@ class Screen:
     def fill(self, text, **parts):
         body, declared = template(text)
         self.count += 1
-        own = {name: f"_{name}{self.count}" for name in declared}
+        # common.py makes names up as well, and those end without a mark.
+        own = {name: f"_{name}_{self.count}" for name in declared}
         return put_in(body, {**own, "PUT": self.put, **parts})
 
     def text(self, text):

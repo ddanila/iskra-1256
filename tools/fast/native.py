@@ -128,6 +128,8 @@ class Lines(Parser):
             elif symbol := self.scope.get(t) or self.names.get(t):
                 if symbol.kind.startswith("fraction"):
                     return True
+            elif self.constants.get(t, "?")[0] == "real":
+                return True
         return False
 
     def read(self, number, row):
@@ -144,6 +146,12 @@ class Lines(Parser):
 
     def new_name(self):
         return self.take()
+
+    def do_fraction(self):
+        super().do_fraction()
+        # LINE with a name writes this behind every array. Fractions are 0 anyway.
+        if self.accept("="):
+            require(self.accept("0"), "an array of fractions begins with 0")
 
     def declare(self, s, kind, local=None, **more):
         table = self.scope if self.proc else self.names
@@ -276,6 +284,9 @@ class Mixed(Native):
                 parser.enter(n, m[1])
                 if m[1] == "main" and begun is None:
                     begun = n
+            elif word == "const" and parser.needs(row):
+                # Its value stands wherever the name is used.
+                changed[n] = []
             elif parser.needs(row):
                 self.body, self.line, self.kind = [], n, word
                 try:

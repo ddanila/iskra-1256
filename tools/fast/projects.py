@@ -32,7 +32,9 @@ def libraries():
     names += ("fraction", "functions", "fractext", "fractcall")
     files = [*(name + ".asm" for name in names), SOURCE]
     texts = {name: (root / name).read_text() for name in files}
-    texts[SOURCE] += (root / "tape.fast").read_text()
+    texts[SOURCE] += "".join(
+        (root / name).read_text() for name in ("fractions.fast", "tape.fast")
+    )
     return texts
 
 

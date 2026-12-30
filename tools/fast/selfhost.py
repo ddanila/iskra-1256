@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from .grammar import FUNCTIONS
 from .cassette import programs, unpack, zones
 from .projects import build, check
 from .syntax import in_display_codes
@@ -109,12 +110,12 @@ OPERANDS = {2: 1, 7: 1, 9: 3, 16: 5, 25: 2, 26: 2, 29: 1, 30: 2, 31: 2, 51: 1, 5
 OPERANDS |= {53: 1}
 SKIP, END, DO, PROC, TABLE, LIBRARY, HELP, OPEN = 2, 5, 7, 16, 17, 18, 31, 53
 STORE, WIDE_STORE, INDEX, WIDE_INDEX = 25, 26, 51, 52
-# Calls name a procedure. The library counts up from FIRST, and a program down to 229.
+# Calls name a procedure. The library counts up from FIRST, and a program down to 223.
 FIRST = 24
 # The variables of the library come last, and so does its table.
-VARIABLES, SHARED, ARRAYS, TABLES, GLYPHS = 64, 222, 230, 242, 255
+VARIABLES, SHARED, ARRAYS, TABLES, GLYPHS = 64, 216, 224, 236, 255
 # The variables that need a first value: PAPER, HELD and SEED
-FIRST_VALUES = range(224, 227)
+FIRST_VALUES = range(218, 221)
 
 
 def tokens(text):
@@ -140,89 +141,133 @@ def tokens(text):
 # The lower byte of a result stands in ACC, and the upper one in B0.
 REGISTERS = {"B1": "A6", "B2": "A7", "B3": "A0"}
 WORD_REGISTERS = {**REGISTERS, "B0": "A6", "B1": "B0"}
-CODE, CALLED, PLACE, PARAMETER, PLAIN = 28, 1, 2, 3, 3
+CODE, DATA, PLACE, PARAMETER, CALLED = 28, 1, 2, 3, 4
 # The array of the library
 HEAD = 19
+# The token of the words that work with fractions. Their numbers follow.
+FRACTION_WORD = 26
 
 
 class Routine:
-    """A procedure in assembly that becomes a part of the library."""
+    """A procedure in assembly that becomes a part of the library.
 
-    def __init__(self, name, body):
+    Its parameters come from cells of the program, unless other assembly calls it. Then
+    they are in registers already.
+    """
+
+    def __init__(self, name, body, registers=None):
         self.name = name
-        cells = re.findall(r"(?m)^\.param \w+, byte, (\w+)", body)
+        body = re.sub(r" *;.*", "", body)
+        self.kinds = re.findall(r"(?m)^\.param \w+, (\w+)", body)
+        params = re.findall(r"(?m)^\.param \w+, \w+, (.+)$", body)
         result = re.search(r"(?m)^\.result (\w+), (\w+)", body)
         self.result = result and result[1]
-        registers = WORD_REGISTERS if self.result == "word" else REGISTERS
+        names = registers.get(self.result, REGISTERS) if registers else {}
 
         def rename(text):
-            return re.sub(r"\bB[0-3]\b", lambda m: registers.get(m[0], m[0]), text)
+            return re.sub(r"\bB[0-3]\b", lambda m: names.get(m[0], m[0]), text)
 
-        self.params = list(map(rename, cells))
+        self.params = rename(", ".join(params)).split(", ") if params else []
         rows = [r for r in body.splitlines() if not re.match(r"\.\w+ ", r)]
-        text = rename(re.sub(r"\.(?=[a-z])", "", "\n".join(rows)))
-        if result:
-            text = re.sub(r"\bRET\b", f"ADD {rename(result[2])}\nRET", text)
+        text = rename(re.sub(r"\.(?=[a-z])(?!byte)", "", "\n".join(rows)))
+        text = re.sub(r"DISPATCH .*\n +\.byte (.*)", chosen, text)
         self.text = text
+        # Other assembly finds the result in this register, and the program in ACC.
+        self.answer = f"ADD {rename(result[2])}\n" if result else ""
         self.calls = sorted(set(re.findall(r"CALL (\w+)", text)))
+        self.inner = False
 
     def declaration(self):
         """A procedure with the same parameters for the compiler."""
-        params = ", ".join(f"value{i}: byte" for i in range(len(self.params)))
+        params = ", ".join(f"value{i}: {kind}" for i, kind in enumerate(self.kinds))
         result = f": {self.result}\n    return 0" if self.result else ""
         return f"proc {self.name}({params}){result}\nend\n\n"
 
+    def heading(self, number):
+        """What the compiler writes for it: also the first cell of the last parameter,
+        counted from 1, and the bytes of the result and of all parameters."""
+        sizes = [] if self.inner else [1 + (kind == "word") for kind in self.kinds]
+        last = 1 + sum(sizes[:-1]) if sizes else 0
+        result = 1 + (self.result == "word") if self.result else 0
+        return bytes([PROC, number, VARIABLES, last, result, sum(sizes)])
+
     def assembled(self, at):
-        """The code at an address, and where it calls what."""
+        """The bytes and the text of each instruction at an address, and its place."""
         after = 0x3F00
         others = "".join(f"{name}:\nRET\n" for name in self.calls)
-        source = f".org ${at:04X}\n{self.text}\n.org ${after:04X}\n{others}"
+        text = self.text
+        if not self.inner and self.answer != "ADD ACC\n":
+            text = re.sub(r"\bRET\b", self.answer + "RET", text)
+        source = f".org ${at:04X}\n{self.name}:\n{text}\n"
+        source += f".org ${after:04X}\n{others}"
         made = check(source)
         if "error" in made:
             raise ValueError(f"{self.name}: {made['error']}")
-        end = max(i for i in range(after) if made["kind"][i]) + 1
-        rows = source.splitlines()
-        calls = {
-            int(pc) - at: rows[line - 1].split()[1]
-            for pc, line in made["lines"].items()
-            if rows[line - 1].strip().startswith("CALL ")
-        }
-        return made["bytes"][at:end], calls
+        rows, found = source.splitlines(), {}
+        for pc, line in sorted((int(pc), line) for pc, line in made["lines"].items()):
+            if pc < after:
+                first = found.setdefault(line, (pc - at, rows[line - 1].split(), []))
+                first[2].append(made["bytes"][pc])
+        return list(found.values())
 
     def tokens(self, numbers):
-        """The code in pieces. What differs at another address is a place in it."""
+        """The code as the compiler keeps it."""
         start = 0x2010
-        code, calls = self.assembled(start)
-        moved, _ = self.assembled(start + 0x113)
-        pieces = []
-        for i, cell in enumerate(self.params):
-            store = check(f".org $2000\nST {cell}\n")["bytes"][0x2000]
-            pieces += [[PARAMETER, VARIABLES + i], [PLAIN + 1, store]]
-        at = 0
-        while at < len(code):
-            if at in calls:
-                pieces.append([CALLED, numbers[calls[at]]])
-                at += 2
-                continue
-            if code[at] != moved[at]:
-                pieces.append([PLACE, code[at] - (start & 255) + 2 * len(self.params)])
-            elif pieces and pieces[-1][0] > PLAIN:
-                pieces[-1][0] += 1
-                pieces[-1].append(code[at])
+        rows = []
+        if not self.inner:
+            for i, cell in enumerate(self.params):
+                text = f"ST [{cell}]" if cell[0] == "$" else f"ST {cell}"
+                made = check(f".org $2000\n{text}\n")
+                store = [n for n, kind in zip(made["bytes"], made["kind"]) if kind]
+                rows += [PARAMETER, VARIABLES + i, *store]
+        moved = self.assembled(start + 0x113)
+        for (at, row, code), (_, _, other) in zip(
+            self.assembled(start), moved, strict=True
+        ):
+            if row[0] == "CALL":
+                rows += [CALLED, numbers[row[1]]]
+            elif row[0] == ".byte":
+                rows += [DATA, len(code), *code]
+            elif other != code:
+                place = [] if 44 <= code[0] < 48 else [PLACE]
+                rows += [*place, code[0], (code[1] - start - at - 1) & 255]
             else:
-                pieces.append([PLAIN + 1, code[at]])
-            at += 1
-        return bytes([CODE, *sum(pieces, []), 0, END])
+                rows += code
+        return bytes(rows)
+
+
+def chosen(dispatch):
+    """Comparisons instead of a jump by a table, whose page the compiler does not know.
+
+    The number is still in A5.
+    """
+    targets = re.findall(r"0|lo\((\w+)\)", dispatch[1])
+    rows = [f"XORI {i}\nBW1 {name}\n" for i, name in enumerate(targets) if name]
+    return "ADD.H A5\n".join(rows)
+
+
+def assembly(path):
+    """The procedures of a file and their text."""
+    text = (HERE / path).read_text()
+    return re.findall(r"(?ms)^\.proc (\w+)\n(.*?)^\.endproc", text)
 
 
 @lru_cache
 def routines():
-    """What drives the tape and the devices, for native programs as well."""
+    """What drives the tape and the devices and works with fractions, for native programs
+    as well, and what brings them the parameters."""
     found = {}
-    for file in ("device", "tape"):
-        text = (HERE / f"lib/{file}.asm").read_text()
-        for name, body in re.findall(r"(?ms)^\.proc (\w+)\n(.*?)^\.endproc", text):
+    registers = dict(word=WORD_REGISTERS)
+    for file in ("lib/device.asm", "lib/tape.asm"):
+        for name, body in assembly(file):
+            found[name] = Routine(name, body, registers)
+    names = "self/fraction", "lib/fraction", "lib/functions", "lib/fractext"
+    for file in (*names, "lib/fractcall"):
+        for name, body in assembly(file + ".asm"):
             found[name] = Routine(name, body)
+    for routine in found.values():
+        for name in routine.calls:
+            found[name].inner = True
     return found
 
 
@@ -238,28 +283,141 @@ def callers_first(calls):
     return sorted(calls, key=lambda pair: (-height(pair[0]), pair))
 
 
+# What the tokens of a program with fractions call, in the order of their numbers. The third
+# segment knows some of them by their neighbours.
+FRACTIONS = """fbegin fload fload_ fsecond fsecond_ fkeep fkeep_ fmove fvalue fother ffrom
+fcut fcompare fshow show_fraction finput read_fraction fwrite element settle fr_part
+fr_negate fr_abs fr_not fr_or fr_and fr_add fr_sub fr_mul fr_div fr_pow fr_sqrt fr_ln fr_exp
+fr_sin fr_cos fr_tan fr_atan fr_tenths""".split()
+# The tokens never call this one of library.fast, so its number is behind theirs.
+INNER = "sign_of"
+# What else a source can call: IO, XCHG and POLL, and from the library RANDOM, ABS and
+# DEVICE. Each has its kind and those of its parameters.
+KINDS = dict(byte=0, word=1, page=4)
+CALLABLE = {21: (0, 0), 22: (0, 0), 23: (2,)}
+CALLABLE |= dict(random_=(1, 1), abs_=(17, 1), device_=(1, 0, 0, 0))
+
+
 def library():
-    """The tables of compiler.fast with library.fast, tape.fast and the machine code, and
-    the first number that the library does not have.
+    """The tables of compiler.fast with library.fast, tape.fast, both files for fractions and
+    the machine code, and some of the numbers.
 
-    What only the library calls gets the last numbers, and the order gives the others.
+    What only the library calls gets the last numbers of its group, and the order gives the
+    others.
     """
-
-    shared = ARRAYS - SHARED
     own = (HERE / "self/library.fast").read_text()
     start, end = own.index("proc "), own.index("proc main()")
     # The variables stand first, and MAIN last.
     head, tape = re.split(
         r"(?m)^(?=// A fault)", (HERE / "lib/tape.fast").read_text(), maxsplit=1
     )
+    fractions = (HERE / "lib/fractions.fast").read_text()
+    fractions += (HERE / "self/fractions.fast").read_text()
+    code = own[start:end] + tape + fractions
+    called = {n for n in routines() if re.search(rf"\b{n}\(", code)}
     text = own[:start] + head
-    text += "".join(r.declaration() for r in routines().values())
-    text += own[start:end] + tape + own[end:]
-    names = re.findall(r"(?m)^proc (\w+)", text)
-    first = re.findall(r"(?m)^proc (\w+)", own[:end])
-    first += [n for n in re.findall(r"(?m)^proc (\w+)", tape) if tape.count(n) == 1]
-    order = [*first, *(n for n in names if n not in first and n != "main")]
-    numbers = {name: FIRST + i for i, name in enumerate(order)}
+    text += "".join(routines()[n].declaration() for n in sorted(called))
+    text += code + own[end:]
+
+    def procedures(source):
+        return re.findall(r"(?m)^proc (\w+)", source)
+
+    first = [n for n in procedures(own[:end]) if n != INNER]
+    first += [n for n in procedures(tape) if tape.count(n) == 1]
+    machine = [INNER, *(name for name, _ in assembly("lib/device.asm"))]
+    machine += [name for name, _ in assembly("lib/tape.asm")]
+    order = [*first, *machine, *procedures(tape)]
+    common = len(dict.fromkeys(order))
+    order += [*FRACTIONS, *procedures(fractions), *routines()]
+    numbers = {name: FIRST + i for i, name in enumerate(dict.fromkeys(order))}
+    found, calls = compiled(text, numbers)
+    rare, last = numbers["refuse"], FIRST + common
+    for name, routine in routines().items():
+        n = numbers[name]
+        found[n] = routine.tokens(numbers)
+        if n < last or routine.params and not routine.inner:
+            # The compiler adds these to the others.
+            found[n] = routine.heading(n) + bytes([CODE, *found[n], 0, END])
+        calls |= {(n, numbers[callee]) for callee in routine.calls}
+    # In a program with OUTPUT this one has the number of the other.
+    send = numbers["send"]
+    found[send] = bytes([PROC, numbers["put_"]]) + found[send][2:]
+    # Nothing calls what only native programs need.
+    used = {callee for _, callee in calls} | {numbers[n] for n in FRACTIONS}
+    parts = {n: b"" if n >= last and n not in used else found[n] for n in found}
+
+    def joined(numbers):
+        """Each part behind its length. 255 stands for so many bytes and more to come."""
+        rows = b""
+        for n in numbers:
+            data = parts[n]
+            while len(data) >= 255:
+                rows += b"\xff" + data[:255]
+                data = data[255:]
+            rows += bytes([len(data)]) + data
+        return rows
+
+    if max(len(parts[n]) for n in range(FIRST, last)) > 254:
+        raise ValueError("only the parts for fractions may have more than 254 bytes")
+    pairs = [pair for pair in calls if parts[pair[0]]]
+    pairs = [
+        *callers_first([pair for pair in pairs if pair[0] >= last]),
+        *callers_first([pair for pair in pairs if pair[0] < last]),
+    ]
+    # A table has 224 numbers at most.
+    many = sum(caller >= last for caller, _ in pairs)
+    half = many // 2
+    signatures, count = [], 0
+    for name, kinds in CALLABLE.items():
+        signatures += [numbers.get(name, name), kinds[0], len(kinds) - 1, *kinds[1:]]
+        count += len(kinds) - 1
+    own_parameter = count
+    for name in FRACTIONS:
+        params, result = signature(text, name)
+        signatures += [numbers[name], result, len(params), *params]
+        count += len(params)
+    words = [("fraction", 0), *((f, numbers["fr_" + f]) for f in FUNCTIONS)]
+    known = (f'{len(w)}, "{w.upper()}", {FRACTION_WORD}, {n}' for w, n in words)
+    return [
+        listed("signatures", [*signatures, 0]),
+        f"table known_fractions = {', '.join(known)}, 0\n",
+        listed("calls", sum(pairs[many:], ()) + (0,)),
+        listed("last_calls", sum(pairs[half:many], ()) + (0,)),
+        listed("first_calls", sum(pairs[:half], ()) + (0,)),
+        f"const p_rare = {rare}\n",
+        f"const p_fractions = {last}\n",
+        f"const p_own_fractions = {last + len(FRACTIONS)}\n",
+        f"const p_end = {FIRST + len(numbers)}\n",
+        f"const own_parameter = {own_parameter}\n",
+        f"const first_parameter = {count}\n",
+        *(
+            f"const p_{name} = {numbers[name]}\n"
+            for name in FRACTIONS
+            if f"const p_{name} =" in source()
+        ),
+        stored("rare", joined(range(rare, last))),
+        stored("library", joined(range(FIRST, rare))),
+        stored("fraction", joined(range(last, FIRST + len(numbers)))),
+    ]
+
+
+def listed(name, numbers):
+    return f"table {name} = {', '.join(map(str, numbers))}\n"
+
+
+def signature(text, name):
+    """The kinds of the parameters of a procedure and of its result, which is 4 for none."""
+    routine = routines().get(name)
+    if routine:
+        kinds = [] if routine.inner else routine.kinds
+        return [KINDS[k] for k in kinds], KINDS.get(routine.result, 4)
+    params, result = re.search(rf"(?m)^proc {name}\((.*)\)(?:: (\w+))?$", text).groups()
+    return [KINDS[k] for k in re.findall(r": (\w+)", params)], KINDS.get(result, 4)
+
+
+def compiled(text, numbers):
+    """The tokens of the procedures in a source, and pairs of what calls and is called."""
+    shared = ARRAYS - SHARED
 
     def variable(n):
         """The numbers of the variables of the library, of others and of its table."""
@@ -274,8 +432,8 @@ def library():
     def number(token):
         """The same token with the numbers that its names have in the library."""
         op, *rest = token
-        if op in (PROC, OPEN, DO) and rest[0] >= FIRST + 100:
-            rest[0] = numbers[given[rest[0]]]
+        if op in (PROC, OPEN, DO) and rest[0] in given:
+            rest[0] = numbers.get(given[rest[0]])
         if op == PROC:
             rest[1] = variable(rest[1])
         elif op in (STORE, WIDE_STORE, INDEX, WIDE_INDEX):
@@ -284,7 +442,9 @@ def library():
 
     rows = list(tokens(text))
     # The compiler counts down in the order in which it meets the names.
+    names = re.findall(r"(?m)^proc (\w+)", text)
     given = dict(zip((row[1] for row in rows if row[0] == PROC), names))
+    given = {n: name for n, name in given.items() if name != "main"}
     found, calls, tables, reader, name = {}, set(), b"", None, None
     for row in map(number, rows):
         if row[0] == LIBRARY:
@@ -303,28 +463,9 @@ def library():
             elif row[0] in FIRST_VALUES and name != numbers["start"]:
                 # MAIN has to give these their first values.
                 calls.add((name, numbers["start"]))
-    for routine in routines().values():
-        name = numbers[routine.name]
-        found[name] = found[name][:6] + routine.tokens(numbers)
-        calls |= {(name, numbers[callee]) for callee in routine.calls}
-    # In a program with OUTPUT this one has the number of the other.
-    send = numbers["send"]
-    found[send] = bytes([PROC, numbers["put_"]]) + found[send][2:]
     # The table goes with the procedure that reads it.
     found[reader] = tables + found[reader]
-    for name, n in numbers.items():
-        if len(found[n]) > 255:
-            raise ValueError(f"{name} is too long for a part of the library")
-    pairs = [n for pair in callers_first(calls) for n in pair]
-    rare = numbers["refuse"]
-    parts = {n: bytes([len(found[n])]) + found[n] for n in numbers.values()}
-    return [
-        f"table calls = {', '.join(map(str, [*pairs, 0]))}\n",
-        f"const p_rare = {rare}\n",
-        f"const p_end = {FIRST + len(numbers)}\n",
-        stored("rare", b"".join(p for n, p in parts.items() if n >= rare)),
-        stored("library", b"".join(p for n, p in parts.items() if n < rare)),
-    ]
+    return {n: row for n, row in found.items() if n >= FIRST}, calls
 
 
 def stored(name, data):

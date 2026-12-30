@@ -108,59 +108,6 @@ proc show(n: word, width: byte)
     end
 end
 
-// Fractions. The value of an expression stays where the library keeps it.
-proc settle()
-    if fr_fault() != 0
-        refuse()
-    end
-end
-
-proc element(base: byte, size: byte, index: word): byte
-    if index >= size
-        refuse()
-    end
-    return base + index * 5
-end
-
-proc show_fraction(decimals: byte, width: byte)
-    byte size = fr_format(decimals)
-    while width > size
-        put(32)
-        width -= 1
-    end
-    byte c = fr_letter()
-    while c != 0
-        put(c)
-        c = fr_letter()
-    end
-end
-
-proc take_figure(c: byte)
-    if c == 46
-        c = 98
-    else if c == 69
-        c = 14
-    else if c == 45
-        c = 81
-    else if c >= 48 and c <= 57
-        c -= 48
-    else
-        refuse()
-    end
-    if fr_accept(c) != 0
-        refuse()
-    end
-end
-
-proc end_figures(minus: byte)
-    if fr_ended() != 0
-        refuse()
-    end
-    if minus != 0
-        fr_negate()
-    end
-end
-
 proc input_fraction()
     fr_blank()
     byte k = next_key()

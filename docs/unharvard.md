@@ -96,7 +96,7 @@ build the first copy. `make fast-self` repeats the whole chain in simulation and
 compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
 Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 64. The
-compiler has seven [segments](fast.md#segments), as it is longer than the card. The
+compiler has nine [segments](fast.md#segments), as it is longer than the card. The
 programs that it makes run with 4 KiB unless their arrays need more.
 
 1. The Iskra starts cold with a cassette that holds the
@@ -109,20 +109,22 @@ programs that it makes run with 4 KiB unless their arrays need more.
    of an expression behind their operands. Then it winds the tape to the third segment, and
    the monitor loads that one.
 4. The third segment moves the tokens to the end of RAM and writes them from the beginning
-   again, as the next one does. It checks types and arguments, gives the variables their
-   cells and turns statements for the screen into calls of the library.
-5. The fourth segment [settles each expression](#how-an-expression-is-settled). A `for` loop
+   again, as the next two do. It [turns all work with fractions into
+   calls](#how-fractions-become-calls). A program without them passes unchanged.
+5. The fourth segment checks types and arguments, gives the variables their cells and turns
+   statements for the screen into calls of the library.
+6. The fifth segment [settles each expression](#how-an-expression-is-settled). A `for` loop
    becomes an `if` and a `repeat`.
-6. The fifth segment follows the calls. It refuses a program that nests more than 16 of them
-   and notes what each segment of the program uses of the library. The sixth one adds those
-   procedures.
-7. The seventh segment makes the code. It goes over the tokens of each segment of the program
-   until no address changes any more. This needs no tape, so a wrong program is found before
-   anything is recorded.
-8. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
+7. The sixth segment follows the calls. It refuses a program that nests more than 16 of them
+   and notes what each segment of the program uses of the library. The seventh one adds the
+   procedures for fractions and the eighth one the others.
+8. The ninth segment makes the code. It repeats each procedure until its
+   [addresses stay](#what-it-takes), and the program until its calls do. This needs no tape,
+   so a wrong program is found before anything is recorded.
+9. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
    blank one and press any key but `N`. Another round records the program, rewinds and
    shows `OK`. СБРОС starts the monitor, which loads the new program.
-9. With `N` the same cassette stays in. The program goes **behind its source and over
+10. With `N` the same cassette stays in. The program goes **behind its source and over
    whatever follows there**. Then the tape winds to its start, the compiler skips itself
    and the source, and the program starts by itself.
 
@@ -152,12 +154,12 @@ keep the cassettes:
 python3 -m tools.fast.selfhost examples/fast/self/gcd.fast -o build/fast/self
 ```
 
-[Watch it in DAC](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-14#machine-code).
-The lab shows the size of the program that the Iskra records. Put the compiler's own source
-behind it, and the lab can start the new compiler with the same source and compare the
-two generations.
-A program that you type goes there from
-[FAST Interactive](https://ddanila.github.io/dac/iskra-1256.html?mode=interactive&program=multiply#route).
+[Watch it in
+DAC](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-14#machine-code). The lab
+shows the size of the program that the Iskra records. Put the compiler's own source behind
+it, and the lab can start the new compiler with the same source and compare the two
+generations. A program that you type goes there from [FAST
+Interactive](https://ddanila.github.io/dac/iskra-1256.html?mode=interactive&program=multiply#route).
 
 ### The language it knows
 
@@ -167,8 +169,8 @@ same source with the same result. The part is large enough for what FAST Interac
 [typed, run, listed and compiled](#from-the-keyboard-to-a-program) without a modern
 computer**. The
 [test of that way](../tests/test_fast_route.py) takes every example and every
-[ported game](interactive.md#ports-of-п7-programs) without fractions from the listing to the card. Each
-shows the same screens as the program that was typed.
+[ported program](interactive.md#ports-of-п7-programs) that fits the card from the listing to
+machine code. Each shows the same screens as the program that was typed.
 
 * Variables hold a `byte`, a `word`, a `bool`, a page as `page p = data`, or a number with a
   sign: `sbyte` from -128 to 127 and `integer` from -32768 to 32767. Arrays are
@@ -186,6 +188,8 @@ shows the same screens as the program that was typed.
   reads one, and `data[first] = "TEXT"` stores a text.
 * [Parts of a text](fast.md#parts-of-a-text) are compared with `==` and `!=`, `number( )`
   reads the number in one, and `data[first : count] = number` writes a number into one.
+* [Fractions](fast.md#fractions) with all their operators and functions, in arrays, constants
+  and parts of a text, for `input` and with `x : 8.3`.
 * `save`, `load` and `rewind` keep [parts of arrays on tape](interactive.md#programs-and-data-on-tape).
   `device` and `output` drive [other devices](interactive.md#the-printer-and-other-devices).
 * `if`, `else if`, `else`, `while`, `while true`, `repeat` and `until`, `for` with `to` or
@@ -201,21 +205,21 @@ shows the same screens as the program that was typed.
 * `segment` splits a program that is longer than the card.
 * `io(command)`, `xchg(output)` and `poll()` drive the devices.
 
-These are missing: fractions, `long`, `fixed` and `decimal`, records, arrays inside
+These are missing: `long`, `fixed` and `decimal`, records, arrays inside
 procedures, tables with a sign, hexadecimal and binary numbers, statements that go on in the
 next line, `peek`, `poke`, `min`, `max`, `isqrt` and `mulwide`, imports and assembly.
 
 The processor has no instruction for a product, a shift or the bits of two variables, and
 the screen and the keyboard need several each. Procedures of a
 [library](../examples/fast/self/library.fast) do that, and only those that a program uses
-become a part of it. They are FAST, and the sixth segment holds their tokens. The fifth one
-holds those for tape and devices, which few programs need. The
-[same procedures](../examples/fast/lib/tape.fast) serve the Python compiler, and so does the
-machine code [for the tape](../examples/fast/lib/tape.asm) and
-[for devices](../examples/fast/lib/device.asm). That stands in the library as code with
-marks where it calls something, where it has its own address and where it takes a parameter.
-A program with `save` or `load` gives up one page of RAM for the header of a file. Whole bytes
-move without them, so `x shr 8` is as fast as an assignment if `x` has no sign. Bits with a number on one side need no procedure either.
+become a part of it. They are FAST, and the segments of the compiler hold their tokens. The
+procedures [for the tape](../examples/fast/lib/tape.fast) and [for
+fractions](../examples/fast/lib/fractions.fast) also serve the Python compiler, and so does
+the [machine code](../examples/fast/lib) for the tape, for devices and for fractions. That
+stands in the library as code with marks where it calls something, where it has its own
+address and where it takes a parameter. A program with `save` or `load` gives up one page of
+RAM for the header of a file. Whole bytes move without them, so `x shr 8` is as fast as an
+assignment if `x` has no sign. Bits with a number on one side need no procedure either.
 
 The library cannot read a table, which stands in the code of the program. So a part of a
 table goes through a short procedure that the compiler adds to the program. It hands over one
@@ -236,22 +240,45 @@ which keeps their order.
 | `a shr 3` as `integer` | 1.3 ms | 192 bytes |
 
 Indent with spaces if you want to. Names have up to 15 letters, digits and `_`, and capital
-letters count as small ones. The global variables and those of one procedure may be 158
-together, where a word counts twice. A segment has room for 157 procedures, 12 arrays and
-13 tables. A name takes its length and 5 bytes more at the end of RAM. Blocks may be 16
-deep, where a `for` counts twice and each `else if` once more. With 8 KiB of data RAM the
-source may have about 280 short statements like `a += 1`.
+letters count as small ones. The global variables and those of one procedure may be 152
+together, where a word counts twice. A segment has room for 151 procedures, 12 arrays and 19
+tables, and a program for 83 fractions outside arrays. A name takes its length and 5 bytes
+more at the end of RAM. Blocks may be 16 deep, where a `for` counts twice and each `else if`
+once more. With 8 KiB of data RAM the source may have about 350 short statements like `a +=
+1`.
 
-An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and
-the line. Code 2 stands for a statement with more than 253 bytes of code, 4 also for a
-program that is too long, 6 also for a missing `return` or a wrong number of arguments,
-8 also for more than 16 nested calls, 12 also for a name that is a word of the language, and
-16 for a tape without a source or one that ends before the source does. An index that turns out to be outside a string or an array of several
-pages stops the program, and so does a division by zero.
+An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and the
+line. Code 2 stands for a statement with more than 253 bytes of code, 4 also for a program
+that is too long, 6 also for a missing `return` or a wrong number of arguments, 8 also for
+more than 16 nested calls, 12 also for a name that is a word of the language, and 16 for a
+tape without a source or one that ends before the source does. An index that turns out to be
+outside a string or an array of several pages stops the program, and so does a division by
+zero.
+
+### How fractions become calls
+
+A fraction takes five bytes, so no later segment could treat it like a byte or a word. The
+library works on two numbers in page zero, F and G. The third segment writes a call for each
+step, and from there on the program has only bytes, words and calls:
+
+| FAST | Calls |
+|---|---|
+| `x = y * 2 + 1` | Load F with `y` and G with 2, multiply, load G with 1, add, check the result, keep F in `x` |
+| `x = (a + b) * (c + d)` | Keep the first sum in a place of its own while F holds the second one |
+| `t[n] = x` | Load F with `x`, find the place of the element and check `n`, keep F there |
+| `n = integer(x) + 1` | The call that cuts the digits of F after the point gives a word, which the rest uses like any other |
+
+An operand that follows its operator directly goes to G, so F need not wait. Each procedure
+has places of its own for numbers that wait, behind the fractions of the program. If an
+element changes by `+=` or the like and its index calls something, the compiler refuses the
+line with `?6`, since the index would be worked out twice.
+
+A [wrong operation](fast.md#fractions) such as a division by zero leaves a mark in page zero,
+and the program stops when the value is about to leave F.
 
 ### How an expression is settled
 
-The fourth segment gives each token of an expression a row of facts, and works on the rows
+The fifth segment gives each token of an expression a row of facts, and works on the rows
 in three steps.
 
 1. From the front it works out the greatest value of each part and whether it may be below 0.
@@ -275,26 +302,27 @@ A zero byte ends the source on tape, and more zeros fill the zone.
 The first 13 global variables have cells from the first one up, most of them registers. The
 next cells belong to the procedures. Two procedures share them if neither runs while the
 other one waits. The rest of the global variables take cells from the last one down. So
-those that segments share come to the same place in each. A jump takes two bytes within its page and
-three to another one. The first pass takes all jumps for short ones, and later passes
-lengthen those that leave their page. A statement that does not fit the rest of a page begins
-the next one, so the compiler tries those near the end of a page first. A name is found
-through the last one with the same first letter, and each leads to the one before. The last argument of a call goes
-over in ACC, so that the procedure stores it once for all its callers.
+those that segments share come to the same place in each. A jump takes two bytes within its
+page and three to another one. At first all jumps count as short ones. When a jump leaves
+its page or a statement runs over the end of one, the compiler notes that and repeats the
+procedure from its beginning. The library comes first, so most calls know their address the
+first time, and two passes over a program are the rule. A name is found through the last one
+with the same first letter, and each leads to the one before. The last argument of a call
+goes over in ACC, so that the procedure stores it once for all its callers.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 164.4 KB |
-| Segments by the Python compiler | 1,149, 4,988, 6,653, 7,568, 3,648, 3,194 and 8,028 bytes |
-| Segments by the Iskra | 1,542, 4,860, 6,861, 7,718, 4,125, 4,321 and 8,116 bytes |
-| Data RAM written | 65,262 bytes |
+| Source | 222.2 KB |
+| Segments by the Python compiler | 1,380, 6,805, 6,096, 7,046, 7,568, 4,355, 4,766, 3,005 and 7,914 bytes |
+| Segments by the Iskra | 1,909, 6,881, 5,775, 7,145, 7,640, 5,105, 5,732, 3,954 and 7,943 bytes |
+| Data RAM written | 65,305 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 254 s of processor time |
-| Zones read and recorded | 941 and 157 |
+| From power-on to `OK` | 248 s of processor time |
+| Zones read and recorded | 1,289 and 216 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
-24 minutes.
+33 minutes.
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
 language, with two generations of the compiler and with the Python compiler. They check
@@ -478,17 +506,15 @@ outputs during configuration. Four 100 nF capacitors bypass the buffers.
 The carrier BOM excludes the module internals. No FPGA ball assignment,
 regulator design, programming interface or routed board is supplied.
 
-`make adapter-synthesis` maps this design into ECP5 primitives. A discrete
-alternative needs at least a 32 KiB ROM partitioned between monitor and
-stock, one SRAM of 8192 × 8, four cascaded four-bit counters,
-a low-nibble latch, address multiplexing, command sequencing, write-pulse
-generation, output buffering and a firmware-validity map. A small CPLD
-could combine the counters and sequencer with external memories. Only
-the FPGA version has been synthesized. Its main disadvantage is that it
-must configure before the first CPU request. The [processor manual](logic-unit.md#reset-and-missing-answers)
-releases a memory call that has had no answer for 5 μs. If that also covers
-ROM calls, the processor will not wait for a card that is still configuring.
-Test the first call with a delayed card.
+`make adapter-synthesis` maps this design into ECP5 primitives. A discrete alternative needs
+at least a 32 KiB ROM partitioned between monitor and stock, one SRAM of 8192 × 8, four
+cascaded four-bit counters, a low-nibble latch, address multiplexing, command sequencing,
+write-pulse generation, output buffering and a firmware-validity map. A small CPLD could
+combine the counters and sequencer with external memories. Only the FPGA version has been
+synthesized. Its main disadvantage is that it must configure before the first CPU request.
+The [processor manual](logic-unit.md#reset-and-missing-answers) releases a memory call that
+has had no answer for 5 μs. If that also covers ROM calls, the processor will not wait for a
+card that is still configuring. Test the first call with a delayed card.
 
 ## Timing limits
 

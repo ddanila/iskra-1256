@@ -466,21 +466,27 @@ proc number_(signed: byte): word
     return n
 end
 
+// The character of a key contact, or a space
+proc sign_of(k: byte): byte
+    if k < 76
+        return glyphs[k]
+    end
+    if k >= 147 and k < 204
+        return glyphs[byte(k - 71)]
+    end
+    return 32
+end
+
 // Read a text up to the key ENTER, and fill its place with spaces.
 proc ask(first: word, count: byte, text: page)
     spot = first
     aim = text + (first shr 8)
     byte k = key_()
     while k != 81
-        byte sign = 32
-        if k < 76
-            sign = glyphs[k]
-        else if k >= 147 and k < 204
-            sign = glyphs[byte(k - 71)]
-        end
         if count != 0
-            put_(sign)
-            store_(sign)
+            k = sign_of(k)
+            put_(k)
+            store_(k)
             count -= 1
         end
         k = key_()

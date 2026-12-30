@@ -1,0 +1,53 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// What programs with fractions call besides lib/fractions.fast when the Iskra compiles them.
+// `python3 -m tools.fast.selfhost --library` puts both into compiler.fast as tokens.
+
+// All fractions begin with 0. Their pages are the first ones.
+proc fbegin(pages: byte)
+    fr_begin()
+    fill(0, pages, 1)
+end
+
+// A fraction where a whole number belongs
+proc fcut(): word
+    word n = fwhole()
+    settle()
+    return n
+end
+
+// A value that had to wait goes to its place.
+proc fmove(to_: byte, to_page: byte, from_: byte, from_page: byte)
+    fload_(from_, from_page)
+    fkeep_(to_, to_page)
+end
+
+// Show a value that had to wait for its width.
+proc fshow(width: byte, decimals: byte, from_: byte, from_page: byte)
+    fload_(from_, from_page)
+    show_fraction(decimals, width)
+end
+
+// Write one that had to wait for its place.
+proc fwrite(first_: word, count: byte, text: page, from_: byte, from_page: byte)
+    fload_(from_, from_page)
+    write_fraction(first_, count, text)
+end
+
+proc finput()
+    fr_blank()
+    byte k = key_()
+    byte minus = 0
+    if k == 11
+        minus = 1
+        put_(45)
+        k = key_()
+    end
+    while k != 81
+        k = sign_of(k)
+        take_figure(k)
+        put_(k)
+        k = key_()
+    end
+    newline()
+    end_figures(minus)
+end
