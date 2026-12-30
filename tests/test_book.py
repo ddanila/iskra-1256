@@ -1,5 +1,8 @@
-"""Printed results must come from the answer, never from an echoed command."""
+"""Check the printed answers, chapter navigation and exercises on П7."""
 
+import json
+import os
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -104,3 +107,39 @@ class BookTests(unittest.TestCase):
         self.assertNotIn("~30", html)
         self.assertNotIn('class="copy"', html)
         self.assertIn("?program=trial", html)
+
+    def test_index_links(self):
+        pages = sorted((book.BOOK / "ru").glob("*.md"), key=book.page_order)
+        records = json.loads((book.BOOK / "examples.json").read_text())
+        index = book.alphabetical(pages, records)
+        for stem in ("16-five", "ref-real", "24-grid", "ref-call"):
+            n = pages.index(book.BOOK / "ru" / f"{stem}.md") + 1
+            self.assertIn(f'href="#{stem}">{n:02}</a>', index)
+        self.assertLess(index.index("Ошибка 7"), index.index("Ошибка 13"))
+        self.assertIn("Вложенные циклы", index)
+        self.assertIn("Условный переход", index)
+
+    def test_inspection_repeated_runs(self):
+        records = json.loads((book.BOOK / "examples.json").read_text())
+        lines = records["inspection"]["lines"]
+        script = lines[: lines.index("СЧЕТ")]
+        expected = []
+        for batch, report in [
+            ("20.2 20.1 20 19.9 19.8", [" 20.000000 19.800000", " 20.200000  2"]),
+            ("20 20 20 20 20", [" 20.000000 20.000000", " 20.000000  0"]),
+            ("20.1 19.9 20.1 19.9 20", [" 20.000000 19.900000", " 20.100000  0"]),
+            ("21 22 18 19 24", [" 20.800000 18.000000", " 24.000000  5"]),
+        ]:
+            script.extend(["СЧЕТ", *batch.split()])
+            expected.extend("?" + value for value in batch.split())
+            expected.extend(report)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+        proc = subprocess.run(
+            book.command(),
+            input=b"".join(map(book.encode, script)),
+            capture_output=True,
+            check=True,
+            timeout=20,
+            env=dict(env, ISKRA_RAM_KIB="4"),
+        )
+        self.assertEqual(book.outputs(book.display(proc.stdout)), expected)

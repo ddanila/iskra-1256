@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 from html import escape
+from pathlib import Path
 
 from tools.book_inventory import BOOK, ROOT, OUT, inventory
 from tools.compatibility import cases, verify
@@ -188,10 +189,7 @@ def check(pages, rules, records):
             ):
                 raise ValueError(f"{page}: missing example for reference entry")
 
-    if (
-        not {"jump", "loop", "print", "err25"} <= entries.keys()
-        or entries.keys() - rules.keys()
-    ):
+    if not REFERENCES.keys() <= entries.keys() or entries.keys() - rules.keys():
         raise ValueError("Missing reference entry or unknown rule")
     if sorted(used) != sorted(records):
         raise ValueError("Each example must appear exactly once")
@@ -330,25 +328,52 @@ def contents(pages):
 
 
 def alphabetical(pages, records):
-    entries = reference_entries(pages)
     rules = inventory()
+    numbers = {page.stem: i for i, page in enumerate(pages, 1)}
+    entries = reference_entries(pages)
     terms = {}
-    for i, page in enumerate(pages, 1):
-        ids = MARK.findall(page.read_text())
-        for rule in {r for key in ids for r in records[key]["rules"]}:
-            targets = terms.setdefault(rules[rule]["form"], {})
-            if not page.stem.startswith("ref-") and not targets:
-                targets[page.stem] = i
-    for rule, name in entries.items():
-        page = BOOK / "ru" / name
-        terms.setdefault(rules[rule]["form"], {})[page.stem] = pages.index(page) + 1
+
+    def add(term, stem):
+        terms.setdefault(term, {})[stem] = numbers[stem]
+
+    def name(rule):
+        if rule.startswith("err"):
+            return f"Ошибка {int(rule[3:])}"
+        return rules[rule]["form"]
+
+    for page in pages:
+        for key in MARK.findall(page.read_text()):
+            if key == "grid":
+                add("Вложенные циклы", page.stem)
+            for rule in records[key]["rules"]:
+                if name(rule) not in terms:
+                    add(name(rule), page.stem)
+    for rule, filename in entries.items():
+        add(name(rule), Path(filename).stem)
+    for term, rule in {
+        "Ввод числа": "input",
+        "Индекс": "indirect",
+        "Метка": "label",
+        "Округление": "select",
+        "Подпрограмма": "call",
+        "Присваивание": "assign",
+        "Символьная переменная": "string",
+        "Счётчик": "loop",
+        "Условный переход": "jump",
+    }.items():
+        if name(rule) in terms:
+            terms[term] = terms[name(rule)]
+
+    def sort_key(term):
+        text = term.casefold().replace("ё", "е")
+        return text[0].isalpha(), re.sub(r"\d+", lambda m: m[0].zfill(3), text)
+
     rows = []
-    for term, targets in sorted(terms.items()):
-        if targets:
-            links = " ".join(
-                f'<a href="#{stem}">{n:02}</a>' for stem, n in targets.items()
-            )
-            rows.append(f"<div><code>{escape(term)}</code><span>{links}</span></div>")
+    for term in sorted(terms, key=sort_key):
+        links = " ".join(
+            f'<a href="#{stem}">{n:02}</a>' for stem, n in terms[term].items()
+        )
+        rows.append(f"<div><code>{escape(term)}</code><span>{links}</span></div>")
     return '<div class="alphabet">' + "".join(rows) + "</div>"
 
 
@@ -362,31 +387,28 @@ def sheet(page, records, n, pages=(), chapter=1):
         <p>{escape(blocks[1])}</p><p><b>{escape(blocks[2])}</b><br>{MODERN}</p></div>
         {cover_grid()}<p>Русское издание &nbsp; / &nbsp; П7<br>Искра 1256 &nbsp; · &nbsp; Процессор интерпретирующий</p>"""
     else:
+        extra = ""
         if page.stem == "00-toc":
             style, label = "contents", "Содержание"
-            blocks.insert(1, "<!-- contents -->")
+            extra = contents(pages)
         elif page.stem == "card":
             style, label = "card", "Памятка"
         elif page.stem.startswith("ref-"):
             label = "Справочник"
+            if len(MARK.findall(page.read_text())) > 1:
+                style = "practice parallel"
         elif page.stem == "01-preface":
             label = "Предисловие"
         elif page.stem == "zz-index":
             style, label = "index", "Указатель"
-            blocks.insert(1, "<!-- alphabet -->")
+            extra = alphabetical(pages, records)
         elif page.stem == "28-solutions":
             style, label = "practice parallel", "Решения"
         elif chapter >= 2:
             style = "practice parallel" if chapter >= 3 else "practice"
             label = f"Глава {chapter:02}"
-        body = "".join(
-            contents(pages)
-            if b == "<!-- contents -->"
-            else alphabetical(pages, records)
-            if b == "<!-- alphabet -->"
-            else markup(b, records)
-            for b in blocks[:-1]
-        )
+        body = markup(blocks[0], records) + extra
+        body += "".join(markup(b, records) for b in blocks[1:-1])
         body += f'<div class="quiet">{markup(blocks[-1], records)}</div>'
     return f"""<section id="{page.stem}" class="{style}">
     <header><span>ISKRA / 1256</span><span>{label}</span></header>

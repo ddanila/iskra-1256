@@ -15,8 +15,8 @@ use Poppler and Tesseract with Russian data and run
 or a number. The OCR often confuses F with Р and 1 with Т.
 
 The [inventory](inventory.tsv) indexes §§2.3, 3.3, 4 and 5 by stable rule ID.
-Chapter numbers give the first teaching location. All forms also belong in
-the reference, with A for the diagnostic appendix. Keys and related spellings
+Chapter numbers give the main teaching location. Examples can introduce a
+form earlier. All forms also belong in the reference, with A for the diagnostic appendix. Keys and related spellings
 share entries where they have one explanation. Compare the
 [keyboard](../firmware/keyboard.md), [editor expansions](../firmware/p7/03_editor.asm),
 [grammar](../firmware/p7/24_grammar.asm) and [messages](../firmware/messages.md).
@@ -51,9 +51,9 @@ and follow the steps once, watching for accidental repeated instructions.
 
 1. Index the scans, keyboard forms and diagnostics. Verify the prototype against the ROM.
 2. Build offline HTML, A4 PDF, card and native replay from shared inputs.
-3. Review the Russian opening, keyboard illustration, ПЕЧАТЬ, ЦИКЛ, ПЕРЕХ
-   and error 25 together before extending the manuscript.
-4. Complete the reference and alphabetical index. For each entry give syntax,
+3. Teach data and control flow through the workshop lessons. Review the
+   inspection program and reference articles with a reader at the keyboard.
+4. Extend the reference and alphabetical index. For each entry give syntax,
    purpose, limits, a runnable example, result, common mistake and related entries.
 5. Write the remaining tutorial, exercises and applications. Teach with working
    programs from the first page, as in *The AWK Programming Language*. Model
@@ -66,18 +66,20 @@ and follow the steps once, watching for accidental repeated instructions.
 
 | Russian manuscript | A4 page budget |
 |---|---:|
-| Preface and emulator | 2 |
+| Cover, contents and preface | 3 |
 | 1. Первые десять минут | 4 |
-| 2. Числа и вычисления | 5 |
-| 3. Данные | 5 |
-| 4. Управление программой | 5 |
+| 2. Числа и вычисления | 8 |
+| 3. Как машина хранит данные | 6 |
+| 4. Как машина принимает решения | 9 |
+| Решения задач | 1 |
 | 5. Диалог с машиной | 4 |
 | 6. Работа с программами | 4 |
 | 7. Пять программ | 8 |
-| 8. Справочник | 14 |
+| Справочник и алфавитный указатель | 14 |
 | Errors, BASIC comparison, evidence and sources | 5 |
 
-Aim for 50–60 pages. Give completeness priority. Write a table of squares,
+Aim for 50–60 pages. Allow extra pages for complete listings and legible tables.
+Write a table of squares,
 sample statistics, root finding and a guessing game for 4 KiB. Explain the
 credited Life listing through excerpts and distribute its full text electronically.
 
@@ -93,7 +95,9 @@ to open the first result or Escape to clear. The cover uses the display
 model’s dot patterns for `:СЧЕТ` in the ISA cover’s grid.
 
 In HTML, hide all answers before attempting the exercises and reveal each
-one as you go. Printing always includes the answers.
+one as you go. Printing always includes the answers. On a timed stop, the
+catalogue link supplies the interruption. The printed listing omits the
+emulator delay and the text explains when to press ОСТАН by hand.
 
 - `make book-check` validates the register and example links and renders
   the HTML. `make book-html` is an alias. See `build/book/coverage.json`
@@ -114,6 +118,13 @@ one as you go. Printing always includes the answers.
 
 Each Russian Markdown file is an A4 page. Separate the single title,
 subheadings, paragraphs, callouts and example markers with blank lines.
-Use `<!-- example: manual-05 -->` for a session. A reference filename
-`ref-ID.md` names its inventory row. Start the English counterpart with
+Use `<!-- example: manual-05 -->` for a session. Begin each chapter
+with a numbered title such as `# 3. Как машина хранит данные`. The build
+derives chapter navigation, running heads and the contents from those titles.
+Start a line with `→ ` and separate steps with ` → ` for a simple flow diagram.
+
+A reference filename `ref-ID.md` names its primary inventory row. List
+the primary ID and any related forms in `REFERENCES` in the book builder,
+in reading order. An index term links to its first example and its reference
+page. Each example has one printed location. Start the English counterpart with
 `<!-- source-sha256: DIGEST -->` after reviewing the corresponding Russian page.

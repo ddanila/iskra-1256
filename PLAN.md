@@ -66,9 +66,11 @@ Follow the [book plan](book/README.md) for a Russian introduction to the origina
 - [x] Index the [language and diagnostics](book/inventory.tsv) against the factory appendix.
 - [x] Build native replay, HTML, A4 PDF and the keyboard card.
 - [x] Add an arithmetic chapter with keyboard input, rounding experiments and interactive exercises.
-- [ ] Review the opening chapter, ПЕЧАТЬ, ЦИКЛ, ПЕРЕХ and error 25 with the reader.
-- [ ] Complete the reference and alphabetical index.
-- [ ] Write the remaining lessons and five worked programs.
+- [x] Teach data and control flow through the inspection of five parts, with separate solutions.
+- [x] Group related reference forms and link lessons and articles from an alphabetical index.
+- [ ] Review the workshop exercise and the pilot reference articles with the reader.
+- [ ] Extend the reference and index to the remaining language forms and diagnostics.
+- [ ] Teach dialogue, editing, debugging and cassette storage, then finish the five applications.
 - [ ] Review the Russian edition and test the complete reader walkthrough.
 - [ ] Translate, publish both editions and link them from DAC.
 
