@@ -87,6 +87,10 @@ a calendar and a guessing game. The HTML embeds the credited [Life listing](../s
 as a download. See the [transcription notes](../docs/compatibility.md#жизнь-1989)
 for its memory requirements and timed stop.
 
+Chapter 8 translates two short examples from the 1977 Iskra-125 manual.
+Keep the [family comparison](../docs/iskra125-ru.md) and [parallel
+listings](../docs/iskra125-programs-ru.md) as the detailed companions.
+
 The experiments, troubleshooting guide, factory codes, BASIC comparison
 and reconstruction epilogue are optional. Keep the limits of the [ROM
 recovery](../docs/p7.md) clear. The [cassette catalogue](../captures/cassettes/recovered/)
