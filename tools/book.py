@@ -591,7 +591,7 @@ def sheet(page, records, numbers, pages=(), chapter=1):
             )
             style = "practice parallel supplement"
         elif chapter >= 2:
-            style = "practice parallel" if chapter >= 3 else "practice"
+            style = "practice parallel"
             label = f"Глава {chapter:02}"
         body = markup(blocks[0], records) + extra
         body += "".join(markup(b, records) for b in blocks[1:-1])

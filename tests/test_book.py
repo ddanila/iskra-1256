@@ -136,6 +136,18 @@ class BookTests(unittest.TestCase):
                 book.outputs(terminal([f"2.4{order}=>А00"])), ["ОШИБКА 1"], order
             )
 
+    def test_prose_about_precision(self):
+        four, eight = "СЕЛЕКТ(2,4,3)", "СЕЛЕКТ(2,8,32)"
+        for lines, result in [
+            (["30.5ГР=>А00", "30.50ГР=>А00"], ["= 0.5381431"] * 2),
+            ([four, "PI=>А00", "2/3=>А00"], ["= 3.141", "= 0.666"]),
+            (
+                [four, "2815/256=>А00", eight, "PI=>А00", "2^210=>А00", "2*2^209=>А00"],
+                ["= 11.00", "= 3.1415926", "ОШИБКА 28", "= 1.6455045E+63"],
+            ),
+        ]:
+            self.assertEqual(book.outputs(terminal(lines)), result)
+
     def test_prose_about_memory_and_text(self):
         self.assertEqual(memory(terminal(["СЕЛЕКТ(2,8,3)", "ЛИСТ"])), 2912 + 145)
         label = '"ИСКРА1256"=>СА00'
