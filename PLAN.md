@@ -62,9 +62,10 @@ slowdowns in existing integer programs.
 
 Follow the [book plan](book/README.md) for a Russian introduction to the original
 П7. Leave FAST out. Run `make book` to review the Russian manuscript.
-Keep the six core chapters concise. Allow about 95 A4 pages including optional
-applications, reference material and historical notes. Match the budget and release
-order in the book plan to this section.
+Set no page limit. Keep the six core chapters short enough to work through at the
+keyboard, and give each lesson one idea. Let the reference grow until it covers every form.
+Put optional material after the core chapters. Match the page budget and release order in the
+book plan to this section.
 
 - [x] Index the [language and diagnostics](book/inventory.tsv) against the factory appendix.
 - [x] Build native replay, HTML, A4 PDF and the keyboard card.
