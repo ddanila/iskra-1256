@@ -151,6 +151,23 @@ class BookTests(unittest.TestCase):
         self.assertEqual(len({row.index(".") for row in rows}), 1)
         self.assertEqual(rows[7].split(), ["8", "10.00"])
 
+    def test_prose_about_programs(self):
+        records = json.loads((book.BOOK / "examples.json").read_text())
+        rows = book.outputs(terminal(["5=>А01", "А01ЗН=>А02", "-А01=>А03"]))
+        self.assertEqual(rows, ["= 5.0000000", "=-5.0000000", "ОШИБКА 1"])
+        # Position 66 is past the end of a 64-character line.
+        curve = [s.replace("А00^2", "4*А00^2") for s in records["curve"]["lines"]]
+        rows = [s for s in book.outputs(terminal(curve)) if s]
+        self.assertEqual((rows[0], rows[-1]), ("*", "*"))
+        # The second program must replace the first, not follow it.
+        both = records["calendar"]["lines"] + records["month"]["lines"]
+        self.assertEqual(book.outputs(terminal(both))[-1], " 26 27 28 29")
+        # A shorter program gets past this memory check, so run the whole listing.
+        life = (book.ROOT / "software/life.txt").read_text().splitlines()
+        life = life[: life.index("СЧЕТ") + 1]
+        rows = book.outputs(terminal(life))
+        self.assertEqual(rows[-2:], ["ОШИБКА 20", "1 СЕЛЕКТ(1,62,100)"])
+
     def test_prose_about_jumps(self):
         records = json.loads((book.BOOK / "examples.json").read_text())
         wrong = [s.replace("=20П", "<20П") for s in records["equal"]["lines"]]
