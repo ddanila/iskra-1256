@@ -95,7 +95,7 @@ result compiles it again to the same bytes. The Python compiler takes part only 
 build the first copy. `make fast-self` repeats the whole chain in simulation and then
 compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
-Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 32. The
+Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 64. The
 compiler has five [segments](fast.md#segments), as it is longer than the card. The
 programs that it makes run with 4 KiB unless their arrays need more.
 
@@ -111,7 +111,8 @@ programs that it makes run with 4 KiB unless their arrays need more.
 4. The third segment moves the tokens to the end of RAM and writes them from the beginning
    again. On the way it [settles each expression](#how-an-expression-is-settled), and a
    `for` loop becomes an `if` and a `repeat`.
-5. The fourth segment adds the procedures of the library that the program uses.
+5. The fourth segment adds the procedures of the library that the program uses. It also
+   follows the calls and refuses a program that nests more than 16 of them.
 6. The fifth segment makes the code. It goes over the tokens of each segment of the program
    until no address changes any more. This needs no tape, so a wrong program is found before
    anything is recorded.
@@ -221,17 +222,16 @@ which keeps their order.
 
 Indent with spaces if you want to. Names have up to 15 letters, digits and `_`, and capital
 letters count as small ones. The global variables and those of one procedure may be 161
-together, where a word counts twice. A segment has room for 135 procedures, 12 arrays, 13
-tables and 3.5 KB of names, where a name takes its length and 3 bytes more. Blocks may be 16
+together, where a word counts twice. A segment has room for 135 procedures, 12 arrays and
+13 tables. A name takes its length and 5 bytes more at the end of RAM. Blocks may be 16
 deep, where a `for` counts twice and each `else if` once more. With 8 KiB of data RAM the
 source may have about 280 short statements like `a += 1`.
 
 An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and
 the line. Code 2 stands for a statement with more than 253 bytes of code, 4 also for a
 program that is too long, 6 also for a missing `return` or a wrong number of arguments,
-12 also for a name that is a word of the language, and 16 for a tape without a source or
-one that ends before the source does. **One mistake stays unnoticed** that the Python compiler finds: more than
-16 nested calls. An index that turns out to be outside a string or an array of several
+8 also for more than 16 nested calls, 12 also for a name that is a word of the language, and
+16 for a tape without a source or one that ends before the source does. An index that turns out to be outside a string or an array of several
 pages stops the program, and so does a division by zero.
 
 ### How an expression is settled
@@ -262,21 +262,20 @@ next cells belong to the procedures. Two procedures share them if neither runs w
 other one waits. The rest of the global variables take cells from the last one down. So
 those that segments share come to the same place in each. A jump takes two bytes within its page and
 three to another one. The first pass takes all jumps for short ones, and later passes
-lengthen those that leave their page. The addresses of one segment are forgotten when the next
-one begins, which saves 5 KB of RAM and costs the same passes again when the program is
-recorded. The compiler tries each statement first, and one
-that does not fit the rest of a page begins the next one. The last argument of a call goes
+lengthen those that leave their page. A statement that does not fit the rest of a page begins
+the next one, so the compiler tries those near the end of a page first. A name is found
+through the last one with the same first letter, and each leads to the one before. The last argument of a call goes
 over in ACC, so that the procedure stores it once for all its callers.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 127.9 KB |
-| Segments by the Python compiler | 825, 7,835, 7,568, 2,876 and 8,096 bytes |
-| Segments by the Iskra | 1,296, 7,349, 7,613, 3,485 and 8,094 bytes |
-| Data RAM written | 31,397 bytes |
+| Source | 132.6 KB |
+| Segments by the Python compiler | 993, 8,070, 7,512, 4,075 and 8,057 bytes |
+| Segments by the Iskra | 1,373, 7,475, 7,595, 4,517 and 7,924 bytes |
+| Data RAM written | 61,027 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 460 s of processor time |
-| Zones read and recorded | 728 and 116 |
+| From power-on to `OK` | 193 s of processor time |
+| Zones read and recorded | 760 and 120 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
@@ -291,7 +290,7 @@ The [circuit model](circuit-boot.md) repeats the way with one cassette for GCD, 
 power-on to its result. It reads, compiles, takes the key, records, rewinds and starts the
 program, and agrees with the functional processor at every instruction and in the RAM and
 the cassette at the end. `make fast-self` does the same with the compiler as the program,
-in 32 KiB of data RAM.
+in 64 KiB of data RAM.
 
 `make fast-self-rtl` takes both programs through the [RTL CPU](../cosim/card_live.sv)
 instead. It compares the number of instructions, the data RAM, the cassette and the screen

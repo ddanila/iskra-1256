@@ -32,7 +32,7 @@ STOP, RESULT = 0x2002, 32
 YES, NO = 184, 177
 # With this much data RAM the compiler can compile itself. Short programs need only
 # LEAST.
-KIB, LEAST = 32, 8
+KIB, LEAST = 64, 8
 
 
 @dataclass

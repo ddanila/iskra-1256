@@ -24,7 +24,7 @@ SELF = (
 def lessons():
     root = Path("examples/fast")
     card = dict(target="unharvard")
-    itself = dict(card, opt="s", kib=32, data="gcd.fast", note=SELF)
+    itself = dict(card, opt="s", kib=64, data="gcd.fast", note=SELF)
     for title, entry, libs, args, *more in [
         ("First FAST program", "sum.fast", [], [20]),
         ("Checksum comparison", "projects/compare.fast", ["memory"], []),

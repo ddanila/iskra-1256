@@ -116,9 +116,8 @@ const v_aim = 229
 const t_glyphs = 255
 
 byte zone[256]
-// Names. Each has its length, its letters, its token and a value.
-byte pool[3584]
-const pool_end = 16
+// What the last segments know of nodes, labels and addresses begins here.
+byte pool[3072]
 // The first segments note what they know of procedures, arrays and tables at their
 // numbers: the first parameter here, and below the result or the kind, and the size.
 byte firsts[256]
@@ -130,19 +129,24 @@ byte called[256]
 // Constants that are no bytes: the lower byte, the upper one and 1 below 0.
 byte words[256]
 // The passes keep their pages in place of these from POOL on, and then behind the tokens.
-const passes_end = 20
+const passes_end = 18
 byte kinds[256]
 byte sizes[256]
-// The operands, operators and brackets that wait.
+// The operands, operators and brackets that wait. In two rows behind them is the last name
+// for each letter.
 byte stack[256]
-// The tokens take the rest of RAM.
+const names_p = 160
+const names_i = 192
+// The tokens take the rest of RAM, but its end has the names. Each name has its length,
+// its letters, its token and a value. Then comes the place of the last one before it that
+// begins with the same letter, or page 0. A full page of names goes on in the one before.
 byte tokens[256]
 
 // The place of the next token. Later this is the last page of them.
 page tp = tokens
 byte ti = 0
 // The place of the next name, and the size of the last word.
-page np = pool
+page np = 0
 byte ni = 0
 byte size = 0
 byte line = 1
@@ -152,8 +156,9 @@ word zones = 0
 // 1 if there may be no zone. Then it seems to be that of a program.
 byte missing = 0
 table questions = "NEW TAPE Y/N", 0, "SOURCE TAPE", 13, 10, 0, "COMPILER TAPE", 13, 10, 0
-// The page of the tokens that nobody has read yet
+// The page behind the free ones, and the one behind all RAM.
 page bound = 0
+page ram_end = tokens
 
 proc send(code: byte)
     xchg(5)
@@ -250,13 +255,8 @@ proc out(code: byte)
     tp[ti] = code
     ti += 1
     if ti == 0
-        // Is there more RAM?
         tp += 1
         if tp == bound
-            fail(4)
-        end
-        tp[0] = 90
-        if tp[0] != 90 or tp == 0
             fail(4)
         end
     end
@@ -269,16 +269,23 @@ end
 
 // Keep the last word as a name. An entry never crosses the end of a page.
 proc keep(new_token: byte, new_value: byte)
+    byte first = np[ni + 1] and 31
+    byte begin_ = ni
     ni += size
     np[ni + 1] = new_token
     np[ni + 2] = new_value
-    ni += 3
+    np[ni + 3] = stack[first + names_p]
+    np[ni + 4] = stack[first + names_i]
+    stack[first + names_p] = np
+    stack[first + names_i] = begin_
+    ni += 5
     if ni > 236
         np[ni] = 0
-        np += 1
+        np -= 1
         ni = 0
-        if np == pool_end
-            fail(13)
+        bound = np
+        if np == tp
+            fail(4)
         end
     end
 end
@@ -303,6 +310,9 @@ proc in_words(part: byte, i: byte): byte
 end
 
 proc learn_known()
+    for first = 0 to 31
+        stack[first + names_p] = 0
+    end
     for part = 0 to 2
         byte i = 0
         while true
@@ -345,6 +355,16 @@ proc learn_known()
 end
 
 proc main()
+    // How much RAM is there?
+    repeat
+        ram_end[0] = 90
+        if ram_end[0] != 90
+            break
+        end
+        ram_end += 1
+    until ram_end == 0
+    np = ram_end - 1
+    bound = np
     learn_known()
     restart
 end
@@ -402,16 +422,14 @@ byte found = 0
 byte on = 0
 byte tn = 0
 // The entry that was found.
-page fp = pool
+page fp = 0
 byte ei = 0
 byte kind = 0
 byte fresh = 0
-// It belongs to this procedure.
-byte own = 0
 // The place in the zone of the character behind those two.
 byte next_c = 0
 // The end of the global names.
-page gp = pool
+page gp = 0
 byte gi = 0
 // The number that was read.
 byte low = 0
@@ -562,6 +580,25 @@ proc small()
     end
 end
 
+// Forget the names from there on.
+proc forget(start_p: page, start_i: byte)
+    np = start_p
+    ni = start_i
+    bound = np
+    for first = 0 to 31
+        page p = stack[first + names_p]
+        byte i = stack[first + names_i]
+        while p != 0 and p < start_p or p == start_p and i >= start_i
+            i += p[i]
+            byte before = p[i + 3]
+            i = p[i + 4]
+            p = before
+        end
+        stack[first + names_p] = p
+        stack[first + names_i] = i
+    end
+end
+
 // Is the entry at fp and ei the name that was read last?
 proc same(): byte
     for i = 1 to size
@@ -572,8 +609,8 @@ proc same(): byte
     return 1
 end
 
-// Read a word and find it. It is written behind the last name first, so the search
-// always ends. Only keep makes it stay. The names of this procedure come first.
+// Read a word and find it. It is written behind the last name, and only keep makes it stay.
+// The search begins with the last name, so those of this procedure come first.
 proc read_word()
     if letter() == 0
         fail(1)
@@ -588,37 +625,26 @@ proc read_word()
         advance()
     end
     np[ni] = size
-    fp = pool
-    ei = 0
-    own = inside
-    if own != 0
-        fp = gp
-        ei = gi
-    end
-    while true
-        byte n = fp[ei]
-        if n == 0
-            fp += 1
-            ei = 0
-        else
-            if n == size
-                if same() != 0
-                    if own == 0 or fp != np or ei != ni
-                        break
-                    end
-                    own = 0
-                    fp = pool
-                    ei = 0
-                    continue
-                end
-            end
-            ei += n
-            ei += 3
-        end
-    end
+    byte first = np[ni + 1] and 31
+    fp = stack[first + names_p]
+    ei = stack[first + names_i]
     fresh = 0
-    if fp == np and ei == ni
+    while fp != 0
+        byte n = fp[ei]
+        if n == size
+            if same() != 0
+                break
+            end
+        end
+        ei += n
+        n = fp[ei + 3]
+        ei = fp[ei + 4]
+        fp = n
+    end
+    if fp == 0
         fresh = 1
+        found = 0
+        return
     end
     ei += size
     found = fp[ei + 1]
@@ -637,7 +663,7 @@ proc new_name()
         else if inside == 0 or found < t_constant or found == t_not
             fail(12)
         end
-        if own != 0
+        if inside != 0 and found >= local and found < v_library
             fail(12)
         end
         if found > t_wide_constant and found < t_procedure
@@ -1642,12 +1668,11 @@ proc leave_names()
         byte from_i = gi
         page end_p = np
         byte end_i = ni
-        np = gp
-        ni = gi
+        forget(gp, gi)
         while from_p != end_p or from_i != end_i
             size = from_p[from_i]
             if size == 0
-                from_p += 1
+                from_p -= 1
                 from_i = 0
             else
                 byte token = from_p[from_i + size + 1]
@@ -1658,7 +1683,7 @@ proc leave_names()
                     end
                     keep(token, value_)
                 end
-                from_i += size + 3
+                from_i += size + 5
             end
         end
     end
@@ -1808,9 +1833,7 @@ proc segment_()
         common_tables = tables
     else
         complete_()
-        np = common_np
-        ni = common_ni
-        np[ni] = 0
+        forget(common_np, common_ni)
         variable_ = common_variable
         space = common_space
         arrays = common_arrays
@@ -3249,13 +3272,7 @@ end
 
 // Move all tokens behind each other to the end of RAM.
 proc move_up()
-    page last = tp
-    page more = tp
-    repeat
-        last = more
-        more += 1
-        more[0] = 90
-    until more[0] != 90 or more == 0
+    page last = ram_end - 1
     byte i = 0
     while tp != tokens or ti != 0
         ti -= 1
@@ -3317,7 +3334,7 @@ proc main()
     end
     outside()
     out(t_library)
-    bound = 0
+    bound = ram_end
     out(0)
     // The number of the last row
     zone[0] = (byte(uses - pool) - 9) * 4 + (used shr 6)
@@ -3343,6 +3360,23 @@ table calls = 30, 27, 30, 23, 30, 17, 30, 16, 29, 27, 29, 17, 29, 16, 29, 0, 28,
 // The place in the tables
 byte part = 0
 byte spot = 0
+
+// The processor remembers 16 calls. The tokens tell which ones a procedure makes.
+// The current token and the place of the next one
+byte t = 0
+byte fi = 0
+page from = 0
+// How many calls are open at most while each procedure runs, itself not counted.
+// Nothing is known of a procedure with 255, which is defined further down.
+page nestings = 0
+byte waiting = 0
+byte deepest = 0
+byte current = 0
+// Where the part of its own begins that the segment has, or page 0 for the first one
+page own_from = 0
+byte own_fi = 0
+byte own_line = 0
+byte own_hundreds = 0
 
 proc in_library(): byte
     if part == 0
@@ -3377,7 +3411,165 @@ proc next(): byte
     return token
 end
 
+proc next_token()
+    t = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+    end
+end
+
+proc note_call(name: byte)
+    if name == current
+        fail(10)
+    end
+    if name >= p_library
+        byte n = nestings[name] + 1
+        if n == 0
+            waiting = 1
+        end
+        if n > deepest
+            deepest = n
+            if deepest == 17
+                fail(8)
+            end
+        end
+    end
+end
+
+// The caller has the greater number, so the pairs count from the last one.
+proc learn_library()
+    byte i = 0
+    repeat
+        nestings[i] = 0
+        if i >= p_own
+            nestings[i] = 255
+        end
+        i += 1
+    until i == 0
+    while calls[i] != 0
+        i += 2
+    end
+    while i != 0
+        i -= 2
+        deepest = nestings[p_library + calls[i]]
+        note_call(p_library + calls[byte(i + 1)])
+        nestings[p_library + calls[i]] = deepest
+    end
+end
+
+proc pass_over(n: byte)
+    while n != 0
+        next_token()
+        n -= 1
+    end
+end
+
+// The procedure before this token has ended.
+proc finish(): byte
+    byte before = nestings[current]
+    nestings[current] = deepest
+    deepest = 0
+    if waiting == 0
+        return 0
+    end
+    return before != nestings[current]
+end
+
+// Go over the common part and the next one. The result is 1 if something is new.
+proc walk(): byte
+    byte new = 0
+    byte own = 0
+    byte joined = 0
+    from = tokens
+    fi = 0
+    line = 0
+    hundreds = 0
+    current = 0
+    deepest = 0
+    while true
+        repeat
+            next_token()
+        until t < t_variables
+        if t == 0 or t == t_segment and own != 0
+            break
+        end
+        // These begin no line.
+        byte within = 0
+        if t >= t_byte or t == t_then_and or t == t_then_or or t == t_library
+            within = 1
+        end
+        if t == t_line or t == t_joined
+            joined = 1
+        else if t == t_skip
+            next_token()
+            for i = 1 to t
+                next_line()
+            end
+        else if within == 0
+            if joined == 0
+                next_line()
+            end
+            joined = 0
+        end
+        if t == t_segment
+            own = 1
+            new = new or finish()
+            current = 0
+            if own_from != 0
+                from = own_from
+                fi = own_fi
+                line = own_line
+                hundreds = own_hundreds
+            end
+        else if t == t_proc
+            next_token()
+            new = new or finish()
+            current = t
+            pass_over(4)
+        else if t == t_do or t == t_open or t == t_text or t == t_help
+            byte op = t
+            next_token()
+            note_call(t)
+            if op == t_text
+                next_token()
+                pass_over(t)
+            else if op == t_help
+                next_token()
+            end
+        else if t == t_table
+            next_token()
+            pass_over(t)
+        else if t == t_array
+            pass_over(3)
+        else if t == t_store or t == t_wide_store or t == t_wide_number
+            pass_over(2)
+        else if t == t_set or t == t_wide_set or t == t_number or t == t_index or t == t_wide_index
+            next_token()
+        end
+    end
+    return new or finish()
+end
+
+// Each segment with the common part, as often as calls lead further down.
+proc check_calls()
+    learn_library()
+    waiting = 0
+    byte new = 1
+    while new != 0
+        new = walk()
+    end
+    own_from = from
+    own_fi = fi
+    own_line = line
+    own_hundreds = hundreds
+end
+
 proc main()
+    nestings = pool
+    repeat
+        check_calls()
+    until t == 0
     page uses = pool + 9
     byte row = 0
     byte last = zone[0]
@@ -3451,20 +3643,23 @@ byte recording = 0
 // In the first pass new pages are cleared.
 byte clearing = 1
 page last_page = 0
-// Each statement is tried first, to see if it runs over the end of the page.
+// A statement that begins from here on is tried first, to see if it runs over the end of
+// the page. If one before it does, all is repeated and they are tried from further up.
+byte trial = 192
 byte dry = 0
 byte over = 0
 byte turning = 0
-// Procedures and tables, at their numbers. For an array the high byte is its page.
+// Procedures and tables, at their numbers. For an array the high byte is its page. The
+// first two are the places where the code before the procedures goes on.
 page proc_low = 0
 page proc_high = 0
 // The cells of a procedure begin at its base, counted from the first one behind the
-// global variables. In front of the bases there are other facts about the segment. The
-// first ones are the two places where the code before the procedures goes on.
+// global variables. In front of the bases there are other facts about the segment.
 page bases = 0
 const globals = 4
 const size_ = 5
 const sum_ = 6
+const most_labels_ = 7
 // The first values of the global variables count as a procedure of this number.
 const values_ = 8
 // They end before its top. What it calls lies below.
@@ -3648,15 +3843,6 @@ proc land_name(name: byte)
     if proc_low[name] != pl or proc_high[name] != ph
         proc_low[name] = pl
         proc_high[name] = ph
-        changed = 1
-    end
-end
-
-// The code before the procedures goes on here.
-proc land_start()
-    if bases[chain] != pl or bases[chain + 1] != ph
-        bases[chain] = pl
-        bases[chain + 1] = ph
         changed = 1
     end
 end
@@ -3971,9 +4157,6 @@ end
 // Call a procedure. The parameters of others may wait in their cells, so those must lie
 // above everything that this one uses.
 proc call(name: byte)
-    if name == current
-        fail(10)
-    end
     if name == t_io
         emit(41)
     else if name == t_poll
@@ -4868,39 +5051,56 @@ proc statement()
         // One END closes both.
         chained = 1
     end
-    // Does it fit this page?
-    byte old_t = t
-    mark(undo)
-    facts[undo + 2] = pl
-    facts[undo + 3] = sum
-    facts[undo + 4] = label
-    facts[undo + 5] = depth
-    facts[undo + 6] = loop
-    facts[undo + 7] = returned
-    facts[undo + 8] = place
-    dry = 1
+    // The variables of the common part have their first values already.
+    byte only = 0
+    if place == 0
+        only = kept
+    end
+    if only != 0 or pl >= trial
+        // Does it fit this page?
+        byte old_t = t
+        mark(undo)
+        facts[undo + 2] = pl
+        facts[undo + 3] = sum
+        facts[undo + 4] = label
+        facts[undo + 5] = depth
+        facts[undo + 6] = loop
+        facts[undo + 7] = returned
+        facts[undo + 8] = place
+        dry = 1
+        clean_body()
+        dry = 0
+        if only == 0
+            t = old_t
+            jump_from(undo)
+        end
+        pl = facts[undo + 2]
+        sum = facts[undo + 3]
+        label = facts[undo + 4]
+        depth = facts[undo + 5]
+        loop = facts[undo + 6]
+        returned = facts[undo + 7]
+        place = facts[undo + 8]
+        byte full = over
+        over = 0
+        if only != 0
+            return
+        end
+        if full != 0
+            turn()
+        end
+    end
     clean_body()
-    dry = 0
-    t = old_t
-    jump_from(undo)
-    pl = facts[undo + 2]
-    sum = facts[undo + 3]
-    label = facts[undo + 4]
-    depth = facts[undo + 5]
-    loop = facts[undo + 6]
-    returned = facts[undo + 7]
-    place = facts[undo + 8]
     if over != 0
         over = 0
-        turn()
+        // A jump that has just become a long one may take the last bytes as well.
+        if trial != 0
+            trial -= 64
+            changed = 1
+        else if changed == 0
+            fail(2)
+        end
     end
-    clean_body()
-    // A jump that has just become a long one may take the last bytes. Then all is
-    // repeated.
-    if over > changed
-        fail(2)
-    end
-    over = 0
     if chained != 0
         facts[depth + last_chain] = 1
     end
@@ -4919,8 +5119,7 @@ proc new_page(): byte
         last_page = tp + 1
     end
     if clearing != 0
-        last_page[0] = 90
-        if last_page[0] != 90 or last_page == 0
+        if last_page == bound
             fail(4)
         end
         clear(last_page)
@@ -4938,7 +5137,7 @@ proc heading()
     if place == 0
         note_need()
         room(3)
-        go(bases[chain + 1], bases[chain])
+        go(proc_high[chain], proc_low[chain])
     end
     // The labels of a procedure share a page.
     if label > most_labels
@@ -4949,7 +5148,7 @@ proc heading()
     current = t
     land_name(t)
     if t == t_main
-        land_start()
+        land_name(chain)
     end
     next()
     local = t
@@ -5001,30 +5200,6 @@ proc table_()
     land(n)
 end
 
-// Go over the first value of a variable or a string.
-proc skip_value()
-    byte n = 2
-    if t == t_store or t == t_wide_store
-        n = 3
-    end
-    repeat
-        while n != 0
-            next()
-            n -= 1
-        end
-        if t == t_line
-            // The value of an element follows its index.
-            next()
-        end
-        n = 1
-        if t == t_number or t == t_index or t == t_wide_index
-            n = 2
-        else if t == t_wide_number or t == t_help
-            n = 3
-        end
-    until t < t_byte
-end
-
 // What stands outside the procedures. The result is 1 for the first value of a variable.
 proc global(): byte
     if t == t_proc
@@ -5051,10 +5226,6 @@ proc global(): byte
             return 0
         end
         next()
-    end
-    if kept != 0
-        skip_value()
-        return 0
     end
     return 1
 end
@@ -5084,6 +5255,7 @@ proc begin()
     bases = new_page()
     new_labels()
     if recording != 0
+        most_labels = bases[most_labels_]
         header()
     end
     from = tokens
@@ -5129,8 +5301,8 @@ proc own_part()
     if place != 0
         // The code before the common procedures goes on here.
         room(3)
-        land_start()
-        chain = 2
+        land_name(chain)
+        chain = 1
         place = 0
         local = t_arrays
         need = 0
@@ -5141,7 +5313,6 @@ end
 
 // Go over the next segment.
 proc go_over()
-    last_page = pool - 1
     begin()
     byte own = 0
     while t != 0
@@ -5195,16 +5366,18 @@ proc go_over()
     end
 end
 
-// Each segment is repeated until all its addresses are known. No other one has to remember
-// them. With RECORD it goes to tape after that.
-proc compile(record: byte)
+// Each segment is repeated until all its addresses are known, or it goes to tape.
+proc compile()
     facts[next_] = 0
     facts[next_library] = np
     facts[next_library + 1] = ni
+    last_page = pool - 1
     repeat
+        page before = last_page
         clear(tops)
-        clearing = 1
-        while true
+        clearing = 1 - recording
+        repeat
+            last_page = before
             changed = clearing
             go_over()
             if most_labels == 128
@@ -5212,18 +5385,13 @@ proc compile(record: byte)
             else
                 clearing = 0
             end
-            if changed == 0
-                if recording == record
-                    break
-                end
-                recording = 1
-            end
-        end
-        recording = 0
+        until changed == 0
+        bases[most_labels_] = most_labels
         for i = next_ to next_line_ + 1
             facts[i] = facts[after + i]
         end
     until t == 0
+    recording = 1
 end
 
 proc skip_source()
@@ -5235,7 +5403,7 @@ proc skip_source()
 end
 
 proc main()
-    compile(0)
+    compile()
     byte answer = ask(0)
     if answer == 177
         skip_source()
@@ -5243,7 +5411,7 @@ proc main()
     clear(zone)
     xchg(8)
     io(0)
-    compile(1)
+    compile()
     rewind_()
     if answer == 177
         // Go behind the compiler and the source on the same cassette, and start.

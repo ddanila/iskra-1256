@@ -572,7 +572,7 @@ fast-test: interpreter-tools circuit-library-tools
 fast-self: fast-tools circuit-library-tools
 	$(PYTHON) -m tools.fast.selfhost
 # The same on the Verilog model. The compiler takes nearly an hour to compile itself there.
-fast-self-rtl: fast-tools build/slot/card2/Vcard_live build/slot/card8/Vcard_live
+fast-self-rtl: fast-tools build/slot/card2/Vcard_live build/slot/card16/Vcard_live
 	$(PYTHON) -m tools.fast.selfhost --rtl
 fast-bench: fast-tools functional
 	$(PYTHON) -m tools.fast.bench $(CORE)
@@ -637,8 +637,8 @@ $(SLOT)/interactive/Vslot_live: $(SLOT_CPU)
 	mkdir -p $(SLOT)
 	verilator $(SLOT_FLAGS) -GCHECK_CARD=1 '-GFIRMWARE="interactive"' --Mdir $(SLOT)/interactive $^ >$(SLOT)/interactive-build.log 2>&1 || { tail -40 $(SLOT)/interactive-build.log; exit 1; }
 
-# The whole way of a program through the compiler on the Iskra, with 2 or 8 boards of RAM.
-$(SLOT)/card2/Vcard_live $(SLOT)/card8/Vcard_live: $(wildcard rtl/*.sv) cosim/boot_devices.sv cosim/card_live.sv
+# The whole way of a program through the compiler on the Iskra, with 2 or 16 boards of RAM.
+$(SLOT)/card2/Vcard_live $(SLOT)/card16/Vcard_live: $(wildcard rtl/*.sv) cosim/boot_devices.sv cosim/card_live.sv
 	mkdir -p $(SLOT)
 	verilator $(subst slot_live,card_live,$(SLOT_FLAGS)) -GBOARDS=$(subst $(SLOT)/card,,$(@D)) --Mdir $(@D) $^ >$(@D)-build.log 2>&1 || { tail -40 $(@D)-build.log; exit 1; }
 

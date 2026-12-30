@@ -95,7 +95,7 @@ Put optional material after the core chapters.
 
 The compiler for a [part of FAST](docs/unharvard.md#compile-fast-on-the-iskra) compiles
 its own source on the simulated Iskra and reproduces itself byte for byte, on the circuit
-model too. It needs the UnHarvard card with 8 KiB of program RAM and 32 KiB of data RAM.
+model too. It needs the UnHarvard card with 8 KiB of program RAM and 64 KiB of data RAM.
 With FAST Interactive on the card a program goes [from the keyboard to machine
 code](docs/unharvard.md#from-the-keyboard-to-a-program) on one Iskra. `long`, `fixed`,
 fractions, comparing texts and records are missing.

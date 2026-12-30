@@ -913,6 +913,12 @@ end
 """
 
 
+def chain(size):
+    """Procedures that call the one before, down to the first."""
+    first = "proc p0(a)\nn += a\nend\n"
+    return [first] + [f"proc p{i}(a)\np{i - 1}(a)\nend\n" for i in range(1, size)]
+
+
 class Compiler(unittest.TestCase):
     def test_gcd(self):
         made = selfhost.compile_and_run(GCD)
@@ -967,14 +973,21 @@ class Compiler(unittest.TestCase):
 
     def test_circuit(self):
         """From power-on to the result with one cassette, and a recording from Reset."""
-        for by in (1, 2):
-            tape = selfhost.input_tape(GCD, by)
-            self.assertIsNone(selfhost.replay(tape, 2_000_000, [selfhost.NO]))
-        for text in (SEGMENTS, LIBRARY):
-            self.assertIsNone(selfhost.on_circuit(text, selfhost.LEAST))
+        selfhost.generation(2)
         made = selfhost.compile_and_run(GCD, by=2, kib=selfhost.LEAST)
         steps = made["stops"][2].instructions + 8
-        self.assertIsNone(selfhost.replay(made["tape"], steps))
+
+        def replay(by):
+            tape = selfhost.input_tape(GCD, by)
+            return selfhost.replay(tape, 2_000_000, [selfhost.NO])
+
+        with ThreadPoolExecutor(5) as pool:
+            runs = [pool.submit(replay, by) for by in (1, 2)]
+            for text in (SEGMENTS, LIBRARY):
+                runs.append(pool.submit(selfhost.on_circuit, text, selfhost.LEAST))
+            runs.append(pool.submit(selfhost.replay, made["tape"], steps))
+            for run in runs:
+                self.assertIsNone(run.result())
 
     def test_circuit_difference(self):
         """A machine with more RAM is found out."""
@@ -1359,6 +1372,12 @@ class Compiler(unittest.TestCase):
         ]
         names = "".join(f"byte a{i} = {i}\n" for i in range(162))
         cases.append((names + whole, 13, 162, False))
+        # The processor remembers 16 calls, wherever the procedures stand.
+        first, *rest = chain(17)
+        for order in ([first, *rest], [*rest[::-1], first]):
+            text = "word n = 0\n" + "".join(order)
+            cases.append((f"{text}{START}p16(1)\nreturn n\nend\n", 8, 54, True))
+        cases.append(("proc a()\nb()\nend\nproc b()\na()\nend\n" + whole, 8, 5, False))
 
         def refuse(case):
             found = []
@@ -1391,6 +1410,10 @@ class Compiler(unittest.TestCase):
         text = f"byte n = 0\nproc a()\n{180 * ifs}end\n{START}{100 * ifs}a()\n"
         made = selfhost.compile_and_run(text + "return n + 7\nend\n")
         self.assertEqual(made["result"], 7)
+        # As many calls as the processor remembers
+        text = "word n = 0\n" + "".join(chain(16)[::-1])
+        made = selfhost.compile_and_run(f"{text}{START}p15(7)\nreturn n\nend\n")
+        self.assertEqual((made["result"], made["stops"][-1].depth), (7, 16))
         # The library may keep something while a global variable gets its first value.
         text = "word a = 300\nword b = 7\nword x = a * b + b * 11 + a / b\n"
         made = selfhost.compile_and_run(f"{text}{START}return byte(x - 2000)\nend\n")
