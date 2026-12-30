@@ -14,7 +14,7 @@ book-check book-pdf: build/bosgi/reference
 
 book-html: book-check
 
-test: book-check book-test
+test: book-check book-test circuit-library-tools
 
 # Optional publication step. Ordinary builds stay independent of DAC.
 BOOK_DEST ?= ../dac/public/iskra-1256/book

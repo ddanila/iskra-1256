@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from tools import book, print_html
 from tools.book_plates import plate
+from tools.circuit import OUT, image
 from tools.distribution import memory, terminal
 
 
@@ -196,6 +197,82 @@ class BookTests(unittest.TestCase):
             "СЧЕТ",
         ]
         self.assertEqual(book.outputs(terminal(edited))[-1], " 9.0000000")
+
+    def test_rejected_layout(self):
+        # The lesson runs only on a machine that has never held a program.
+        large, one = "СЕЛЕКТ(1,255,255)", "№ 3=>А00"
+        self.assertIn("ОШИБКА 20", book.outputs(terminal([large])))
+        rom = image("p7")
+        for lines in ([one, large], [one, "СБРОС", large]):
+            contacts = b"".join(map(book.encode, lines))
+            runs = [
+                subprocess.run(
+                    [OUT / f"library-{engine}", "0", "0", "0", "4", "1000000", "0"],
+                    input=rom + contacts,
+                    capture_output=True,
+                    check=True,
+                    timeout=180,
+                ).stdout.decode()
+                for engine in ("reference", "edge")
+            ]
+            self.assertEqual(*runs)
+            self.assertTrue(runs[0].rstrip().endswith("S 1000000 budget"))
+        stored = [one, "СЕЛЕКТ(1,62,100)", "1=>А00", "СБРОС"]
+        self.assertEqual(book.outputs(terminal(stored)), ["ОШИБКА 2"] * 2)
+
+    def test_editing_after_an_error(self):
+        program = ["№ 3=>А00", "№ А00*2=>А00", "№ ПЕЧАТЬ(А00,)"]
+        typo = [*program, "РЕД 2", "@4f", "№ А00*=>А00"]
+        rows = book.outputs(terminal([*typo, "№ А00*3=>А00", "СЧЕТ"]))
+        self.assertEqual(rows[-1], " 9.0000000")
+        self.assertIn("2 ПEЧATЬ(A00,)", terminal([*typo, "ПРОГР", "ЛИСТ"]))
+        stopped = ["№ ЦИКЛ(И00,1,2)", "СЧЕТ", "№ ЦИКЛ*", "ПРОГР", "ЛИСТ"]
+        self.assertIn("2 ЦИKЛ(И00,1,2)", terminal(stopped))
+
+    def test_format_truncates(self):
+        lines = ["9.996=>А00", "А00+0.005=>А01"]
+        lines += ["ПЕЧАТЬ(А00(2.2),)", "ПЕЧАТЬ(А01(2.2),)"]
+        self.assertEqual(book.outputs(terminal(lines))[-2:], ["  9.99", " 10.00"])
+
+    def test_label_scope(self):
+        jump = ["№ 1=>А00", "№ ПЕРЕХ П01", "№ М05", "№ ПЕЧАТЬ(А00,)"]
+        jump += ["№ П01", "№ ПЕРЕХ М05"]
+        self.assertIn("ОШИБКА 13", book.outputs(terminal([*jump, "СЧЕТ"])))
+        own = [*jump, "№ 5=>А00", "№ М05", "СЧЕТ"]
+        self.assertEqual(book.outputs(terminal(own)), [" 1.0000000"])
+
+    def test_paper_output(self):
+        lines = ["СЕЛЕКТ(3,12,136)", 'ПЕЧАТЬ("ABC",)', "СЕЛЕКТ(3,5,64)"]
+        lines.append('ПЕЧАТЬ("7",)')
+        self.assertEqual(book.outputs(terminal(lines)), ["ОШИБКА 43", "7"])
+        with TemporaryDirectory() as d:
+            paper = Path(d) / "paper.bin"
+            env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+            proc = subprocess.run(
+                book.command(),
+                input=b"".join(map(book.encode, lines)),
+                capture_output=True,
+                check=True,
+                timeout=20,
+                env=dict(env, ISKRA_PRINTER=str(paper)),
+            )
+            self.assertEqual(book.outputs(book.display(proc.stdout)), ["7"])
+            self.assertIn(b"ABC", paper.read_bytes())
+
+    def test_tape_skip(self):
+        lines = ['"А"=>СА01', '"Б"=>СА02', "ВЫВОД А(,СА01,1)", "ВЫВОД А(,СА02,1)"]
+        rewind = ["F04(2)", "F05(1,1)", "ВВОД А(,СА03,1)", "ПЕЧАТЬ(СА03,)"]
+        with TemporaryDirectory() as d:
+            tape = Path(d) / "a.tap"
+            self.assertEqual(
+                book.outputs(terminal([*lines, *rewind], dest=tape))[-1], "Б"
+            )
+            back = terminal([*lines, "F05(3,1)"], dest=Path(d) / "b.tap")
+            self.assertIn("ОШИБКА 46", book.outputs(back))
+            back = [*lines, "F04(2)", "ВВОД А(,СА03,1)", "ВВОД А(,СА03,1)"]
+            back += ["F05(3,1)", "ВВОД А(,СА04,1)", "ПЕЧАТЬ(СА04,)"]
+            rows = book.outputs(terminal(back, dest=Path(d) / "a.flux"))
+            self.assertEqual(rows[-1], "Б")
 
     def test_tape_lesson(self):
         records = json.loads((book.BOOK / "examples.json").read_text())

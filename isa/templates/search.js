@@ -1,15 +1,16 @@
 const field = document.querySelector("input"), matches = document.querySelector("#matches");
 const index = [...document.querySelectorAll(matches.dataset.index ?? "article")];
+const fold = text => text.toLowerCase().replaceAll("ё", "е");
 function clearSearch() {
   matches.replaceChildren();
   field.value = "";
 }
 field.addEventListener("input", () => {
   matches.replaceChildren();
-  const q = field.value.trim().toLowerCase();
+  const q = fold(field.value.trim());
   if (!q) return;
   for (const article of index) {
-    if (!(article.dataset.keys ?? article.textContent).toLowerCase().includes(q)) continue;
+    if (!fold(article.dataset.keys ?? article.textContent).includes(q)) continue;
     const link = document.createElement("a");
     link.href = "#" + article.id;
     link.textContent = article.querySelector("h1,h2").textContent;
