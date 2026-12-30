@@ -1,8 +1,8 @@
-// Device 8 with a cassette of whole zones, as cassette.h has it. Commands are carried
+// Device 8 with a cassette of whole zones, as long as that of changer.c. Commands are carried
 // out at once, and the tape winds at once.
-module zone_drive(input commit,clear,complete,input [7:0] command,out_byte,
+module zone_drive #(parameter SIZE=1048576)(input commit,clear,complete,input [7:0] command,out_byte,
                   output reg [3:0] status,output reg [7:0] data,output [7:0] mask);
-    reg [7:0] zones[0:262143];
+    reg [7:0] zones[0:SIZE-1];
     integer length=0,position=0,offset=0;
     reg reading=0,writing=0;
     reg [7:0] state=0;
@@ -13,7 +13,7 @@ module zone_drive(input commit,clear,complete,input [7:0] command,out_byte,
         case(command)
             0,1: status=2;
             4: status=reading && offset==256 ? 1 : 2;
-            8: status=position<262144 ? 2 : 0;
+            8: status=position<SIZE ? 2 : 0;
             9: status=writing ? 2 : 0;
             11: status=motion ? 2 : 0;
             12: status=position<length ? 2 : 0;
@@ -52,8 +52,10 @@ module zone_drive(input commit,clear,complete,input [7:0] command,out_byte,
 endmodule
 
 // One UnHarvard machine that loads, compiles and records with one cassette.
-// The RTL processor runs from power-on until a jump leads to itself. The wrapper fills
-// RAM, presses a key when the machine awaits one, and writes out RAM and the cassette.
+// The RTL processor runs from power-on until a jump leads to itself or to the beginning
+// of the monitor, which starts the next program as if power had just come on. The wrapper
+// fills RAM, presses a key when the machine awaits one, and writes out RAM and the
+// cassette.
 module card_live #(parameter BOARDS=2);
     reg clk=0,clear=0,commit=0,sample=0;
     wire [14:0] pc;
@@ -117,19 +119,24 @@ module card_live #(parameter BOARDS=2);
     task touch(input [6:0] number,input closed);
         begin sw=number; down=closed; #1; contact=1; #1; contact=0; #1; end
     endtask
-    string folder;
+    string stage,monitor;
     integer key,retired=0,fd;
-    // The key is pressed once. A second question ends the run, as a jump to itself does.
+    // A key that is given is pressed once. Any other question ends the run, as a jump to
+    // itself does.
     reg pressed=0,asked=0;
     longint limit,steps=0;
     reg [14:0] last=0;
     initial begin
-        if(!$value$plusargs("folder=%s",folder)) folder="build/card";
-        if(!$value$plusargs("key=%d",key)) key=0;
+        if(!$value$plusargs("stage=%s",stage)) stage="build/card/0";
+        if(!$value$plusargs("key=%d",key)) pressed=1;
+        if(!$value$plusargs("position=%d",tape.position)) tape.position=0;
         if(!$value$plusargs("limit=%d",limit)) limit=100000000;
-        $readmemh({folder,"/monitor.hex"},boot);
-        $readmemh({folder,"/ram.hex"},ram);
-        fd=$fopen({folder,"/before.tap"},"rb");
+        if(!$value$plusargs("monitor=%s",monitor)) monitor="build/card/monitor.hex";
+        $readmemh(monitor,boot);
+        fd=$fopen({stage,".ram"},"rb");
+        if($fread(ram,fd)!=4096*BOARDS) $fatal(1,"no RAM");
+        $fclose(fd);
+        fd=$fopen({stage,".tap"},"rb");
         if(fd==0) $fatal(1,"no cassette");
         tape.length=$fread(tape.zones,fd);
         $fclose(fd);
@@ -164,15 +171,15 @@ module card_live #(parameter BOARDS=2);
             if(!asked) begin commit=1; #2; commit=0; #3; end
             if(asked || ev[23]) begin
                 if(!asked) retired=retired+1;
-                if(asked || pc==last) begin
+                if(asked || pc==last || pc==0) begin
                     dump=1; #1;
-                    fd=$fopen({folder,"/after.hex"},"w");
-                    for(i=0;i<4096*BOARDS;i=i+1) $fdisplay(fd,"%02h",ram[i]);
+                    fd=$fopen({stage,".after.ram"},"wb");
+                    for(i=0;i<4096*BOARDS;i=i+1) $fwrite(fd,"%c",ram[i]);
                     $fclose(fd);
-                    fd=$fopen({folder,"/after.tap"},"wb");
+                    fd=$fopen({stage,".after.tap"},"wb");
                     for(i=0;i<tape.length;i=i+1) $fwrite(fd,"%c",tape.zones[i]);
                     $fclose(fd);
-                    $display("STOP %0d",retired);
+                    $display("STOP %0d %0d",retired,tape.position);
                 end
             end
             steps=steps+1;

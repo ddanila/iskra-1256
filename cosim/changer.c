@@ -10,6 +10,9 @@
  *   run           go on until a key is awaited or jumps lead back to themselves
  *   ram=FILE      write out the data RAM
  *   program=FILE  write out the 8 KiB of program RAM
+ *   state=PREFIX  write out the state now and whenever the monitor begins again. The
+ *                 Nth one is PREFIXN.ram, PREFIXN.tap and PREFIXN.at, which has the
+ *                 instructions so far and the position of the tape
  * Each run prints why and where it stopped, its time in units of 0.1 us, the
  * instructions, the peak depth of the stack, the zones read and written, the
  * rewinds, the bytes of RAM written since the program at 2000 began, and what
@@ -32,6 +35,8 @@ static iskra_observation bus;
 static uint64_t start_ticks, start_steps;
 static unsigned depth, peak, loaded, recorded, rewinds;
 static bool guest, stocked;
+static const char *states;
+static unsigned state_count;
 
 static FILE *file(const char *name, const char *mode) {
   FILE *f=fopen(name,mode);
@@ -41,6 +46,19 @@ static FILE *file(const char *name, const char *mode) {
 static void dump(const char *name, const uint8_t *data, size_t size) {
   FILE *f=file(name,"wb");
   if(fwrite(data,1,size,f)!=size || fclose(f)) exit(2);
+}
+static void state(void) {
+  char name[1024];
+  int stem=snprintf(name,sizeof name-4,"%s%u",states,state_count++);
+  if(stem<0 || (size_t)stem>=sizeof name-4) exit(2);
+  strcpy(name+stem,".ram");
+  dump(name,m.ram,ram_size);
+  strcpy(name+stem,".tap");
+  dump(name,media,tape.length);
+  strcpy(name+stem,".at");
+  FILE *f=file(name,"w");
+  fprintf(f,"%" PRIu64 " %zu\n",m.instructions-start_steps,tape.position);
+  if(fclose(f)) exit(2);
 }
 static void count(void) {
   start_ticks=m.ticks;
@@ -116,6 +134,7 @@ static void run(void) {
     }
     /* A jump clears ACC, so jumps alone that come back to an address never end.
      * Later addresses replace the first one, which may be before their circle. */
+    if(states && pc && !m.pc) state();
     if(op!=I_JMP && op!=I_DISPATCH) jumps=0;
     else {
       if(m.pc==pc || (jumps && m.pc==through)) {why="stop"; break;}
@@ -157,7 +176,10 @@ int main(int argc, char **argv) {
     else if(!strcmp(name,"save")) dump(value,media,tape.length);
     else if(!strcmp(name,"ram")) dump(value,m.ram,ram_size);
     else if(!strcmp(name,"program")) dump(value,card.bytes,ISKRA_CARD_SIZE);
-    else if(!strcmp(name,"key")) {
+    else if(!strcmp(name,"state")) {
+      states=value;
+      state();
+    } else if(!strcmp(name,"key")) {
       if(!iskra_tap(&m,(unsigned)atoi(value))) {fprintf(stderr,"the keyboard is off\n"); return 1;}
     } else return 2;
   }

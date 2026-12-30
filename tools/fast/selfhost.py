@@ -13,6 +13,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import pairwise
+from os import cpu_count
 from pathlib import Path
 
 from .grammar import FUNCTIONS
@@ -591,40 +593,83 @@ def replay(tape, steps, keys=(), kib=LEAST):
     return difference(dict(bytes=b"", kind=b"", debug=debug), steps, keys)
 
 
-def on_rtl(text, kib=LEAST, seed=1):
-    """Do it with one cassette on the Verilog model.
+def stages(text, kib, folder, seed=1):
+    """Do it with one cassette, and write out each start of the monitor to the folder.
 
-    Return what is different from one_cassette at the end.
+    The monitor starts every program as if power had just come on, so a stage is a run
+    of its own. Return them as actions for the Verilog model, with what it must report,
+    and what the display shows in all.
     """
-    end, after, made = one_cassette(text, seed, by=2, kib=kib)
-    with tempfile.TemporaryDirectory() as name:
-        folder = Path(name)
-        ram = folder / "ram.hex"
-        machine(f"kib={kib}", f"power={seed}", f"ram={ram}")
-        for path, data in ((folder / "monitor.hex", loader()), (ram, ram.read_bytes())):
-            path.write_text(data.hex("\n"))
-        (folder / "before.tap").write_bytes(input_tape(text, 2))
-        # About 20 settled steps make an instruction.
-        limit = 40 * end.instructions
-        actions = f"+folder={folder}", f"+key={NO}", f"+limit={limit}"
-        done = subprocess.run(
-            [f"{RTL}{kib // 4}/Vcard_live", *actions],
-            capture_output=True,
-            check=False,
-            text=True,
-        )
-        if done.returncode:
-            raise ValueError(done.stdout[-500:])
-        seen = dict(re.findall(r"^(STOP|SHOW) (\w+)$", done.stdout, re.M))
-        shown = re.findall(r"^SHOW (..)$", done.stdout, re.M)
-        found = dict(
-            instructions=int(seen["STOP"]) == end.instructions,
-            ram=bytes.fromhex((folder / "after.hex").read_text()) == after,
-            cassette=(folder / "after.tap").read_bytes() == made,
-            screen=bytes.fromhex("".join(shown))
-            == b"NEW TAPE Y/N" + end.shown.encode(),
-        )
-    return [name for name, same in found.items() if not same]
+    tape = folder / "tape"
+    tape.write_bytes(input_tape(text, 2))
+    state = f"state={folder}/"
+    actions = f"kib={kib}", f"insert={tape}", f"power={seed}", state
+    asked, end = machine(*actions, "run", f"key={NO}", "run", state)
+    starts = []
+    while (at := folder / f"{len(starts)}.at").exists():
+        starts.append(tuple(map(int, at.read_text().split())))
+    found = []
+    for n, ((begun, position), (ended, wound)) in enumerate(pairwise(starts)):
+        key = [f"+key={NO}"] if begun <= asked.instructions < ended else []
+        found.append((n, [f"+position={position}", *key], [ended - begun, wound]))
+    return found, asked.shown + end.shown
+
+
+def on_rtl(stage, kib, folder):
+    """Repeat a stage on the Verilog model.
+
+    Return what differs from the start of the next one, and what the display shows.
+    """
+    n, actions, end = stage
+    # About 20 settled steps make an instruction.
+    limit = f"+limit={40 * end[0]}"
+    done = subprocess.run(
+        [
+            f"{RTL}{kib // 4}/Vcard_live",
+            f"+monitor={folder}/monitor.hex",
+            f"+stage={folder}/{n}",
+            limit,
+            *actions,
+        ],
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+    if done.returncode:
+        raise ValueError(done.stdout[-500:])
+    stop = re.search(r"^STOP (\d+) (\d+)$", done.stdout, re.M)
+    same = dict(
+        end=[int(x) for x in stop.groups()] == end,
+        ram=(folder / f"{n}.after.ram").read_bytes()
+        == (folder / f"{n + 1}.ram").read_bytes(),
+        cassette=(folder / f"{n}.after.tap").read_bytes()
+        == (folder / f"{n + 1}.tap").read_bytes(),
+    )
+    shown = bytes.fromhex("".join(re.findall(r"^SHOW (..)$", done.stdout, re.M)))
+    return [f"{name} {n}" for name, ok in same.items() if not ok], shown.decode()
+
+
+def compare_rtl(cassettes):
+    """Take programs through the Verilog model, all stages side by side.
+
+    Return for each what is different from the functional processor.
+    """
+    with tempfile.TemporaryDirectory() as name, ThreadPoolExecutor(cpu_count()) as pool:
+        runs = []
+        for number, (text, kib) in enumerate(cassettes):
+            folder = Path(name, str(number))
+            folder.mkdir()
+            (folder / "monitor.hex").write_text(loader().hex("\n"))
+            found, shown = stages(text, kib, folder)
+            runs.append((shown, [pool.submit(on_rtl, s, kib, folder) for s in found]))
+        differences = []
+        for shown, jobs in runs:
+            results = [job.result() for job in jobs]
+            wrong = [name for names, _ in results for name in names]
+            if "".join(text for _, text in results) != shown:
+                wrong.append("screen")
+            differences.append(wrong)
+    return differences
 
 
 def on_circuit(text, kib):
@@ -692,8 +737,7 @@ def main():
     args = parser.parse_args()
     if args.rtl:
         cassettes = [(args.source.read_text(), LEAST), (source(), KIB)]
-        with ThreadPoolExecutor(2) as pool:
-            found = list(pool.map(on_rtl, *zip(*cassettes)))
+        found = compare_rtl(cassettes)
         print(json.dumps(dict(rtlDifferences=found)))
         if any(found):
             parser.exit(1, "the Verilog model differs\n")

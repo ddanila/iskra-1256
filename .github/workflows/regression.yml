@@ -84,3 +84,29 @@ jobs:
           CI_STEPS: ${{ toJSON(steps) }}
           CI_RESULT: ${{ job.status }}
         run: python3 .github/summary.py
+  compiler:
+    # The compiler on the Iskra compiles itself on the Verilog model.
+    if: github.event.schedule == '25 1 * * 6' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - run: echo "CI_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: sources
+        run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: compiler_on_rtl
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y verilator
+          make fast-self-rtl
+      - name: Summarize checks
+        if: always() && env.CI_STARTED != ''
+        env:
+          CI_STEPS: ${{ toJSON(steps) }}
+          CI_RESULT: ${{ job.status }}
+        run: python3 .github/summary.py

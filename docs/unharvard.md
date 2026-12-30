@@ -336,8 +336,13 @@ the cassette at the end. `make fast-self` does the same with the compiler as the
 in 64 KiB of data RAM.
 
 `make fast-self-rtl` takes both programs through the [RTL CPU](../cosim/card_live.sv)
-instead. It compares the number of instructions, the data RAM, the cassette and the screen
-at the end. The compiler takes nearly an hour there.
+instead. The monitor starts every segment as if power had just come on, so each start
+divides the way. The functional processor writes out the data RAM and the cassette there,
+and the RTL CPU goes from every start to the next, all of them side by side. Each stretch
+must take the same instructions and leave the same RAM, cassette and place of the tape as
+the next one begins with. Nothing passes the registers on, so this also shows that no
+segment depends on them. This takes a quarter of an hour, and the [weekly
+checks](../.github/workflows/regression.yml) repeat it.
 
 ## Monitor protocol
 
