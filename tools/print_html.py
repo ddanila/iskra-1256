@@ -22,6 +22,8 @@ def chrome():
 
 
 def print_html(src, dest):
+    # Chrome exits with 0 when it cannot write the file. An old PDF would pass.
+    dest.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory() as profile:
         subprocess.run(
             [
@@ -37,4 +39,6 @@ def print_html(src, dest):
             check=True,
             timeout=80,
         )
+    if not dest.is_file():
+        raise FileNotFoundError(f"Chrome did not write {dest}")
     return subprocess.check_output(["pdftotext", "-layout", dest, "-"], text=True)

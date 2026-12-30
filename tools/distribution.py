@@ -13,6 +13,7 @@ import tempfile
 from . import physical
 from .console import command, display, encode
 from .credits import MODERN, stamp
+from .print_html import print_html
 
 OUT = Path("build/distribution")
 GUIDE = Path("tools/distribution.html")
@@ -312,24 +313,7 @@ def generate(name, workload, folder, circuit=False, *, listing=None):
 def printed(html, blocks):
     """Print the sheets and check that each group is on its own page."""
     pdf = html.with_suffix(".pdf")
-    browser = os.environ.get("CHROME", "google-chrome")
-    with tempfile.TemporaryDirectory() as profile:
-        subprocess.run(
-            [
-                browser,
-                "--headless",
-                "--disable-gpu",
-                "--no-pdf-header-footer",
-                "--user-data-dir=" + profile,
-                "--print-to-pdf=" + str(pdf.resolve()),
-                html.resolve().as_uri(),
-            ],
-            check=True,
-            timeout=60,
-        )
-    pages = (
-        subprocess.check_output(["pdftotext", "-layout", pdf, "-"]).decode().split("\f")
-    )
+    pages = print_html(html.resolve(), pdf.resolve()).split("\f")
     assert len(pages) == len(blocks) + 3 and "ПУСК" in pages[0]
     assert all(MODERN in page for page in pages[:-1])
     for block, page in zip(blocks, pages[1:-2], strict=True):

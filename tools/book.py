@@ -89,15 +89,23 @@ def compare(key, record, text):
 def replay_tape(lines):
     with TemporaryDirectory() as folder:
         tape = Path(folder) / "square.tap"
-        saved = outputs(terminal([*lines, "ВЫВОД П(,)"], dest=tape))
-        loaded = outputs(terminal(["F04(2)", "ВВОД П(,)", "СЧЕТ", "8"], source=tape))
-        if saved != ["?7", " 49.000000"] or loaded != [
-            "           ВЫПОЛНЕН",
-            "?8",
-            " 64.000000",
-        ]:
-            raise ValueError(f"Cassette lesson: {saved}, {loaded}")
-        return "saved 7², rewound and reloaded on cold start, 8² = 64"
+        # Follow the lesson in one session, then load the tape on a fresh machine.
+        # Without СБРОС the operators would be in memory twice.
+        reload = ["F04(2)", "СБРОС", "ВВОД П(,)", "СЧЕТ", "8"]
+        listing = ["ПРОГР", "ЛИСТ"]
+        text = terminal([*lines, "ВЫВОД П(,)", *reload, *listing], dest=tape)
+        lesson = outputs(text)
+        loaded = outputs(terminal(reload, source=tape))
+        answer = ["           ВЫПОЛНЕН", "?8", " 64.000000"]
+        operators = [line for line in lines if line.startswith("№")]
+        if (
+            lesson[:5] != ["?7", " 49.000000", *answer]
+            or loaded != answer
+            or len(re.findall(r"^:?\d+ ", text.split("ПPOГP")[-1], re.M))
+            != len(operators)
+        ):
+            raise ValueError(f"Cassette lesson: {lesson}, {loaded}")
+        return "saved 7², reloaded after СБРОС and on cold start, 8² = 64"
 
 
 def replay(records):

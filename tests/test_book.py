@@ -167,6 +167,15 @@ class BookTests(unittest.TestCase):
         self.assertCountEqual(map(int, switches), range(1, 111))
         for page in set(re.findall(r'data-page="([^"]+)"', keyboard)):
             self.assertTrue((book.BOOK / "ru" / (page + ".md")).exists(), page)
+        pages = dict(re.findall(r'data-switch="(\d+)" data-page="([^"]+)"', keyboard))
+        for page, keys in {
+            "ref-reset": (108, 110),
+            "ref-log": (40, 41, 42),
+            "ref-slice": (55,),
+            "ref-step": (92, 106),
+        }.items():
+            for key in keys:
+                self.assertEqual(pages[str(key)], page)
         tables = plate("errors-1", book.DAC) + plate("errors-2", book.DAC)
         numbers = [int(rule[3:]) for rule in book.inventory() if rule.startswith("err")]
         self.assertEqual(
@@ -207,6 +216,19 @@ class BookTests(unittest.TestCase):
                 print_html.chrome(),
                 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             )
+
+    def test_failed_print_keeps_no_old_pdf(self):
+        with TemporaryDirectory() as d:
+            src, dest = Path(d) / "a.html", Path(d) / "a.pdf"
+            dest.write_text("old")
+            # Chrome can report success without writing the file.
+            with (
+                patch.object(print_html, "chrome", return_value="chrome"),
+                patch.object(print_html.subprocess, "run"),
+                self.assertRaises(FileNotFoundError),
+            ):
+                print_html.print_html(src, dest)
+            self.assertFalse(dest.exists())
 
     def test_complete_reference(self):
         pages = sorted((book.BOOK / "ru").glob("*.md"), key=book.page_order)

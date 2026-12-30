@@ -120,8 +120,8 @@ emulator delay and the text explains when to press ОСТАН by hand.
   the HTML. `make book-html` is an alias. See `build/book/coverage.json`
   for the article or diagnostic table and the worked examples for each rule.
 - `make book-test` starts each keyboard session on a fresh 4 KiB П7. It also
-  saves the square program, rewinds, reloads it on a fresh machine and
-  checks the new answer. It runs the attached Life program at 8 KiB and checks the second generation
+  saves the square program, rewinds, clears the memory, reloads it in the
+  same session and again on a fresh machine, and checks the new answer. It runs the attached Life program at 8 KiB and checks the second generation
   against the compatibility test. The
   [example records](examples.json) with a scan number select sessions from
   `build/workloads.json` and link to those programs in DAC. The build checks
