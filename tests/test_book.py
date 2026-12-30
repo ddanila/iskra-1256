@@ -285,6 +285,31 @@ class BookTests(unittest.TestCase):
         ]
         self.assertEqual(book.outputs(terminal(edited))[-1], " 9.0000000")
 
+    def test_prose_about_the_current_place(self):
+        short = ["№ 3=>А00", "№ ПЕЧАТЬ(А00,)"]
+        shown = terminal([*short, "ПРОГР", "ЛИСТ"]).translate(book.GLYPHS)
+        page = (book.BOOK / "ru/33-list.md").read_text()
+        for row in re.findall(r"^    (?!№)(.+)$", page, re.M):
+            self.assertIn(row.strip(), shown)
+        added = "№ ПЕЧАТЬ(А01,)"
+        stopped = ["№ 6=>А00", "№ СТОП", *short, "СЧЕТ"]
+        for start, place in (
+            (short, 3),
+            ([*short, "ПРОГР 1"], 2),
+            ([*short, "СЧЕТ 1СТОП"], 1),
+            (stopped, 1),
+        ):
+            text = terminal([*start, added]).translate(book.GLYPHS)
+            self.assertIn(f":{place} ПЕЧАТЬ(А01,)", text)
+        for line, error in {
+            "ВЫВОД П(,)": 43,
+            "ВВОД П(,)": 43,
+            "ВЫВОД П()": 1,
+            "ВВОД П()": 1,
+        }.items():
+            rows = book.outputs(terminal([*short, line]))
+            self.assertEqual(rows, [f"ОШИБКА {error}"], line)
+
     def test_rejected_layout(self):
         # The lesson runs only on a machine that has never held a program.
         large, one = "СЕЛЕКТ(1,255,255)", "№ 3=>А00"
