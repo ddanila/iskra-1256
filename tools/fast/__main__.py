@@ -37,6 +37,9 @@ def main():
         "--relaxed", action="store_true", help="accept undeclared names"
     )
     parser.add_argument(
+        "--checked", action="store_true", help="stop at a wrong array index"
+    )
+    parser.add_argument(
         "--profile", action="store_true", help="show the time that each line takes"
     )
     args = parser.parse_args()
@@ -94,6 +97,8 @@ def main():
             ]
         if args.relaxed:
             spec["strict"] = False
+        if args.checked:
+            spec["checked"] = True
         result = build(spec)
         debug = result["debug"]
         link = result["link"]

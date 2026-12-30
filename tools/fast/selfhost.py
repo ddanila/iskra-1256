@@ -99,7 +99,7 @@ def input_tape(text, by=1):
 
 
 # Tokens with more behind them, and how many bytes that is. The rest have none.
-OPERANDS = {2: 1, 3: 1, 4: 2, 23: 1, 24: 2, 18: 6, 49: 2, 50: 2, 51: 1, 52: 1, 53: 1}
+OPERANDS = {2: 1, 3: 1, 4: 2, 24: 2, 18: 6, 49: 2, 50: 2, 51: 1, 52: 1, 53: 1}
 SKIP, PROC, LIBRARY = 2, 18, 20
 # Calls name a procedure. The numbers of the library come before those of a program.
 OPEN, FIRST, OWN = 53, 64, 73

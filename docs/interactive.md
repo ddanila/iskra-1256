@@ -109,8 +109,8 @@ The ROM keeps one key that arrives while the program computes or draws. A second
 one replaces it. `wait` ends early on a key and leaves it for the next `poll` or `key`,
 so a game with `wait 200` and `poll k` in its loop answers at once.
 
-The language guide describes [negative numbers](fast.md#negative-numbers),
-[powers](fast.md#common-programs), [fractions with their functions](fast.md#fractions) and [comparing and converting text](fast.md#parts-of-a-text).
+The language guide describes [whole and negative numbers](fast.md#whole-numbers),
+[fractions with their functions](fast.md#fractions) and [comparing and converting text](fast.md#parts-of-a-text).
 `field[20] = "44400244"` stores a text in a byte array, from element 20 on. Programs
 keep maps this way. A text that does not fit stops the program and changes nothing.
 

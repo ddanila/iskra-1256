@@ -4,13 +4,15 @@ import random
 import unittest
 from pathlib import Path
 
-from tools.fast.common import GLYPHS, keyboard_source, native_source
+from tools.fast.common import keyboard_source
 from tools.fast.compiler import Compiler
+from tools.fast.library import Library
+from tools.fast.projects import build, libraries
 from tools.fast.runtime import run
 from tools.interactive.machines import compiled, screen, typed
 from tools.interactive.rom.codes import contact_glyphs
 from tools.interactive.rom.machine import after, contacts
-from tools.fast.syntax import SCREEN
+from tools.fast.syntax import parse
 from tools.trainer import KEYS
 
 
@@ -245,8 +247,9 @@ put field[250 : 12], field[900 : 124], field[i : 2]"""
                 typed(text)
 
     def test_text_input(self):
-        glyphs = [32 + SCREEN.index(c) for c in GLYPHS.ljust(256)]
-        self.assertEqual(glyphs, contact_glyphs())
+        rows = Library(libraries()).rows["glyphs"]
+        _, (_, _, _, glyphs, _) = parse("\n".join(rows))[0][0]
+        self.assertEqual(list(glyphs), contact_glyphs())
         text = """byte name[300]
 write "НИК? "
 input name[254 : 4]
@@ -329,7 +332,8 @@ print n + 1"""
         _, origins, names = keyboard_source(text)
         self.assertEqual(names["aratherlong2"], "a_rather_long_number")
         self.assertEqual(origins[4], 4)
-        self.assertIn("a_rather_long_number", native_source(text)[2].values())
+        image = build(dict(entry="main.fi", files={"main.fi": text}))
+        self.assertIn("a_rather_long_number", image["debug"]["sourceNames"].values())
 
     def test_procedures_that_never_run_together_share_names(self):
         text = (

@@ -80,7 +80,9 @@ end
 proc logic(a: word, b: word, op: byte): word
     word sum = a + b
     word both = 0
-    for n = 1 to 16
+    byte n = 16
+    while n != 0
+        n -= 1
         both += both
         if a >= 32768
             if b >= 32768
@@ -101,7 +103,7 @@ proc logic(a: word, b: word, op: byte): word
 end
 
 // The place of a character in the page of a string. A wrong index stops here.
-proc place(i: byte, text: page): byte
+proc place(i: word, text: page): byte
     while i >= text[0]
     end
     return i + 1

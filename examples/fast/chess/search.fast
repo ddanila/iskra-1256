@@ -93,11 +93,11 @@ export proc weigh(man: byte, kind: byte, at: byte)
     price = worth(man, kind, at)
     at -= 0x24
     if man < 128
-        mix_low = noise[at + low_noise[kind]]
-        mix_high = noise[at + high_noise[kind]]
+        mix_low = noise[byte(at + low_noise[kind])]
+        mix_high = noise[byte(at + high_noise[kind])]
     else
-        mix_low = noise[at + high_noise[kind]]
-        mix_high = noise[at + low_noise[kind]]
+        mix_low = noise[byte(at + high_noise[kind])]
+        mix_high = noise[byte(at + low_noise[kind])]
     end
 end
 
@@ -212,12 +212,12 @@ end
 
 // A weight between its early and late forms, from -8 to 7.
 export proc blend(two: byte): byte
-    return ((shares(two) + 8) shr 4) - 8
+    return (byte(shares(two) + 8) shr 4) - 8
 end
 
 // Finish the value of a square and clear the sum for the next kind.
 export proc keep(kind: byte, at: byte, plain: byte)
-    plain += ((score[at] * 2 + list_man[(at shr 4) + 32] + list_man[(at and 15) + 48] + 130) shr 2) - 32
+    plain += (byte(score[at] * 2 + list_man[(at shr 4) + 32] + list_man[(at and 15) + 48] + 130) shr 2) - 32
     score[at] = 0
     at = seen_by(at) + pieces[kind + 16]
     if kind >= 5
@@ -263,7 +263,7 @@ export proc judge_pawns()
             at = seen_by(at)
             file = at and 15
             at = at and 0xf0
-            if man - half >= 128
+            if byte(man - half) >= 128
                 if at > list_man[file]
                     list_man[file] = at
                 end
@@ -277,7 +277,7 @@ export proc judge_pawns()
         if (man and 15) == 0
             man += 113
         end
-    until man == half + 129
+    until man == byte(half + 129)
     for column = 4 to 11
         at = list_man[column + 16] + column
         while at < 0x90
@@ -964,7 +964,10 @@ export proc think(most: word, enough: word)
             root_to = new_to
             root_value = value
         end
-        if stopped != 0 or visited > enough or value > 7960 or value < -7960
+        if stopped != 0 or visited > enough
+            break
+        end
+        if value > 7960 or value < -7960
             break
         end
         level += 1

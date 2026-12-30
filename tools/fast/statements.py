@@ -4,7 +4,8 @@ import re
 
 from .syntax import walk
 from .expressions import CMP
-from .numeric import CASTS
+from .backend import extend
+from .numeric import CASTS, SIGNED
 
 
 def leaves(body, *kinds):
@@ -298,13 +299,15 @@ class Statements:
 
     def counted(self, name, first, direction, last, body):
         t, d = self.lookup(name)
-        if t != "byte" or isinstance(d[0], int):
-            raise ValueError("for needs mutable byte")
+        if t not in ("byte", "word", "sbyte", "integer") or isinstance(d[0], int):
+            raise ValueError("for needs a variable of whole numbers")
+        small = t == "byte"
         # Summation of a byte induction variable is order independent.
         # Reverse an ascending zero-based reduction and restore its last index.
         reverse = False
         if (
             self.opt == 2
+            and small
             and direction == "to"
             and first == 0
             and isinstance(last, int)
@@ -321,10 +324,10 @@ class Statements:
                 first, last, direction = last, first, "downto"
         self.assign(name, first)
         _, limit = self.value(last)
-        if len(limit) != 1:
-            raise ValueError("for limit must be byte")
         invariant = (
             self.safe
+            and small
+            and len(limit) == 1
             and isinstance(last, str)
             and last != name
             and not any(
@@ -336,14 +339,23 @@ class Statements:
         if invariant:
             self.decisions.append("invariant loop bound")
         if not isinstance(limit[0], int) and not invariant:
-            saved = self.scratch()
+            saved = self.scratch(len(limit))
             self.move(saved, limit)
             limit = saved
+        limit = extend(limit, len(d))
+
+        def counter():
+            """The counter in as many bytes as the limit."""
+            if len(limit) == len(d):
+                return d
+            return self.value(("call", "integer", name))[1] if t in SIGNED else d
+
         start, end = self.label(), self.label()
         down = direction == "downto"
-        fast = self.opt == 2 and down and limit == (0,)
+        fast = self.opt == 2 and small and down and limit == (0,)
         if not fast:
-            self.compare("<" if down else ">", d, limit, end)
+            compare = self.signed_compare if t in SIGNED else self.compare
+            compare("<" if down else ">", counter(), limit, end)
         self.mark(start)
         pos = len(self.groups)
         again = self.label() if leaves(body, "continue") else None
@@ -387,6 +399,8 @@ class Statements:
         else:
             if (
                 self.safe
+                and small
+                and len(limit) == 1
                 and not down
                 and limit != (0,)
                 and not any(
@@ -402,7 +416,7 @@ class Statements:
                 self.emit(*self.difference(d[0], limit[0]), "BW2 " + end)
                 self.decisions.append("induction carry exit")
             else:
-                self.compare("=", d, limit, end)
+                self.compare("=", counter(), limit, end)
             self.addsub(d, d, (1,), down)
             self.emit("JMP " + start)
         self.mark(end)

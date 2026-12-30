@@ -34,23 +34,10 @@ class Expressions:
                 return self.string_address(e)
             if t not in ("array", "page"):
                 raise ValueError("expected array or page")
-            index = e[2]
-            if self.hint(index) in SIGNED:
-                raise ValueError("explicit conversion required for index")
             if t == "array" and v[1] > 256:
-                return self.paged_address(v, index, reg)
+                return self.paged_address(v, e[2], reg)
             base = self.temp
-            if t == "array" and self.checked(index):
-                idx = self.bounded(index, (v[1],))
-            else:
-                _, idx = self.value(index)
-            if (
-                len(idx) > 1
-                or isinstance(idx[0], int)
-                and t == "array"
-                and idx[0] >= v[1]
-            ):
-                raise ValueError("array index out of range")
+            idx = self.bounded(e[2], v[1] if t == "array" else 256)
             p = v[0]
         else:
             _, addr = self.value(e)
@@ -60,7 +47,7 @@ class Expressions:
     def paged_address(self, array, index, reg):
         """An element of an array that covers several pages."""
         page, n = array
-        _, v = self.value(index[2] if self.checked(index) else index)
+        _, v = self.value(index)
         v = extend(v, 2)
         if all(isinstance(x, int) for x in v):
             if v[0] + 256 * v[1] >= n:

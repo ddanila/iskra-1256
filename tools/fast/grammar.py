@@ -222,6 +222,8 @@ class Symbol:
     size: int = 0
     values: tuple = ()
     params: list = field(default_factory=list)
+    # A loop declared it.
+    counts: bool = False
     users: set = field(default_factory=set)
 
 
@@ -645,7 +647,7 @@ class Parser:
         if s in self.scope or s in self.names:
             counter = self.lookup(s, *SCALARS)
         else:
-            counter = self.declare(s, "word")
+            counter = self.declare(s, "word", counts=True)
             counter.users.add(self.proc)
         self.take("=")
         start = self.whole()

@@ -2,9 +2,11 @@
 
 import re
 from . import flow
+from .meaning import Meaning
 from .numeric import Numeric
 from .aggregate import Aggregates
 from .decimal_ops import DecimalOps
+from .screen import Screen
 from .syntax import parse, uncommented, walk
 from .backend import Backend, cell
 from .layout import Group, pack
@@ -25,7 +27,7 @@ class Compiler(
         *,
         modules=None,
         generate=True,
-        minimal=False,
+        checked=False,
         segment=0,
         siblings=(),
     ):
@@ -48,7 +50,6 @@ class Compiler(
             self.decisions.append(f"size selected O{self.opt}")
             return
         super().__init__(opt)
-        self.minimal = minimal
         self.decisions = []
         self.hidden = set()
         self.sqrt_trap = self.range_trap = False
@@ -71,6 +72,10 @@ class Compiler(
             raise ValueError("segments need the unharvard target")
         # The next segment starts where this one leaves its variables.
         self.safe = self.safe and not marks
+        screen = Screen({*self.procs, *(modules or {})})
+        for p in self.procs.values():
+            screen.procedure(p)
+        self.globals += screen.tables()
         shared = self.globals[: marks[0]] if marks else []
         own = self.globals[marks[0] + 1 :] if marks else self.globals
         self.globals = shared + own
@@ -83,8 +88,10 @@ class Compiler(
         self.bodies = {}
         self.tables = {}
         self.active = set()
+        self.meaning = Meaning(self.procs, checked, not self.hides)
         self.pool = [cell(i) for i in [*range(32, 48), *range(24, 30), *range(48, 256)]]
         self.env = {"true": ("bool", (1,)), "false": ("bool", (0,))}
+        self.learn()
         self.array = 1
         self.table_high = None
         reserved = {x for m in self.externals.values() for x in m.frame["used"]}
@@ -98,24 +105,28 @@ class Compiler(
         elif opt == 2:
             self.demote(own, self.procs.values())
         try:
-            self.common_env = None
+            self.common_env = self.common_names = None
             for i, (line, s) in enumerate(self.globals):
                 if marks and i == len(shared):
                     self.common_env = self.env.copy()
+                    self.common_names = dict(self.meaning.names)
                 self.line = line
                 if any(x and x[0] == "call" and x[1] in self.procs for x in walk(s)):
                     raise ValueError("procedure call before main")
                 before = self.groups
                 self.groups = before.copy()
-                self.declare(s)
+                self.declare(self.settled(s))
+                self.learn()
                 if segment and i < len(shared):
                     # The first segment has set it.
                     self.groups = before
                 self.free = self.free[self.high :]
                 self.high = self.temp = 0
             self.global_env = self.env.copy()
+            self.global_names = dict(self.meaning.names)
             if marks and self.common_env is None:
                 self.common_env = self.global_env
+                self.common_names = self.global_names
             self.global_free = self.free[self.high :]
             start = self.groups
             if "main" not in self.procs:

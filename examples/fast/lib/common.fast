@@ -1,0 +1,465 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// What the statements for the screen, the keyboard, tape, devices and fractions call. The
+// compiler adds the procedures that a program needs, with _ in front of all names here.
+
+// display.asm
+extern proc put(code: byte)
+extern proc cursor(x: byte, y: byte)
+// keyboard.asm
+extern proc arm()
+extern proc requested(): bool
+extern proc read_key(): byte
+// console.asm
+extern proc listen()
+extern proc spin()
+extern proc high(a: word, b: word): word
+// device.asm
+extern proc choose(number: byte): byte
+extern proc exchange(command: byte, value: byte): word
+// tape.asm
+extern proc tape_state(): byte
+extern proc tape_move(code: byte)
+extern proc tape_put(value: byte, command: byte): byte
+extern proc tape_get(): word
+extern proc tape_seek(waited: byte): byte
+extern proc tape_rest(ms: byte)
+// fraction.asm
+extern proc fr_add()
+extern proc fr_sub()
+extern proc fr_mul()
+extern proc fr_div()
+extern proc fr_negate()
+extern proc fr_from(n: word)
+extern proc fr_signed(n: word)
+extern proc fr_whole(): word
+extern proc fr_compare(wanted: byte)
+// functions.asm
+extern proc fr_pow()
+extern proc fr_sqrt()
+extern proc fr_ln()
+extern proc fr_exp()
+extern proc fr_sin()
+extern proc fr_cos()
+extern proc fr_tan()
+extern proc fr_atan()
+// fractext.asm
+extern proc fr_format(decimals: byte): byte
+// fractcall.asm
+extern proc fr_begin()
+extern proc fr_page()
+extern proc fr_part()
+extern proc fr_abs()
+extern proc fr_blank()
+extern proc fr_not()
+extern proc fr_and()
+extern proc fr_or()
+extern proc fr_fault(): byte
+extern proc fr_tenths(): byte
+extern proc fr_ended(): byte
+extern proc fr_letter(): byte
+extern proc fr_load(p: page, at: byte)
+extern proc fr_second(p: page, at: byte)
+extern proc fr_keep(p: page, at: byte)
+extern proc fr_value(a: byte, b: byte, c: byte, d: byte, e: byte)
+extern proc fr_other(a: byte, b: byte, c: byte, d: byte, e: byte)
+extern proc fr_accept(code: byte): byte
+
+byte held = 255
+word seed = 1
+byte paper = 0
+byte tape_head[40]
+table digits = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
+// The character of each key contact
+table glyphs = "0123456789.-+/* ;           : , Ъ!        ()ЙЦУКЕНГШЩЗХФЫВАПРОЛД",
+    "ЖЭЧСМИТЬБЮЯ                                                     ",
+    "                   #       = ><?            JCUKENG[]ZHFYWAPROLD",
+    "V  SMITXB@Q                                                     "
+
+proc show(n: word, width: byte)
+    word scale = 10000
+    byte left = 5
+    while width > 5
+        put(32)
+        width -= 1
+    end
+    while left > 0
+        byte d = 48
+        while n >= scale
+            d += 1
+            n -= scale
+        end
+        if d != 48 or left == 1
+            width = 255
+        end
+        if width == 255
+            put(d)
+        else if width >= left
+            put(32)
+        end
+        left -= 1
+        if left == 4
+            scale = 1000
+        else if left == 3
+            scale = 100
+        else if left == 2
+            scale = 10
+        else
+            scale = 1
+        end
+    end
+end
+
+// Fractions. The value of an expression stays where the library keeps it.
+proc settle()
+    if fr_fault() != 0
+        refuse()
+    end
+end
+
+proc element(base: byte, size: byte, index: word): byte
+    if index >= size
+        refuse()
+    end
+    return base + index * 5
+end
+
+proc show_fraction(decimals: byte, width: byte)
+    byte size = fr_format(decimals)
+    while width > size
+        put(32)
+        width -= 1
+    end
+    byte c = fr_letter()
+    while c != 0
+        put(c)
+        c = fr_letter()
+    end
+end
+
+proc take_figure(c: byte)
+    if c == 46
+        c = 98
+    else if c == 69
+        c = 14
+    else if c == 45
+        c = 81
+    else if c >= 48 and c <= 57
+        c -= 48
+    else
+        refuse()
+    end
+    if fr_accept(c) != 0
+        refuse()
+    end
+end
+
+proc end_figures(minus: byte)
+    if fr_ended() != 0
+        refuse()
+    end
+    if minus != 0
+        fr_negate()
+    end
+end
+
+proc input_fraction()
+    fr_blank()
+    byte k = next_key()
+    byte minus = 0
+    if k == 11
+        minus = 1
+        put(45)
+        k = next_key()
+    end
+    while k != 81
+        take_figure(glyphs[k])
+        put(glyphs[k])
+        k = next_key()
+    end
+    newline()
+    end_figures(minus)
+end
+
+proc newline()
+    put(13)
+    put(10)
+end
+
+// Move a key that was pressed meanwhile to held. The last one wins.
+proc glance()
+    listen()
+    if requested()
+        held = read_key()
+        arm()
+    end
+end
+
+proc poll_key(): byte
+    glance()
+    byte k = held
+    held = 255
+    return k
+end
+
+proc next_key(): byte
+    glance()
+    if held == 255
+        held = read_key()
+        arm()
+    end
+    byte k = held
+    held = 255
+    return k
+end
+
+proc pause(ms: word)
+    listen()
+    while ms != 0
+        spin()
+        if requested()
+            glance()
+            return
+        end
+        ms -= 1
+    end
+end
+
+proc input_number(): word
+    word n = 0
+    byte k = next_key()
+    while k != 81
+        n = tenfold(n, digits[k])
+        put(48 + k)
+        k = next_key()
+    end
+    newline()
+    return n
+end
+
+proc input_integer(): word
+    word n = 0
+    byte k = next_key()
+    byte minus = k
+    if k == 11
+        put(45)
+        k = next_key()
+    end
+    while k != 81
+        n = tenfold(n, digits[k])
+        put(48 + k)
+        k = next_key()
+    end
+    newline()
+    if minus != 11 and n > 32767
+        refuse()
+    end
+    return with_minus(n, minus == 11)
+end
+
+// Stop with an error, as an index outside an array does.
+proc refuse()
+    word last = 65535
+    byte stop = digits[last]
+end
+
+proc tenfold(n: word, digit: byte): word
+    if n > 6553 or n == 6553 and digit > 5
+        refuse()
+    end
+    return n * 10 + digit
+end
+
+proc with_minus(n: word, minus: byte): word
+    if minus == 0
+        return n
+    end
+    if n > 32768
+        refuse()
+    end
+    return -n
+end
+
+proc show_signed(n: word, width: byte)
+    if n < 32768
+        show(n, width)
+        return
+    end
+    n = -n
+    byte size = 2
+    word limit = 10
+    while size < 6 and n >= limit
+        size += 1
+        limit *= 10
+    end
+    while width > size
+        put(32)
+        width -= 1
+    end
+    put(45)
+    show(n, 0)
+end
+
+proc power(x: word, n: word): word
+    if n > 32767
+        refuse()
+    end
+    word result = 1
+    while n != 0
+        if (n and 1) != 0
+            result *= x
+        end
+        x *= x
+        n = n shr 1
+    end
+    return result
+end
+
+// The tape. A fault stops the drive and the program.
+proc tape_ready(): byte
+    byte state = 8
+    while (state and 8) != 0
+        state = tape_state()
+    end
+    if (state and 1) == 0
+        refuse()
+    end
+    return state
+end
+
+proc tape_fail()
+    tape_move(0)
+    refuse()
+end
+
+proc tape_next()
+    byte waited = 0
+    byte found = 1
+    while found == 1
+        found = tape_seek(waited)
+        waited = 1
+    end
+    if found != 0
+        tape_fail()
+    end
+end
+
+proc tape_record(value: byte, command: byte)
+    if tape_put(value, command) != 0
+        tape_fail()
+    end
+end
+
+// Finish the header and record it.
+proc tape_start()
+    tape_head[0] = 70
+    tape_head[1] = 73
+    tape_head[2] = 1
+    byte sum = 0
+    for i = 0 to 38
+        sum += tape_head[i]
+    end
+    tape_head[39] = 0 - sum
+    if (tape_ready() and 16) != 0
+        refuse()
+    end
+    tape_move(4)
+    tape_rest(250)
+    byte command = 8
+    for i = 0 to 255
+        if i < 40
+            tape_record(tape_head[i], command)
+        else
+            tape_record(0, command)
+        end
+        command = 9
+    end
+    tape_rest(40)
+end
+
+// Whether the next zone is the header of a part of an array.
+proc tape_header(): byte
+    tape_next()
+    byte sum = 0
+    for i = 0 to 255
+        word got = tape_get()
+        if got > 255
+            return 0
+        end
+        if i < 40
+            tape_head[i] = got
+        end
+        sum += got
+    end
+    if sum != 0 or tape_head[0] != 70 or tape_head[1] != 73 or tape_head[2] != 1
+        return 0
+    end
+    return tape_head[3] == 0
+end
+
+proc pick(limit: word): word
+    seed = seed * 25173 + 13849
+    return high(seed, limit)
+end
+
+// A missing device stops the program, as in П7.
+proc device(number: byte, command: byte, value: byte): word
+    if choose(number) == 0
+        refuse()
+    end
+    word answer = exchange(command, value)
+    listen()
+    return answer
+end
+
+// What replaces PUT in a program with OUTPUT. paper holds the device, less the
+// display. A printer takes each byte as the last of its line, once it is ready.
+proc send(code: byte)
+    if paper == 0
+        put(code)
+        return
+    end
+    if choose(paper xor 5) == 0
+        refuse()
+    end
+    word state = 256
+    while state shr 8 == 1
+        state = exchange(4, 0)
+    end
+    if state shr 8 != 2
+        refuse()
+    end
+    if code >= 96
+        code += 128
+    end
+    state = exchange(10, code)
+end
+
+proc travel(row: byte, column: byte)
+    send(1)
+    while row != 0
+        send(10)
+        row -= 1
+    end
+    while column != 0
+        send(9)
+        column -= 1
+    end
+end
+
+proc place(row: byte, column: byte)
+    cursor(column, row)
+end
+
+proc qmul(x: word, y: word): word
+    long p = long(integer(x)) * long(integer(y))
+    return word(p / 4096)
+end
+
+proc norm(a: word, b: word): word
+    integer x = integer(a)
+    integer y = integer(b)
+    if x > 8192 or x < -8192 or y > 8192 or y < -8192
+        return 1
+    end
+    return word(long(x) * long(x) + long(y) * long(y) > 67108864)
+end

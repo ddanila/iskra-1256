@@ -28,9 +28,9 @@ def value(rng, depth=1):
         return str(k), lambda e: k
     x, f = value(rng, 0)
     if kind == "sum":
-        return f"({x} + {k})", lambda e: (f(e) + k) & 255
+        return f"({x} + {k})", lambda e: f(e) + k
     if kind == "less":
-        return f"({x} - b)", lambda e: (f(e) - e["b"]) & 255
+        return f"({x} - b)", lambda e: (f(e) - e["b"]) & 65535
     if kind == "mask":
         return f"({x} and {k})", lambda e: f(e) & k
     return "v[a + 1]", lambda e: e["v"][(e["a"] + 1) & 255]
@@ -191,10 +191,13 @@ end"""
                     self.assertEqual(stats["result"], wanted)
 
     def test_number_beside_a_comparison(self):
+        source = "proc main(a: byte): byte\nif a == 1 or a and 6\nreturn 1\nend\n"
+        source += "return 0\nend\n"
         for level in (0, 1, 2):
-            with self.assertRaisesRegex(ValueError, "expected bool"):
-                source = "proc main(a: byte): byte\nif a == 1 or a\nend\nreturn 1\nend\n"
-                Compiler(source, level)
+            c = Compiler(source, level)
+            for a in EDGES:
+                got = run(c, [a])[0]["result"]
+                self.assertEqual(got, int(a == 1 or a & 6 != 0), (level, a))
 
 
 if __name__ == "__main__":

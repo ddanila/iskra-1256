@@ -1,0 +1,154 @@
+"""Widths, signs and statements mean the same in every kind of FAST program."""
+
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+
+from tests.test_fast_self import Endless, Program, on_host
+from tools.fast.projects import build
+from tools.fast.runtime import read
+from tools.interactive.machines import compiled, screen, typed
+from tools.interactive.observer import run
+
+# Statements of a program whose last line gives a word, and that word.
+RESULTS = [
+    ("return a + a", 400),
+    ("return a * a", 40000),
+    ("return byte(a + a)", 144),
+    ("return a - 201", 65535),
+    ("return byte(a - 201)", 255),
+    ("return (a + a) shr 4", 25),
+    ("return (a + a) / 2", 200),
+    ("byte x = a + a\nreturn x", 144),
+    ("byte x = 300\nreturn x", 44),
+    ("sbyte x = a\nreturn x + 0", 65480),
+    ("return n > a + a", 1),
+    ("return a shl 1", 400),
+    # An integer gives the whole expression a sign.
+    ("return i / 2", 65534),
+    ("return (n + i) / 2", 497),
+    ("return i < n", 1),
+    ("return word(i) < n", 0),
+    ("return (i shr 1) + 0", 65533),
+    ("return abs(i) + 1", 6),
+    ("return max(i, 3)", 3),
+    ("return min(i, 3)", 65531),
+    # An index and an argument are expressions of their own.
+    ("return v[a - 199] + i", 2),
+    ("return twice(n shr 1) + i", 995),
+    # So is the right side of an update.
+    ("word far = 40000\ni *= far > n\nreturn i", 65531),
+    ("n -= a\nn /= 3\nreturn n", 266),
+    # A counter without a declaration holds its limits.
+    ("word sum\nfor k = 1 to 300\nsum += k\nend\nreturn sum", 45150),
+    ("word sum\nfor k = 250 to 255\nsum += k\nend\nreturn sum", 1515),
+    ("word sum\nfor k = 300 downto 298\nsum += k\nend\nreturn sum", 897),
+    ("integer k\nword sum\nfor k = -5 to -3\nsum += k\nend\nreturn sum", 65524),
+    ("sbyte k\nword sum\nfor k = 2 downto -3\nsum += k\nend\nreturn sum", 65533),
+    ("sbyte k\nword sum\nfor k = -5 to i\nsum += k\nend\nreturn sum", 65531),
+    ("return n qmul 8192", 2000),
+    ("return i slt n", 1),
+    ("return 3 ^ 5", 243),
+]
+HEAD = """byte v[4]
+proc twice(x: word): word
+return x + x
+end
+proc main(): word
+byte a = byte(peek(10)) or 200
+word n = 1000 + v[0]
+integer i = -5
+for z = 0 to 3
+v[z] = z * 7
+end
+a = 200
+"""
+ERRORS = [
+    ("for k = -5 to 3\nend", "declared counter"),
+    ("return 1 / 0", "division by zero"),
+    ("return v[4]", "range"),
+    ("return 2 ^ -1", "power"),
+    ("word w[4]\nreturn w + 1", "aggregate"),
+    ("a = 1 == 2 == 3 =", "assigns"),
+    ('print "~"', "no character"),
+    ("print 5 : 3 : 2", "unexpected :"),
+    ("at 5", "row and a column"),
+    ("key 5", "needs a variable"),
+]
+SHOWN = [
+    ('print "A", 5 : 4, -7', "A   5-7\r\n"),
+    ("print 65535, i", "65535-5\r\n"),
+    ('write "LONGER"\nprint', "LONGER\r\n"),
+    ('put 65, "B", 67\nprint', "ABC\r\n"),
+    ('name[2] = "ISKRA"\nput name[3 : 3]\nprint', "SKR\r\n"),
+    ("print a * a", "40000\r\n"),
+]
+
+
+def native(text, keys=b"", **more):
+    """The result of a native program and what it shows."""
+    image = build(dict(entry="main.fast", files={"main.fast": text}, **more))
+    debug = image["debug"]
+    stops = {"DONE": debug["done"], "FAULT": debug.get("rangeTrap", 65535)}
+    _, ram, events = run((image["bytes"], image["kind"], stops), bytes(4096), keys)
+    cells = debug["frames"]["main"]["result"]
+    return (read(ram, cells) if cells else None), screen(events)
+
+
+class Meaning(unittest.TestCase):
+    def check(self, body, **more):
+        return native(HEAD + body + "\nreturn 0\nend\n", **more)[0]
+
+    def test_results(self):
+        def one(case):
+            body, _, opt = case
+            return case, self.check(body, opt=opt)
+
+        cases = [(*case, opt) for case in RESULTS for opt in (0, 1, 2)]
+        with ThreadPoolExecutor(6) as pool:
+            for (body, want, opt), got in pool.map(one, cases):
+                with self.subTest(body, opt=opt):
+                    self.assertEqual(got, want)
+
+    def test_errors(self):
+        for body, why in ERRORS:
+            with self.subTest(body), self.assertRaisesRegex(ValueError, why):
+                self.check(body)
+
+    def test_random_programs(self):
+        """The model of the test for the compiler on the Iskra knows all rules."""
+
+        def one(seed):
+            program = Program(seed)
+            try:
+                want = program.result()
+            except Endless:
+                return None
+            try:
+                return seed, want, on_host(program.text)
+            except ValueError as exc:
+                if "exceeds" in str(exc) or "exhausted" in str(exc):
+                    return None
+                raise
+
+        with ThreadPoolExecutor(6) as pool:
+            done = [r for r in pool.map(one, range(5000, 5200)) if r]
+        self.assertGreater(len(done), 100)
+        for seed, want, got in done:
+            with self.subTest(seed=seed):
+                self.assertEqual(got, want)
+
+    def test_screen(self):
+        """A native program and a common one show the same."""
+        common = "byte name[9]\nbyte a = 200\ninteger i = -5\n"
+        for body, want in SHOWN:
+            text = (
+                f"byte name[9]\nproc main()\nbyte a = 200\ninteger i = -5\n{body}\nend"
+            )
+            with self.subTest(body):
+                self.assertEqual(screen(typed(common + body)[1]), want)
+                self.assertEqual(screen(compiled(common + body)[1]), want)
+                self.assertEqual(native(text)[1], want)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,6 +1,7 @@
 """Static declarations, name lookup and procedure analysis."""
 
 from collections import Counter
+from dataclasses import replace
 import re
 from .numeric import SIGNED, Constant
 from .loops import tail_loop
@@ -43,6 +44,21 @@ def returns(body):
 
 
 class Semantics:
+    def learn(self):
+        """Tell the meaning what the names stand for."""
+        for name, (kind, cells) in self.env.items():
+            if name not in self.meaning.names:
+                self.meaning.known(name, kind, cells)
+
+    def settled(self, s):
+        """A global declaration with its first value settled."""
+        if s[4] is None:
+            return s
+        e = s[4]
+        if s[2] != "const":
+            return *s[:4], self.meaning.into(e, s[2])
+        return *s[:4], self.meaning.kept(e)
+
     def declare(self, s, pointer=False):
         _, name, t, n, val = s
         if not re.fullmatch(NAME, name) or name in self.env:
@@ -139,6 +155,13 @@ class Semantics:
         self.active.add(name)
         p = self.procs[name]
         self.line = p.line
+        names = self.common_names if p.common else self.global_names
+        try:
+            body, counters = self.meaning.procedure(p, names)
+        except ValueError:
+            self.line = self.meaning.line or p.line
+            raise
+        p = replace(p, body=body)
         nodes = list(walk(p.body))
         calls = list(
             dict.fromkeys(
@@ -197,14 +220,9 @@ class Semantics:
         for a, t in p.args:
             self.declare(("decl", a, t, None, None), a in pointers)
         decls = [x for x in nodes if len(x) == 5 and x[0] == "decl"]
-        # A loop counts in the procedure's own variable, even if a global has
-        # the same name. An importing file cannot disturb a library this way.
-        names = {s[1] for s in decls} | {a for a, _ in p.args}
-        for x in nodes:
-            if len(x) == 6 and x[0] == "for" and x[1] not in names:
-                decls.append(("decl", x[1], "byte", None, None))
-                self.env.pop(x[1], None)
-                names.add(x[1])
+        for s in counters:
+            decls.append(s)
+            self.env.pop(s[1], None)
         freq = Counter(y for x in nodes for y in x if isinstance(y, str))
         if self.opt == 2:
             decls.sort(

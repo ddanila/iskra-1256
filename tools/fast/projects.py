@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from .. import assembler
+from .library import SOURCE
 from .linker import project
 
 
@@ -29,13 +30,14 @@ def libraries():
     root = Path(__file__).resolve().parents[2] / "examples/fast/lib"
     names = ("console", "device", "display", "keyboard", "tape")
     names += ("fraction", "functions", "fractext", "fractcall")
-    return {k: (root / (k + ".asm")).read_text() for k in names}
+    files = [*(name + ".asm" for name in names), SOURCE]
+    return {name: (root / name).read_text() for name in files}
 
 
 def build(spec):
     from .common import prepare
 
-    spec = prepare({k: v for k, v in spec.items() if k != "_minimal"}, libraries())
+    spec = prepare({k: v for k, v in spec.items() if k != "_written"}, libraries())
     roots = [n for n in spec["files"] if n.endswith(".asm")]
     if spec["entry"].endswith(".asm"):
         roots.remove(spec["entry"])

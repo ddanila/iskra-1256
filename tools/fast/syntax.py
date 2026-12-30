@@ -3,10 +3,12 @@
 import re
 from dataclasses import dataclass
 
+from .library import statement as screen_statement
+
 PREC = {
     op: i
     for i, group in enumerate(
-        ("or", "xor", "and", "= <> < > <= >=", "shl shr", "+ -", "* / mod"), 1
+        ("or", "xor", "and", "= <> < > <= >= slt norm", "shl shr", "+ -", "* / mod qmul", "^"), 1
     )
     for op in group.split()
 }
@@ -14,7 +16,7 @@ TYPES = ("byte", "word", "bool", "page", "integer", "sbyte", "long", "fixed", "d
 NAME = r"[A-Za-z_]\w*"
 LEX = re.compile(
     r"0x[\da-fA-F]+(?:_[\da-fA-F]+)*|0b[01]+(?:_[01]+)*|\d+\.\d+|\d+(?:_\d+)*"
-    r"|[A-Za-z_]\w*|==|!=|<>|<=|>=|\S"
+    r'|[A-Za-z_]\w*|==|!=|<>|<=|>=|"[^"]*"|\S'
 )
 # Operators keep one spelling in the tree, whatever the source notation.
 EQUALITY = {"==": "=", "!=": "<>"}
@@ -57,7 +59,11 @@ def expr(text):
             x = read()
             pop(")")
         elif op in ("not", "-"):
-            x = ("not", read(8)) if op == "not" else ("neg", read(8))
+            x = ("not", read(9)) if op == "not" else ("neg", read(9))
+        elif op[0] == '"':
+            if len(op) != 3:
+                raise ValueError("a text belongs in print, write, put or table")
+            x = character(op[1])
         elif "." in op:
             x = ("fraction", op)
         elif op[0].isdigit():
@@ -105,6 +111,14 @@ SCREEN = (
     " !\"#¤%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^Ъ"
     "ЮАБЦДЕФГХИЙКЛМНОПЯРСТУЖВЬЫЗШЭЩЧ"
 )
+
+
+def character(c):
+    if c not in SCREEN:
+        raise ValueError(f"the display has no character {c}")
+    return 32 + SCREEN.index(c)
+
+
 # Text and what lies between texts. A comment ends at the end of the line.
 QUOTED = re.compile(r'"[^"]*"|(//)|.')
 SPACES = re.compile(r'("[^"]*")|\s+')
@@ -140,10 +154,7 @@ def table_values(text, kind):
     for item in re.findall(r'(?:"[^"]*"|[^,])+|(?<=,)(?=,|$)', text):
         item = item.strip()
         if re.fullmatch(r'"[^"]+"', item):
-            for c in item[1:-1]:
-                if c not in SCREEN:
-                    raise ValueError(f"the display has no character {c}")
-                values.append(32 + SCREEN.index(c))
+            values += map(character, item[1:-1])
             continue
         if not re.fullmatch(r"-?(0x[\da-fA-F_]+|0b[01_]+|\d[\d_]*)", item):
             raise ValueError(
@@ -155,6 +166,57 @@ def table_values(text, kind):
             raise ValueError(f"table value {n} is outside {low}..{high}{hint}")
         values.append(n & 255)
     return tuple(values)
+
+
+def pieces(text, sign):
+    """Split at a sign that stands outside texts and brackets."""
+    parts, depth = [""], 0
+    for token in re.findall(r'"[^"]*"|.', text):
+        depth += token in "([" and token != ""
+        depth -= token in ")]"
+        if token == sign and not depth:
+            parts.append("")
+        else:
+            parts[-1] += token
+    return [part.strip() for part in parts]
+
+
+def section(text):
+    """The array, the first element and the number of elements in name[from : count]."""
+    m = re.fullmatch(r"(\w+) ?\[(.+)\]", text)
+    parts = pieces(m[2], ":") if m else ()
+    return (m[1], *map(expr, parts)) if len(parts) == 2 else None
+
+
+def shown(word, text):
+    """What a statement for the screen or the keyboard says."""
+    if word in ("print", "write", "put"):
+        items = []
+        for part in pieces(text, ",") if text else ():
+            if re.fullmatch('"[^"]*"', part):
+                for c in part[1:-1]:
+                    character(c)
+                items.append(("text", part[1:-1]))
+            elif word == "put" and (cut := section(part)):
+                items.append(("section", *cut))
+            else:
+                e, *width = pieces(part, ":")
+                if len(width) > (word != "put"):
+                    raise ValueError("unexpected :")
+                items.append(("value", expr(e), expr(width[0]) if width else 0))
+        return word, tuple(items)
+    if word == "at":
+        place = pieces(text, ",")
+        if len(place) != 2:
+            raise ValueError("at needs a row and a column")
+        return word, *map(expr, place)
+    if word in ("wait", "output"):
+        return word, expr(text)
+    if word == "input" and (cut := section(text)):
+        return "ask", *cut
+    if not re.fullmatch(NAME, text):
+        raise ValueError(f"{word} needs a variable")
+    return word, text
 
 
 def parse(source):
@@ -213,6 +275,8 @@ def parse(source):
                     else None,
                     expr(val) if val else None,
                 )
+            elif found := screen_statement(s):
+                item = shown(*found)
             elif s.startswith("if "):
                 item = conditional(s[3:])
             elif s.startswith("while "):
@@ -243,8 +307,20 @@ def parse(source):
                 r"(\w+(?:\.\w+|\[.+?\])?)\s*([+\-*/]?)=(?!=)\s*(.+)", s
             ):
                 lhs, op, rhs = m.groups()
-                lhs, rhs = expr(lhs), expr(rhs)
-                item = ("set", lhs, (op, lhs, rhs) if op else rhs)
+                lhs = expr(lhs)
+                if isinstance(lhs, int):
+                    raise ValueError("expected a variable before =")
+                if not op and re.fullmatch('"(?:|[^"]{2,})"', rhs):
+                    if not isinstance(lhs, tuple) or lhs[0] != "index" or len(lhs) != 3:
+                        raise ValueError("only a byte array takes text")
+                    item = ("copy", lhs, rhs[1:-1])
+                else:
+                    rhs = expr(rhs)
+                    if op:
+                        # The right side is an expression of its own.
+                        own = ("own", rhs) if isinstance(rhs, tuple) else rhs
+                        rhs = op, lhs, own
+                    item = ("set", lhs, rhs)
             else:
                 e = expr(re.sub(r"^call\s+(?=\w)", "", s))
                 if not isinstance(e, tuple) or e[0] != "call":

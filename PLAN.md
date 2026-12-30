@@ -61,8 +61,9 @@ slowdowns in existing integer programs.
 The compiler for a [part of FAST](docs/unharvard.md#compile-fast-on-the-iskra) compiles
 its own source on the simulated Iskra and reproduces itself byte for byte, on the circuit
 model too. It needs the UnHarvard card with 8 KiB of program RAM and 32 KiB of data RAM.
-It has three segments. The last one has the least room, about 300 bytes. `long`, `fixed` and
-records would be the next parts of the language.
+`long`, `fixed` and records are missing. The statements for the screen and the keyboard are
+the next step. Then a program typed in FAST Interactive could be compiled without a modern
+computer.
 
 ## Standard of evidence
 

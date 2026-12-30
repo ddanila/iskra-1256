@@ -433,7 +433,7 @@ export proc bare(): byte
             end
         end
     end
-    if knights + light + dark < 2
+    if byte(knights + light + dark) < 2
         return 1
     end
     return byte(knights == 0 and (light == 0 or dark == 0))

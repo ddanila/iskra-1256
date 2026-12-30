@@ -49,27 +49,14 @@ class Aggregates:
             raise ValueError("expected byte matrix of up to 256 elements")
         self.array += 1
 
-    def checked(self, e):
-        """Whether e is an index of a common program, which is a word."""
-        return self.minimal and isinstance(e, tuple) and e[:2] == ("call", "checked_index")
-
-    def bounded(self, e, limit, known=None):
-        if self.checked(e):
-            _, v = self.value(e[2])
-            if len(v) > 1:
-                self.range_trap = True
-                self.compare(">=", v, literal(limit[0], 2), "range_trap")
-                return v[:1]
-            t = "byte"
-        else:
-            t, v = known or self.value(e)
-        if t not in ("bool", "byte"):
-            raise ValueError("expected byte index")
-        masked = isinstance(e, tuple) and e[0] == "and" and isinstance(e[2], int)
-        if limit != (256,) and not (masked and e[2] < limit[0]):
-            self.range_trap = True
-            self.compare(">=", v, limit, "range_trap")
-        return v
+    def bounded(self, e, size):
+        """The byte of an index. One that is marked is compared with the size first."""
+        if not isinstance(e, tuple) or e[0] != "checked":
+            return self.value(e)[1]
+        _, v = self.value(e[1])
+        self.range_trap = True
+        self.compare(">=", v, literal(size, len(v)), "range_trap")
+        return v[:1]
 
     def matrix_address(self, e):
         page, *dims = self.lookup(e[1])[1]
@@ -78,7 +65,7 @@ class Aggregates:
         offset = self.scratch()
         self.move(offset, (0,))
         for i, (arg, n) in enumerate(zip(e[2:], dims)):
-            idx = self.bounded(arg, (n,))
+            idx = self.bounded(arg, n)
             if i and n > 1:
                 if n == 256:
                     self.move(offset, (0,))
@@ -91,18 +78,12 @@ class Aggregates:
 
     def table_read(self, e):
         values = self.lookup(e[1])[1]
-        checked = self.checked(e[2])
         if len(values) > SHORT:
-            return self.long_read((*e[:2], e[2][2]) if checked else e, values)
+            return self.long_read(e, values)
         base = self.temp
-        # The index may call something, so evaluate it only once.
-        t, v = known = ("word", ()) if checked else self.value(e[2])
-        if t == "byte" and isinstance(v[0], int):
-            if v[0] >= len(values):
-                raise ValueError("table index out of range")
-            if self.opt:
-                return (values[v[0]],)
-        idx = self.bounded(e[2], (len(values),), known)
+        idx = self.bounded(e[2], len(values))
+        if isinstance(idx[0], int) and self.opt:
+            return (values[idx[0]],)
         if shared := self.shared_table(e[1], values):
             d = self.scratch()
             self.emit(*self.unspill(idx[0], base), "CALL " + shared, "ST " + d[0])
@@ -123,10 +104,7 @@ class Aggregates:
         return d
 
     def long_read(self, e, values):
-        t, v = self.value(e[2])
-        if t not in ("byte", "word"):
-            raise ValueError("expected byte or word index")
-        v = extend(v, 2)
+        v = extend(self.value(e[2])[1], 2)
         if all(isinstance(x, int) for x in v):
             n = v[0] + 256 * v[1]
             if n >= len(values):
@@ -145,15 +123,8 @@ class Aggregates:
     def pair_array(self, e, src=None, dest=None):
         """Read or write a two-byte element at twice its index in the page."""
         kind, (page, n) = self.lookup(e[1])
-        if self.checked(e[2]):
-            t, idx = "byte", self.bounded(e[2], (n,))
-        else:
-            t, idx = self.value(e[2])
-        if t not in ("bool", "byte"):
-            raise ValueError("expected byte index")
+        idx = self.bounded(e[2], n)
         if isinstance(idx[0], int):
-            if idx[0] >= n:
-                raise ValueError("array index out of range")
             self.move(("A6",), (2 * idx[0],))
         else:
             self.emit("ADD " + idx[0], "ADD " + idx[0], "ST A6")
@@ -264,13 +235,12 @@ class Aggregates:
         return None, ()
 
     def string_address(self, e):
-        idx = self.scratch()
-        t, v = self.value(e[2])
-        if t not in ("bool", "byte"):
-            raise ValueError("expected byte index")
+        _, v = self.value(e[2])
+        idx = self.scratch(len(v))
         self.move(idx, v)
         _, n = self.string_op("length", [e[1]])
         self.range_trap = True
         self.compare(">=", idx, n, "range_trap")
+        idx = idx[:1]
         self.addsub(idx, idx, (1,))
         return self.indirect(self.lookup(e[1])[1][0], idx, "A6")

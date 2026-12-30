@@ -251,7 +251,6 @@ end""",
     def test_errors(self):
         for body in [
             "return 65536",
-            "return 300",
             "return y",
             "return 1 / 0",
             "return main()",

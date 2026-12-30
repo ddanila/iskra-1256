@@ -106,8 +106,8 @@ def _project(spec, expanded, check):
     if fast:
         combined, locations = sources(entry, files)
         source, imports = declarations(combined, modules, entry, locations)
-        if "_minimal" in spec:
-            original, origins, source_names = spec["_minimal"]
+        if "_written" in spec:
+            original, origins, source_names = spec["_written"]
             origins = {int(i): n for i, n in origins.items()}
             locations = {
                 n: (f, origins.get(i, 0) if f == entry else i)
@@ -127,7 +127,7 @@ def _project(spec, expanded, check):
                 siblings=siblings,
                 modules=imports,
                 generate=False,
-                minimal="_minimal" in spec,
+                checked=bool(spec.get("checked")),
             )
         except ValueError as exc:
             match = re.match(r"line (\d+): (.*)", str(exc))
@@ -271,7 +271,7 @@ def _project(spec, expanded, check):
         links,
         c if fast else None,
     )
-    if fast and "_minimal" in spec:
+    if fast and "_written" in spec and source_names:
         debug["sourceNames"] = source_names
     if target.cassette:
         end = max(map(int, result["lines"])) + 1

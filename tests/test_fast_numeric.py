@@ -143,7 +143,7 @@ class Numeric(unittest.TestCase):
             self.assertEqual(decode("fixed", value), text)
             self.assertEqual(encode("fixed", text), value)
         self.assertEqual(encode("fixed", "-0.00024414062499999999"), 0)
-        for expr in ("x + y", "x + 32768", "y", "1.5", "x / 0"):
+        for expr in ("1.5", "x / 0"):
             with self.assertRaises(ValueError):
                 Compiler(f"proc main(x: integer,y: byte): integer\nreturn {expr}\nend")
         with self.assertRaisesRegex(ValueError, "division by zero"):
@@ -175,11 +175,11 @@ class Numeric(unittest.TestCase):
             "same(-5)": -5,
             "same(far)": -300,
             "word(five)": -5,
-            "max(x, five)": -5,
+            "max(x, five)": 1000,
             "- -300": 300,
             "-five": 5,
             "big + far": 39700,
-            "(x < five) + (far == x) * 2": 1,
+            "(x < five) + (far == x) * 2": 0,
             "word(byte(five))": 251,
             "word(integer(far) / 7)": -42,
             "word(integer(five) + 2)": -3,

@@ -30,8 +30,9 @@ intermediate listing groups instructions by source line before page layout.
 ## Language
 
 A file holds either a **common program** or a **native program**. Both follow
-the same syntax rules. Native programs can use more of the language, and they
-[calculate with bytes](#moving-a-common-program-to-native) where they can.
+the same rules, and a statement means the same in both. Native programs can use
+[more of the language](#native-programs), and a few things work only in
+[common programs](#common-programs).
 
 | | Common | Native |
 |---|---|---|
@@ -66,15 +67,17 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
   program `--relaxed` accepts undeclared names, which start at zero.
 * Never let two names differ only by case. Common programs treat them as one
   name. Native programs reject the second.
-* A `byte` wraps at 256 and a `word` at 65536. Both are unsigned.
+* A `byte` holds 0 to 255 and a `word` 0 to 65535. [Arithmetic](#whole-numbers) has 16 bits
+  for both, and a variable keeps the bits that fit.
 * Write numbers as `20`, `0xff`, `0b1010` or `1_000`, and constants as
   `const limit = 12`.
 * From low to high precedence use `or`, `xor`, `and`, comparisons
-  (`== != < > <= >=`), `shl shr`, `+ -`, `* / mod`, `^` in common programs, then
+  (`== != < > <= >=`), `shl shr`, `+ -`, `* / mod`, `^`, then
   unary `not` or minus. Operators within a group associate left. `and`, `or` and `xor` are
   bitwise and evaluate both sides. `not` gives 1 for zero and 0 for anything else.
 * Close `if`, `while`, `for` and `proc` with `end`. Close `repeat` with
-  `until condition`. `for i = 1 to 20` includes 20.
+  `until condition`. `for i = 1 to 20` includes 20. Write `downto` to count down in a
+  native program. Bounds are evaluated on entry.
 * An `if` may have `else if` branches and an `else`. One `end` closes them all.
 * `break` leaves the innermost loop. `continue` starts its next pass, after
   the step of a `for` or the test of a `while` or `repeat`.
@@ -85,33 +88,20 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
   `call add(3)`. A variable declared inside a procedure is local to it.
   Recursion is rejected.
 
-### Common programs
+### Whole numbers
 
-Arithmetic uses 16 bits, [with or without a sign](#negative-numbers). Assigning to a `byte` keeps the low eight bits. Array
-indices are checked. A parameter without a type is a word. A procedure may
-be defined after the statement that calls it. `return` leaves it early.
+Arithmetic uses 16 bits, whatever the operands are. After `byte a = 200` the test
+`a + a > 300` is true. Assigning 400 to a `byte` keeps the low eight bits, which is 144.
+Write `byte(a + a)` where a sum has to wrap inside an expression.
 
-* An array has a constant size, up to 256 elements as `byte board[64]` or 127 as
-  `word score[10]`. A larger byte array takes whole pages, as `byte field[1024]`.
-  `integer change[10]` holds as many as a word array. Arrays start at zero.
-* `table shape = 5, "ABC", 0` stores bytes that a program only reads.
-* A local variable keeps its value between calls until you assign it.
-* `random(6)` gives a number from 0 to 5.
-* `device(36, 10, 100)` sends a command and a byte to [a converter or another device](interactive.md#the-printer-and-other-devices)
-  and gives its answer. `output 12` sends all that is shown to the printer.
-* `a ^ b` raises to a whole power from 0 to 32767 and wraps like `*`.
-
-`print`, `write`, `put`, `at`, `input`, `key`, `poll` and `wait` are described [with the keyboard](interactive.md#text-keys-and-time). The
-compiler links the display and keyboard routines that they need. Give the key contacts
-for `input` and `key` with `--key`. The limits on names and memory of the keyboard
-machine apply only when you load the program there.
-
-#### Negative numbers
+The compiler works with bytes wherever the result is the same, for instance in `a = a + b`,
+`(a + b) and 15` or `a / 3 + 1`. It follows the least and the greatest value of each part,
+and those of a loop counter inside its loop.
 
 `integer a = -5` declares a variable from −32768 to 32767. An expression has a sign if it
 contains an integer, `abs(x)`, `integer(x)` or a minus before a value. Then `print`,
-comparisons, `/`, `mod` and `shr` follow the sign in the whole expression. An index and
-the argument of a function are expressions of their own.
+comparisons, `/`, `mod` and `shr` follow the sign in the whole expression. An index, the
+argument of a function and the right side of `+=` are expressions of their own.
 
 * `print a - 5` can show −10, but `print 3 - 5` shows 65534, because nothing in it has a
   sign. Write `print integer(3 - 5)` for −2.
@@ -119,10 +109,49 @@ the argument of a function are expressions of their own.
   signed expressions.
 * Division truncates toward zero and the remainder has the sign of the dividend.
 * The minus binds before every operator, so `-2 ^ 2` is 4.
-* A loop with a negative start needs a declared counter, as `integer i`.
+* The counter of a loop is a byte if both limits fit and a word otherwise. A loop below 0
+  needs a declared counter, as `integer i`.
+* `a ^ b` raises to a whole power from 0 to 32767 and wraps like `*`.
+* `random(6)` gives a number from 0 to 5.
 
 A program keeps an integer in the two cells of a word, and assigning one to the other
 copies the bits.
+
+### Screen, keyboard and devices
+
+`print`, `write`, `put`, `at`, `input`, `key`, `poll` and `wait` are described
+[with the keyboard](interactive.md#text-keys-and-time). `device(36, 10, 100)` sends a command
+and a byte to [a converter or another device](interactive.md#the-printer-and-other-devices)
+and gives its answer. `output 12` sends all that is shown to the printer.
+
+```text
+proc main()
+    byte name[8]
+    print "WHO?"
+    input name[0 : 8]
+    put "HELLO, ", name[0 : 8]
+end
+```
+
+The compiler links the display and keyboard routines that they need, from
+[one library](../examples/fast/lib/common.fast). Give the key contacts for `input` and `key`
+with `--key`. A native program may have a procedure with one of these names, as `proc put`,
+and then calls its own.
+
+### Common programs
+
+Array indices are checked. A parameter without a type is a word. A procedure may
+be defined after the statement that calls it. `return` leaves it early.
+
+* An array has a constant size, up to 256 elements as `byte board[64]` or 127 as
+  `word score[10]`. A larger byte array takes whole pages, as `byte field[1024]`.
+  `integer change[10]` holds as many as a word array. Arrays start at zero.
+* `table shape = 5, "ABC", 0` stores bytes that a program only reads.
+* A local variable keeps its value between calls until you assign it.
+
+[Fractions](#fractions), [comparisons and numbers in a text](#parts-of-a-text) and
+[data on tape](#data-on-tape) work in common programs only. The limits on names and memory
+of the keyboard machine apply only when you load the program there.
 
 #### Fractions
 
@@ -219,17 +248,10 @@ proc main(): byte
 end
 ```
 
-#### Moving a common program to native
-
-Two things change when you put a common program inside `proc main`.
-
-* Common arithmetic always uses words. Native arithmetic uses the wider
-  operand. With `byte a = 200`, the test `a + a > 300` is true in a common
-  program and false in a native one, where the sum wraps to 144. Write
-  `word(a) + a` to get the same answer.
-* A loop counter is a word in a common program and a byte in a native one.
-  The compiler rejects `for i = 1 to 300` in a native program. Declare
-  `word i` and count with `while`.
+To make a common program native, put its statements inside `proc main`. The results stay
+the same. Only a wrong index is no longer noticed, except in a table, a string or an array of
+several pages. `--checked`, or `"checked": true` in a project, tests every index and jumps to
+`trap`.
 
 The Reset key enters the ROM at [0100](fetch.md). The compiler puts a jump to
 the start there, so the program begins again and RAM keeps its contents.
@@ -240,23 +262,16 @@ elements in this example. The compiler clears ACC at entry. It leaves
 uninitialized variables and arrays alone so the loader can supply data.
 
 * Globals precede procedures. Initializers run at their declaration.
-* A `word` is little-endian. An operation uses the wider operand and widens to its immediate assignment
-  or return destination. Nested expressions use their own widths. Widen
-  before arithmetic with `word(x)` and narrow explicitly with `byte(x)`.
-  Comparisons produce `bool`, which counts as a byte in arithmetic. Conditions also accept
-  nonzero integers.
-* A number below 0 is as wide as the operation or the destination, so `w + -5` and `w - 5`
-  are the same for a `word`. A `const` behaves as the number that it stands for.
+* A `word` is little-endian. Comparisons produce `bool`, which counts as 0 or 1 in arithmetic.
+  Conditions also accept numbers other than 0. A `const` behaves as the number that it stands for.
 * Integer division truncates. Zero divisors cause a compile error when known
   or a jump to `trap` at runtime.
 * A byte array occupies one
   aligned RAM page and accepts 1–256 elements, or a multiple of 256 on several pages. A `page` argument carries
-  the page number by value. Index with a byte without a sign. Only constant array indices
-  get bounds checks. `word scores[64]` and `integer scores[64]` accept 1–128
+  the page number by value. An index that is wrong for certain is a compile error. `word scores[64]` and `integer scores[64]` accept 1–128
   elements, stored low byte first, and also fill a page. A word
   element takes 21–22 µs to read or write and a byte about 6 µs. Use `--kib` for 4, 8, 16, 32, 48 or 64 KiB.
-* Both `to` and `downto` include the last value. The compiler supplies a byte index if absent. Bounds
-  are evaluated on entry. Leave the loop variable to the compiler. It belongs to
+* Leave the loop variable to the compiler. It belongs to
   the procedure, even if a global variable has the same name.
 * Declare a result as `proc square(x: byte): word`. Every way to
   the end needs a `return`, except behind `while true` without a `break`. Omit the result type for a procedure
@@ -274,8 +289,7 @@ uninitialized variables and arrays alone so the loader can supply data.
 ## Signed and fixed-point arithmetic
 
 [Signed distance](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-6#machine-code)
-widens two sensor readings before subtracting them. Widening before the
-operation matters because 32767 minus −32768 needs 17 signed bits.
+widens two sensor readings to `long` before subtracting them. That matters because 32767 minus −32768 needs 17 signed bits.
 [Fixed-point distance](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-7#machine-code)
 computes a squared distance using two calls to one multiplication routine.
 
@@ -304,9 +318,9 @@ division truncates toward zero and the remainder has the dividend's sign.
 Right shift extends the sign. Use an unsigned shift count.
 
 Representable literals take their signed operand or destination type.
-Mixing signed with unsigned variables, narrowing and crossing between
-integer and fixed-point arithmetic require explicit conversions such as
-`integer(x)`, `long(x)`, `fixed(x)` or `byte(x)`. Widening a signed
+`long`, `fixed` and `decimal` keep the width of their operands. Mixing them with unsigned
+variables, narrowing them and crossing between integer and fixed-point arithmetic require
+explicit conversions such as `long(x)`, `fixed(x)` or `byte(x)`. Widening a signed
 integer extends its sign. Narrowing drops high bits.
 
 A `fixed` cell pair stores an integer in units of 1/4096. Decimal
@@ -465,8 +479,7 @@ and the generated assembly are those of the running one. **Break on line** stops
 segment, or in all of them if the line stands before the first `segment`. A breakpoint
 such as `2:2010` is an address in the second segment.
 
-The [compiler that runs on the Iskra](unharvard.md#compile-fast-on-the-iskra) reads its source
-in one segment and writes the program in the other.
+The [compiler that runs on the Iskra](unharvard.md#compile-fast-on-the-iskra) has four.
 
 A part of the language can also be
 [compiled on the Iskra itself](unharvard.md#compile-fast-on-the-iskra).
@@ -599,7 +612,8 @@ tests compare all lesson ROMs and debug and link maps with native output.
 
 ## Code generation
 
-The [compiler](../tools/fast/compiler.py) allocates A0–A5 for indices
+[One pass](../tools/fast/meaning.py) settles the width and the sign of every part of an
+expression first. The [compiler](../tools/fast/compiler.py) allocates A0–A5 for indices
 where possible, B0–BF for hot variables and the rest of page zero from
 0030 for spills. A register is two to three times faster than page zero, so
 only the global variables used most get one and the rest stay free for locals.
