@@ -8,6 +8,8 @@ the П7 calculator and the П10 + П9 ALGOL/FORTRAN trainer, and runs unmodified
 programs from the manuals. Independent C and Verilog
 [circuit models](docs/circuit-boot.md) check it.
 
+Read the [П7 programming book project](book/README.md) for the original machine.
+
 **The П7 image is partly reconstructed.** Both available reads have a stuck
 address line, so [part of the ROM is experimental](docs/p7.md). Access to an
 unresolved byte stops the emulator. The [strict circuit model](docs/control.md),

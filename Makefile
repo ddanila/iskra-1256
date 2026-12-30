@@ -93,3 +93,5 @@ native_build = $(PYTHON) tools/native_build.py $@ $(native_key)
 .PHONY: missing-native-deps
 $(filter-out $(ready_native),$(cached_native)): missing-native-deps
 $(cached_native): tools/native_build.py Makefile $(wildcard mk/*.mk)
+
+include mk/book.mk
