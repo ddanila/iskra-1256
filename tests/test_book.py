@@ -78,3 +78,29 @@ class BookTests(unittest.TestCase):
             target.write_text(target.read_text().replace("demo", "different"))
             with self.assertRaises(ValueError):
                 book.translations([page])
+
+    def test_chapter_order(self):
+        with TemporaryDirectory() as d:
+            first, next_page = Path(d) / "first.md", Path(d) / "more.md"
+            first.write_text("# 1. Начало")
+            next_page.write_text("# 2. Продолжение")
+            self.assertEqual(book.chapters([first, next_page]), {"first": 1, "more": 2})
+            with self.assertRaises(ValueError):
+                book.chapters([next_page, first])
+
+    def test_grouped_rules(self):
+        entries = book.reference_entries([Path("ref-jump.md"), Path("ref-loop.md")])
+        self.assertEqual(entries["equal"], entries["jump"])
+        self.assertEqual(entries["end-loop"], entries["loop"])
+
+    def test_timed_stop(self):
+        record = {
+            "lines": ["СЧЕТ ~30"],
+            "credit": "test",
+            "result": ["ОСТАНОВ"],
+            "scan": 52,
+        }
+        html = book.example("trial", record)
+        self.assertNotIn("~30", html)
+        self.assertNotIn('class="copy"', html)
+        self.assertIn("?program=trial", html)

@@ -45,3 +45,19 @@ figure .commands{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
  .practice h2{margin-top:.92em}
  .practice .tag{margin:.4em 0}
 }
+.route{display:flex;flex-wrap:wrap;gap:.45em;align-items:center;margin:1em 0;font-size:.92em}
+.route b{background:var(--mist);padding:.4em .65em;border-left:3px solid var(--sea)}
+.route span{color:var(--rust)}
+.alphabet{columns:2;column-gap:2.4em;margin:1em 0}
+.alphabet div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);break-inside:avoid;padding:.15em 0}
+.alphabet a{margin-left:.5em;font-weight:bold}
+@media screen and (max-width:720px){
+ .alphabet{columns:1}
+ section{scroll-margin-top:12em}
+}
+@media print{
+ .alphabet{font-size:9.5pt;line-height:1.35}
+ .practice table{margin:.75em 0}
+ .practice td{padding:.25em .6em}
+ #inspection pre{font-size:9.4pt}
+}

@@ -132,9 +132,50 @@ def translations(pages):
         raise ValueError("English review required")
 
 
+# First lesson of each chapter, in reading order. Keep existing HTML anchors stable.
+def chapters(pages):
+    starts = {}
+    for page in pages:
+        match = re.match(r"# (\d+)\. ", page.read_text())
+        if match:
+            if int(match[1]) != len(starts) + 1:
+                raise ValueError(f"{page}: out-of-order chapter")
+            starts[page.stem] = int(match[1])
+    return starts
+
+
+REFERENCES = {
+    "real": ("index", "indirect"),
+    "string": ("quoted", "char", "indexed-string"),
+    "select": (),
+    "print": (),
+    "loop": ("end-loop",),
+    "jump": ("label", "less", "greater", "equal"),
+    "call": ("subroutine", "dispatch"),
+    "err25": (),
+}
+
+
+def page_order(page):
+    stem = page.stem
+    if stem.startswith("ref-"):
+        return ("ref", list(REFERENCES).index(stem[4:]))
+    return (stem, 0)
+
+
+def reference_entries(pages):
+    return {
+        rule: page.name
+        for page in pages
+        if page.stem.startswith("ref-")
+        for key in [page.stem[4:]]
+        for rule in (key, *REFERENCES[key])
+    }
+
+
 def check(pages, rules, records):
     used = []
-    entries = {}
+    entries = reference_entries(pages)
     for page in pages:
         text = page.read_text()
         if not text.startswith("# ") or text.count("\n# "):
@@ -146,9 +187,12 @@ def check(pages, rules, records):
                 rule in records[k]["rules"] for k in MARK.findall(text)
             ):
                 raise ValueError(f"{page}: missing example for reference entry")
-            entries[rule] = page.name
-    if not {"jump", "loop", "print", "err25"} <= entries.keys():
-        raise ValueError("Missing pilot reference entry")
+
+    if (
+        not {"jump", "loop", "print", "err25"} <= entries.keys()
+        or entries.keys() - rules.keys()
+    ):
+        raise ValueError("Missing reference entry or unknown rule")
     if sorted(used) != sorted(records):
         raise ValueError("Each example must appear exactly once")
     coverage = {
@@ -163,12 +207,17 @@ def check(pages, rules, records):
         json.dumps(coverage, indent=2, ensure_ascii=False) + "\n"
     )
     print(
-        f"{len(entries)} reference pages, {len(rules)} inventory rows, {len(used)} sessions"
+        f"{len(set(entries.values()))} reference pages, {len(rules)} inventory rows, {len(used)} sessions"
     )
 
 
 def example(key, record):
-    listing = escape("\n".join(record["lines"]))
+    lines = record["lines"]
+    timed = any(" ~" in line for line in lines)
+    listing = escape(
+        "\n".join(line.split(" ~")[0] if timed else line for line in lines)
+    )
+    copy = "" if timed else '<button class="copy">Скопировать</button>'
     result = escape("\n".join(record["result"]))
     if "scan" in record:
         caption = f"Набор · {key} · скан {record['scan']}"
@@ -178,7 +227,7 @@ def example(key, record):
         link = f'<a target="_blank" rel="noopener" href="{DAC}#workbench">Вставить в эмуляторе ↗</a>'
     return (
         f'<figure id="{key}" title="{escape(record["credit"])}"><figcaption class="tag">{caption}'
-        f'<span class="commands"><button class="copy">Скопировать</button>{link}</span></figcaption>'
+        f'<span class="commands">{copy}{link}</span></figcaption>'
         f'<pre>{listing}</pre><div class="tag">Экран'
         f'<button aria-controls="answer-{key}" aria-expanded="true">Скрыть ответ</button></div>'
         f'<pre id="answer-{key}" class="answer">{result}</pre></figure>'
@@ -196,6 +245,13 @@ def markup(block, records):
         return (
             '<div class="keys">'
             + "".join(f"<kbd>{escape(k)}</kbd>" for k in labels)
+            + "</div>"
+        )
+    if block.startswith("→ "):
+        steps = block[2:].split(" → ")
+        return (
+            '<div class="route">'
+            + "<span>→</span>".join(f"<b>{escape(step)}</b>" for step in steps)
             + "</div>"
         )
     if block.startswith("|"):
@@ -248,22 +304,55 @@ def cover_grid():
     return f'<svg viewBox="0 0 700 178" role="img" aria-label="{word}">{"".join(dots)}</svg>'
 
 
+def sections(pages):
+    links = {stem: f"Глава {n}" for stem, n in chapters(pages).items()}
+    reference = next(page.stem for page in pages if page.stem.startswith("ref-"))
+    links[reference] = "Справочник"
+    if any(page.stem == "zz-index" for page in pages):
+        links["zz-index"] = "Указатель"
+    return links
+
+
 def contents(pages):
+    sections_by_id = sections(pages)
     links = []
     for i, page in enumerate(pages, 1):
-        if page.stem in ("00-title", "00-toc"):
+        stem = page.stem
+        if stem not in sections_by_id and stem not in ("01-preface", "28-solutions"):
             continue
-        heading = escape(page.read_text().splitlines()[0][2:])
-        if page.stem == "ref-print":
-            links.append("<h2>Справочник</h2>")
-        style = "chapter-start" if re.match(r"^\d+\.", heading) else ""
-        links.append(
-            f'<a href="#{page.stem}" class="{style}">{heading}<b>{i:02}</b></a>'
+        heading = (
+            "Справочник"
+            if stem.startswith("ref-")
+            else page.read_text().splitlines()[0][2:]
         )
+        links.append(f'<a href="#{stem}">{escape(heading)}<b>{i:02}</b></a>')
     return "".join(links)
 
 
-def sheet(page, records, n, pages=()):
+def alphabetical(pages, records):
+    entries = reference_entries(pages)
+    rules = inventory()
+    terms = {}
+    for i, page in enumerate(pages, 1):
+        ids = MARK.findall(page.read_text())
+        for rule in {r for key in ids for r in records[key]["rules"]}:
+            targets = terms.setdefault(rules[rule]["form"], {})
+            if not page.stem.startswith("ref-") and not targets:
+                targets[page.stem] = i
+    for rule, name in entries.items():
+        page = BOOK / "ru" / name
+        terms.setdefault(rules[rule]["form"], {})[page.stem] = pages.index(page) + 1
+    rows = []
+    for term, targets in sorted(terms.items()):
+        if targets:
+            links = " ".join(
+                f'<a href="#{stem}">{n:02}</a>' for stem, n in targets.items()
+            )
+            rows.append(f"<div><code>{escape(term)}</code><span>{links}</span></div>")
+    return '<div class="alphabet">' + "".join(rows) + "</div>"
+
+
+def sheet(page, records, n, pages=(), chapter=1):
     blocks = page.read_text().strip().split("\n\n")
     style, label = "", "Глава 01"
     if page.stem == "00-title":
@@ -282,10 +371,19 @@ def sheet(page, records, n, pages=()):
             label = "Справочник"
         elif page.stem == "01-preface":
             label = "Предисловие"
-        elif page.stem >= "06-numbers":
-            style, label = "practice", "Глава 02"
+        elif page.stem == "zz-index":
+            style, label = "index", "Указатель"
+            blocks.insert(1, "<!-- alphabet -->")
+        elif page.stem == "28-solutions":
+            style, label = "practice", "Решения"
+        elif chapter >= 2:
+            style, label = "practice", f"Глава {chapter:02}"
         body = "".join(
-            contents(pages) if b == "<!-- contents -->" else markup(b, records)
+            contents(pages)
+            if b == "<!-- contents -->"
+            else alphabetical(pages, records)
+            if b == "<!-- alphabet -->"
+            else markup(b, records)
             for b in blocks[:-1]
         )
         body += f'<div class="quiet">{markup(blocks[-1], records)}</div>'
@@ -296,11 +394,20 @@ def sheet(page, records, n, pages=()):
 
 
 def render(pages, records, name):
-    content = "".join(sheet(page, records, i, pages) for i, page in enumerate(pages, 1))
+    starts = chapters(pages)
+    chapter = 0
+    sheets = []
+    for i, page in enumerate(pages, 1):
+        chapter = starts.get(page.stem, chapter)
+        sheets.append(sheet(page, records, i, pages, chapter))
+    content = "".join(sheets)
     nav = script = ""
     if len(pages) > 1:
-        nav = """<nav><a href="#00-title">ИСКРА / 1256</a><a href="#00-toc">Содержание</a>
-        <a href="#02-first">Глава 1</a><a href="#06-numbers">Глава 2</a><a href="#ref-print">Справочник</a>
+        links = " ".join(
+            f'<a href="#{stem}">{title}</a>' for stem, title in sections(pages).items()
+        )
+        nav = f"""<nav><a href="#00-title">ИСКРА / 1256</a><a href="#00-toc">Содержание</a>
+        {links}
         <button id="practice" aria-pressed="false">Скрыть ответы</button>
         <input type="search" aria-label="Поиск по тексту" placeholder="Слово, команда, пример">
         <div id="matches" aria-live="polite" data-index="main section" data-empty="Совпадений нет"></div></nav>"""
@@ -348,12 +455,6 @@ def main(action):
     OUT.mkdir(exist_ok=True, parents=True)
     rules = inventory()
     records = examples(rules)
-    order = ["print", "loop", "jump", "err25"]
-
-    def page_order(page):
-        key = page.stem.removeprefix("ref-")
-        return ("ref", order.index(key)) if key in order else (page.stem, 0)
-
     pages = sorted((BOOK / "ru").glob("*.md"), key=page_order)
     if action == "test":
         replay(records)
