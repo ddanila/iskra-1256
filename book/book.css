@@ -67,8 +67,7 @@ figure .commands{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
  #inspection pre,#reverse pre{font-size:9pt}
  .parallel figure div.tag{margin-top:0}
 }
-.photo{display:block;width:100%;margin:1em auto}
-.photo.head{max-width:65%}
+.hardware{display:block;width:100%;margin:1em auto}
 .key-scroll{overflow:auto}
 .keymap{display:grid;grid-template-columns:repeat(48,1fr);grid-template-rows:repeat(13,1.48em);gap:1px;min-width:780px;background:var(--ink);padding:.55em;border-radius:.5em;font-size:12px}
 .keymap button{font:700 .88em/1.2 "DejaVu Sans",sans-serif;min-width:0;padding:0;border:0;background:var(--paper)}
@@ -84,8 +83,6 @@ figure .commands{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
  .keymap{min-width:0;font-size:9px}
  .keymap button{font-size:.85em}
  .key-scroll{overflow:visible}
- .photo.desk{width:85%}
- .photo.head{width:51%}
  .errors{font-size:9pt}
  .contents a{padding:.12em 0}
  .alphabet{font-size:8.7pt;line-height:1.2}

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="hardware" viewBox="0 0 1200 570" role="img"
+     aria-label="Клавиатура 007-30. Один плюс совмещён с точкой с запятой слева, другой находится справа, под минусом.">
+  <defs>
+    <linearGradient id="bakelite" x2="0" y2="1">
+      <stop stop-color="#52616a"/><stop offset=".12" stop-color="#313e49"/>
+      <stop offset=".88" stop-color="#24313b"/><stop offset="1" stop-color="#46535c"/>
+    </linearGradient>
+    <linearGradient id="ivory" x2=".2" y2="1">
+      <stop stop-color="#fffdf3"/><stop offset="1" stop-color="#ddd5c5"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".25" y2="1">
+      <stop stop-color="#d4c9b9"/><stop offset="1" stop-color="#817970"/>
+    </linearGradient>
+  </defs>
+  <g font-family="DejaVu Sans,sans-serif" fill="#163048">
+    <rect x="22" y="115" width="1156" height="358" rx="26" fill="#dbe4e3"/>
+    <rect x="20" y="105" width="1160" height="356" rx="24" fill="#101a22"/>
+    <rect x="21" y="98" width="1158" height="350" rx="22" fill="url(#bakelite)" stroke="#172632" stroke-width="3"/>
+    <rect x="76" y="180" width="1056" height="245" rx="8" fill="#16212a" stroke="#64717b" stroke-width="2"/>
+    <rect x="81" y="187" width="1046" height="233" rx="5" fill="#303941"/>
+    <rect x="79" y="122" width="1048" height="54" rx="5" fill="#101a22"/>
+    <circle cx="127" cy="349" r="7" fill="#101a22" stroke="#7f8a90"/>
+    <circle cx="126" cy="347" r="3" fill="#b9d1c8"/>
+    <g text-anchor="middle" font-weight="bold">
+      <!-- switches -->
+    </g>
+    <g stroke="#ba442c" stroke-width="4" fill="none">
+      <path d="M125 204H52V49H202M941 417V523H988"/>
+      <rect x="125" y="192" width="48" height="50" rx="6"/>
+      <rect x="917" y="367" width="48" height="50" rx="6"/>
+    </g>
+    <g fill="#ba442c">
+      <rect x="202" y="13" width="72" height="72" rx="10"/>
+      <rect x="988" y="487" width="72" height="72" rx="10"/>
+    </g>
+    <g fill="white" text-anchor="middle" font-weight="bold">
+      <text x="238" y="42" font-size="32">;</text>
+      <text x="238" y="76" font-size="36">+</text>
+      <text x="1024" y="538" font-size="46">+</text>
+    </g>
+    <g font-size="29">
+      <text x="296" y="59">В нижнем регистре</text>
+      <text x="895" y="59" font-weight="bold" fill="#14675f">Искра 007-30</text>
+      <text x="908" y="534" text-anchor="end">Без переключения регистра</text>
+    </g>
+  </g>
+</svg>

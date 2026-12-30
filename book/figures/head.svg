@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="hardware" viewBox="0 0 1000 500" role="img"
+     aria-label="На головке видны два широких полюса и узкая полоска между ними. Магнитофон читает дорожку единиц в прямом направлении, а дорожку нулей в обратном.">
+  <defs>
+    <linearGradient id="brass" x2=".15" y2="1">
+      <stop stop-color="#f6e5bb"/><stop offset=".45" stop-color="#d1ac69"/><stop offset="1" stop-color="#937340"/>
+    </linearGradient>
+    <linearGradient id="steel">
+      <stop stop-color="#768c94"/><stop offset=".24" stop-color="#c1d0d1"/>
+      <stop offset=".44" stop-color="#fcfaf1"/><stop offset=".55" stop-color="#d6e0df"/>
+      <stop offset=".83" stop-color="#96aaaf"/><stop offset="1" stop-color="#73888f"/>
+    </linearGradient>
+    <pattern id="laminations" width="12" height="9" patternUnits="userSpaceOnUse">
+      <path d="M0 0H12" stroke="#634823" stroke-width="2" opacity=".45"/>
+    </pattern>
+  </defs>
+  <g font-family="DejaVu Sans,sans-serif" fill="#163048" font-size="24">
+    <text x="15" y="28" font-weight="bold">Магнитная головка</text>
+    <text x="523" y="28" font-weight="bold">Рабочая поверхность</text>
+    <!-- Front view. The mounting hardware is shown schematically. -->
+    <g stroke="#283e49" stroke-width="2" stroke-linejoin="round">
+      <path fill="#435969" d="M20 97H444V212H20Z"/>
+      <path fill="url(#brass)" d="M17 70H80L94 99V185H17ZM445 70H382L368 99V185H445Z"/>
+      <path fill="#f3ddb0" d="M17 70L35 53H93L80 70ZM445 70L427 53H369L382 70Z"/>
+      <path fill="#836a44" d="M84 94L104 55H358L378 94V178H84Z"/>
+      <path fill="url(#brass)" d="M86 89L109 55H353L376 89V145H86Z"/>
+      <path fill="url(#laminations)" d="M86 89H376V145H86Z" stroke="none"/>
+      <path fill="url(#steel)" d="M86 137Q150 157 231 157T376 137V230Q307 254 231 254T86 230Z"/>
+      <path fill="#45636b" d="M128 163Q185 181 267 181V201Q179 201 128 181ZM128 194Q185 211 267 211V231Q179 231 128 212Z"/>
+      <path d="M155 194Q193 205 261 206" stroke="#967441" stroke-width="3" fill="none"/>
+      <path d="M223 157V254M233 157V254" stroke-width="1"/>
+      <path fill="#a2b3b7" d="M26 185H83L112 239L169 256V297H26ZM436 185H379L350 239L293 256V297H436Z"/>
+      <path fill="url(#steel)" d="M175 298A57 38 0 0 1 289 298Z"/>
+      <path d="M215 263L230 298H250L235 260" fill="#6c818a"/>
+    </g>
+    <!-- Enlargement preserves the approximate 40 : 20 : 40 proportions. -->
+    <g stroke="#ba442c" stroke-width="2.5" fill="none">
+      <rect x="199" y="169" width="82" height="73" rx="4"/>
+      <path d="M281 169L523 65M281 242L523 282" stroke-dasharray="7 6"/>
+    </g>
+    <rect x="523" y="65" width="186" height="217" rx="7" fill="url(#steel)" stroke="#566f78" stroke-width="2"/>
+    <path d="M524 84H681V156H524ZM524 192H681V264H524Z" fill="#355564"/>
+    <path d="M524 174H670" stroke="#91692e" stroke-width="7"/>
+    <path d="M604 66V281M618 66V281" stroke="#fcfaf1" stroke-width="2"/>
+    <g stroke="#ba442c" stroke-width="2.5" fill="none">
+      <path d="M659 120H748M659 174H748M659 228H748"/>
+    </g>
+    <text x="760" y="128">Полюс</text>
+    <text x="760" y="182">Узкая полоска</text>
+    <text x="760" y="236">Полюс</text>
+    <text x="15" y="352" font-weight="bold">Как магнитофон читает две стороны кассеты</text>
+    <rect x="15" y="375" width="970" height="112" rx="5" fill="#e1eeec"/>
+    <path d="M15 431H985" stroke="#fff" stroke-width="4"/>
+    <text x="35" y="412">Сторона 1</text>
+    <text x="35" y="468">Сторона 2</text>
+    <g fill="#14675f">
+      <path d="M225 400H716V390L742 403L716 416V406H225Z"/>
+      <text x="785" y="412">Единицы</text>
+    </g>
+    <g fill="#ba442c">
+      <path d="M742 456H251V446L225 459L251 472V462H742Z"/>
+      <text x="785" y="468">Нули</text>
+    </g>
+  </g>
+</svg>

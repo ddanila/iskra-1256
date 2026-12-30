@@ -9,6 +9,7 @@ from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from xml.etree import ElementTree
 from unittest.mock import patch
 
 from tools import book
@@ -148,6 +149,17 @@ class BookTests(unittest.TestCase):
             env=dict(env, ISKRA_RAM_KIB="4"),
         )
         self.assertEqual(book.outputs(book.display(proc.stdout)), expected)
+
+    def test_hardware_illustrations(self):
+        for name in ("desk", "head"):
+            drawing = ElementTree.fromstring(plate(name, book.DAC))
+            self.assertEqual(drawing.tag, "{http://www.w3.org/2000/svg}svg")
+            self.assertTrue(drawing.get("aria-label"))
+            self.assertIsNone(drawing.find(".//{*}image"))
+            if name == "desk":
+                caps = drawing.findall(".//{*}g[@transform]")
+                self.assertEqual(len(caps), 110)
+                self.assertEqual(sum("+" in list(cap.itertext()) for cap in caps), 2)
 
     def test_book_keyboard_and_diagnostics(self):
         keyboard = plate("keyboard", book.DAC)

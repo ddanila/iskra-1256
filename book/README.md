@@ -71,9 +71,15 @@ short enough to work through at the keyboard. Readers can go straight to
 chapter 1 and finish with the save and reload exercise in chapter 6.
 
 The opening draws on the [keyboard photographs](../docs/museum.md#keyboards-of-an-early-and-a-later-1256)
-and [laboratory accounts](../docs/literature-ru.md). The illustrated keyboard
-uses the [operator guide](../tools/distribution.py) switch positions. Select a key
-for its legend and a link to a lesson. Colours and key sizes are schematic.
+and [laboratory accounts](../docs/literature-ru.md). The [007-30 drawing](figures/desk.svg.in)
+and interactive keyboard share the [operator guide](../tools/distribution.py)
+switch positions. The [head drawing](figures/head.svg) follows the
+[archive photograph](../captures/drives/005-33-head.jpg). The direction
+arrows come from the [recordings](../docs/p12.md#where-the-two-tracks-lie).
+Both drawings are inline SVG in the offline edition.
+
+On the interactive map, select a key for its legend and a link to a lesson.
+Colours and key sizes are schematic.
 
 Chapter 7 is a collection of independent programs. The seven new projects
 cover piecework, sample statistics, resistance, quadratic equations, plotting,

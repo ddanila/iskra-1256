@@ -3,13 +3,55 @@
 from base64 import b64encode
 from html import escape
 
-from tools.book_inventory import ROOT, inventory
+from tools.book_inventory import BOOK, ROOT, inventory
 from tools.distribution import keyboard
 
-PHOTOS = {
-    "desk": ("keyboards/007-30-whole", "Клавиатура 007-30 перед экраном «Искры»"),
-    "head": ("drives/005-33-head", "Магнитная головка накопителя 005-33"),
-}
+FIGURES = BOOK / "figures"
+
+
+def key_width(sw):
+    return {16: 18, 1: 4, 82: 4, 109: 4, 110: 4}.get(sw, 2)
+
+
+def switch(sw, x, y, *labels):
+    """Render a key on the 1982 console using the atlas half-key grid."""
+    width = key_width(sw) * 22 - 4
+    left = -width // 2
+    radius = 19 if sw <= 11 else 3
+    rim = "#b63c2b" if sw in (76, 77, 78, 79, 80, 81, 83, 84, 85, 110) else "url(#rim)"
+    face = "url(#ivory)"
+    if sw == 16:
+        face, rim, labels = "url(#bakelite)", "#101a22", ()
+    elif sw == 109:
+        labels = ("НИЖНИЙ", "РЕГИСТР")
+    elif sw == 110:
+        labels = ("ФИКСАЦИЯ",)
+    parts = [f'<g transform="translate({105 + 22 * x} {150 + 22 * y})">']
+    if y == 0:
+        color = "#46535c" if 92 <= sw <= 107 else "#ded5be"
+        parts.append(
+            f'<rect x="-21" y="-24" width="42" height="17" rx="3" fill="{color}"/>'
+        )
+        parts.append(
+            '<rect x="-22" y="-5" width="44" height="27" fill="#eee5d3" stroke="#958d81"/>'
+        )
+        if sw == 108:
+            parts.append('<rect x="-6" y="-20" width="12" height="10" fill="#ba442c"/>')
+    else:
+        for inset, top, height, fill in (
+            (0, -20, 41, "#0e171e"),
+            (2, -19, 37, rim),
+            (6, -17, 30, face),
+        ):
+            parts.append(
+                f'<rect x="{left + inset}" y="{top}" width="{width - 2 * inset}" height="{height}" rx="{radius}" fill="{fill}"/>'
+            )
+    for i, label in enumerate(labels):
+        baseline = (0 if len(labels) == 2 else 5) + i * 13 + (9 if y == 0 else 0)
+        size = min(12 if len(labels) == 2 else 17, int((width - 10) * 1.4 / len(label)))
+        parts.append(f'<text y="{baseline}" font-size="{size}">{escape(label)}</text>')
+    return "".join(parts) + "</g>"
+
 
 # Switch numbers in appendix 1 of the 007-30 manual, execution 1.
 HELP = {
@@ -97,7 +139,7 @@ def keymap():
             hint = HELP.get(sw, "Набор знака или буквы.")
         if len(labels) == 2 and group != "special":
             hint = f"Основной знак — {labels[0]}. Нижний регистр — {labels[1]}. {hint}"
-        width = {16: 18, 1: 4, 82: 4, 109: 4, 110: 4}.get(sw, 2)
+        width = key_width(sw)
         legend = "".join(f"<span>{escape(t)}</span>" for t in labels)
         target = links.get(sw, "02-first" if sw <= 15 else "51-help")
         caps.append(
@@ -112,12 +154,11 @@ def keymap():
 
 
 def plate(key, dac):
-    if key in PHOTOS:
-        path, alt = PHOTOS[key]
-        data = b64encode((ROOT / "captures" / f"{path}.jpg").read_bytes()).decode()
-        return (
-            f'<img class="photo {key}" src="data:image/jpeg;base64,{data}" alt="{alt}">'
-        )
+    if key == "desk":
+        keys = "".join(switch(sw, *pos) for sw, pos in keyboard().items())
+        return (FIGURES / "desk.svg.in").read_text().replace("<!-- switches -->", keys)
+    if key == "head":
+        return (FIGURES / "head.svg").read_text()
     if key == "keyboard":
         return keymap()
     if key == "life":
