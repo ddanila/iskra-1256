@@ -168,6 +168,10 @@ class BookTests(unittest.TestCase):
         rows = book.outputs(terminal(life))
         self.assertEqual(rows[-2:], ["ОШИБКА 20", "1 СЕЛЕКТ(1,62,100)"])
 
+    def test_prose_about_iskra125(self):
+        for line in ("№ Н+Н+Н=>А03", "№ 7=>А00=>А01", "№ 100И00", "№ F00"):
+            self.assertEqual(book.outputs(terminal([line])), ["ОШИБКА 1"], line)
+
     def test_prose_about_jumps(self):
         records = json.loads((book.BOOK / "examples.json").read_text())
         wrong = [s.replace("=20П", "<20П") for s in records["equal"]["lines"]]
