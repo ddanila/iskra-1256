@@ -56,6 +56,53 @@ Keep the 16 KiB ROM and 4 KiB RAM targets. Report free bytes, peak call depth an
 temporary RAM for nested expressions when they change. Run `make interactive-p7-check` to catch
 slowdowns in existing integer programs.
 
+## A book on the П7 input language
+
+The [instruction set manual](isa/README.md) covers the processor. Nothing comparable
+covers the language people type at the colon. The factory
+[programming manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
+is a scan without searchable text. Write a short, clear book of about 50 to 60 pages for someone
+who has never seen the machine. Not started.
+
+Take the opening from *The AWK Programming Language*, with useful programs from the
+first page. Take the reference from the BBC Micro User Guide, with one entry per keyword
+giving its syntax, a small example, the result and common mistakes.
+
+1. **First ten minutes.** Calculate, store, print, write and run a program.
+2. **Data.** Numbers, strings and the variables `А`, `И` and `СА`.
+3. **Control.** Marks, jumps, loops and subroutines.
+4. **Devices.** Display, keyboard, printer and tape.
+5. **Reference.** Every keyword and every error code.
+6. **Complete programs.** Five short ones explained, including
+   [Life](software/life.txt).
+7. **Card and comparison.** A one-page summary, and a page for readers who know BASIC.
+   It should say first that the language starts at power-on and is not BASIC.
+
+Decisions:
+
+- Write in Russian first, since the keywords and most likely readers are Russian.
+  Then translate into English under the same rule IDs.
+- Reuse the publishing tools of the instruction set manual for the web page, PDF and card.
+- Run every example on П7 from a cold start in the tests and compare its output with the
+  book. Link each one to the DAC exhibit.
+- Cite the factory manual by section. Where the ROM behaves differently, show both. Mark
+  results that depend on [reconstructed bytes](docs/p7.md).
+- Write new examples and explanations. Credit any period listing.
+
+Work in this order:
+
+1. OCR the factory manual and list its keywords. Compare the list with the
+   [keyboard](firmware/keyboard.md), the [error messages](firmware/messages.md) and the
+   ROM, so that no entry is missed.
+2. Write chapter 1 and the entries for `ПЕЧАТЬ`, `ЦИКЛ` and `ПЕРЕХ`. Review their style
+   before writing more.
+3. Finish the reference, then the other chapters, the card and the translation.
+4. Publish a release and link it from the exhibit beside the mode selector.
+
+The book does not depend on [Артюхов's 1988 booklet](docs/compatibility.md#other-leads)
+on the same language, which we have not been able to read. If a copy turns up, compare
+its explanations and examples with ours.
+
 ## FAST self-compilation
 
 The compiler for a [part of FAST](docs/unharvard.md#compile-fast-on-the-iskra) compiles
