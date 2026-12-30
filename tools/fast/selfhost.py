@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .cassette import programs, unpack, zones
 from .projects import build, check
+from .syntax import character, uncommented
 from .monitor import monitor
 from .trace import difference
 
@@ -93,16 +94,36 @@ def machine(*actions):
     return stops
 
 
+def source_zones(text):
+    """A source on tape. Its texts are in the codes of the display."""
+
+    def line(row):
+        code = uncommented(row)
+        shown = re.sub(
+            '"[^"]*"',
+            lambda m: '"' + "".join(chr(character(c)) for c in m[0][1:-1]) + '"',
+            code,
+        )
+        return shown + row[len(code) :]
+
+    return zones("\n".join(map(line, text.split("\n"))))
+
+
 def input_tape(text, by=1):
     """The first cassette, with the source behind the compiler."""
-    return generation(by) + zones(text)
+    return generation(by) + source_zones(text)
 
 
 # Tokens with more behind them, and how many bytes that is. The rest have none.
-OPERANDS = {2: 1, 3: 1, 4: 2, 24: 2, 18: 6, 49: 2, 50: 2, 51: 1, 52: 1, 53: 1}
-SKIP, PROC, LIBRARY = 2, 18, 20
+OPERANDS = {2: 1, 7: 1, 9: 3, 16: 5, 25: 2, 26: 2, 29: 1, 30: 2, 31: 2, 51: 1, 52: 1}
+OPERANDS |= {53: 1}
+SKIP, DO, PROC, TABLE, LIBRARY, HELP, OPEN = 2, 7, 16, 17, 18, 31, 53
+STORE, WIDE_STORE, INDEX, WIDE_INDEX = 25, 26, 51, 52
 # Calls name a procedure. The numbers of the library come before those of a program.
-OPEN, FIRST, OWN = 53, 64, 73
+FIRST, OWN = 64, 95
+# The variables of the library come last, and so does its table.
+VARIABLES, SHARED, ARRAYS, TABLES, GLYPHS = 64, 225, 230, 242, 255
+START = 10
 
 
 def tokens(text):
@@ -118,6 +139,8 @@ def tokens(text):
     at = 0
     while data[at]:
         size = 1 + OPERANDS.get(data[at], 0)
+        if data[at] == TABLE:
+            size = 2 + data[at + 1]
         yield data[at : at + size]
         at += size
 
@@ -128,26 +151,53 @@ def library():
     The procedures get their numbers in the order of the library.
     """
 
-    def number(token):
-        """The same token with the number that its procedure has in the library."""
-        if token[0] in (PROC, OPEN) and token[1] >= OWN:
-            return bytes([token[0], token[1] - OWN + FIRST]) + token[2:]
-        return token
+    shared = ARRAYS - SHARED
 
-    found = []
-    for token in tokens((HERE / "self/library.fast").read_text()):
+    def variable(n):
+        """The numbers of the variables of the library, of others and of its table."""
+        if n < VARIABLES or ARRAYS <= n < TABLES:
+            return n
+        if n >= TABLES:
+            return GLYPHS
+        return n - shared if n >= VARIABLES + shared else n - VARIABLES + SHARED
+
+    def number(token):
+        """The same token with the numbers that its names have in the library."""
+        op, *rest = token
+        if op in (PROC, OPEN, DO) and rest[0] >= OWN:
+            rest[0] += FIRST - OWN
+        if op == PROC:
+            rest[1] = variable(rest[1])
+        elif op in (STORE, WIDE_STORE, INDEX, WIDE_INDEX):
+            rest[0] = variable(rest[0])
+        return bytes([variable(op), *rest])
+
+    found, calls, tables = [], [], b""
+    for token in map(number, tokens((HERE / "self/library.fast").read_text())):
         if token[0] == LIBRARY:
             break
-        if token[0] == PROC:
-            found.append(number(token))
+        if token[0] == TABLE:
+            tables = token
+        elif token[0] == PROC:
+            found.append(token)
         elif found and token[0] != SKIP:
-            found[-1] += number(token)
-    # The last one is MAIN.
+            found[-1] += token
+            if token[0] in (OPEN, DO, HELP) and token[1] >= FIRST:
+                calls.append((len(found) - 1, token[1] - FIRST))
+            elif token[0] in (SHARED, SHARED + 1) and len(found) - 1 > START:
+                # MAIN has to give these their first values.
+                calls.append((len(found) - 1, START))
+    # The last one is MAIN. The table goes with the procedure before it.
+    found[-2] = tables + found[-2]
     data = b"".join(bytes([len(x)]) + x for x in found[:-1])
     parts = [data[i : i + 224] for i in range(0, len(data), 224)]
+    pairs = [n for pair in sorted(set(calls), reverse=True) for n in pair]
     return [
-        f"table library_{i} = {', '.join(map(str, part))}\n"
-        for i, part in enumerate(parts, 1)
+        f"table {name} = {', '.join(map(str, part))}\n"
+        for name, part in [
+            *((f"library_{i}", part) for i, part in enumerate(parts, 1)),
+            ("calls", [*pairs, 0]),
+        ]
     ]
 
 

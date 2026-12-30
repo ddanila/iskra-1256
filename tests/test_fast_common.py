@@ -17,10 +17,12 @@ from tools.trainer import KEYS
 
 
 class Programs:
-    """Random programs that end, use every kind of variable and stay in range."""
+    """Random programs that end, use every kind of variable and stay in range. The plain
+    ones only have what the compiler on the Iskra knows."""
 
-    def __init__(self, seed):
+    def __init__(self, seed, plain=False):
         self.rng = random.Random(seed)
+        self.plain = plain
         self.loops = 0
         # Whether a loop can count in G, which the procedure reads too
         self.shared = False
@@ -40,8 +42,10 @@ class Programs:
         if depth and pick < 0.6:
             return self.rng.choice(["-", "not "]) + self.expression(depth - 1)
         if depth and pick < 0.62:
-            word = self.rng.choice(["abs", "integer"])
+            word = self.rng.choice(["integer" if self.plain else "abs", "integer"])
             return f"{word}({self.expression(depth - 1)})"
+        if depth and pick < 0.645 and self.plain:
+            return self.element()
         if depth and pick < 0.64:
             return self.rng.choice(
                 [
@@ -83,6 +87,8 @@ class Programs:
 
     def statement(self, depth, loop):
         kind = self.rng.random()
+        if kind < 0.05 and self.plain:
+            return [self.rng.choice(['line[4] = "NO"', "put line[b mod 4 : 3]"])]
         if kind < 0.04:
             return [f"line[4 : 6] = {self.expression()}"]
         if kind < 0.05:
@@ -142,10 +148,12 @@ class Programs:
             "byte line[10]\nword g\ninteger low[4]\ninteger s = -300\nword w = 500\nword v\nbyte b = 77\nbyte c\n"
             "proc mix(x, y: byte)\nword z = x + y\nw = z * 3\nc += y\n"
         )
+        start = "line[4 : 6] = -17"
         tail = 'print w, " ", v, " ", b, " ", c, " ", s, line[4 : 5] == "0"\nfor n = 0 to 4\nwrite few[n], ",", wide[n], ","\nend'
-        return "\n".join(
-            [head + "\n".join(procedure), "end", "line[4 : 6] = -17", *main, tail]
-        )
+        if self.plain:
+            start = 'line[0] = "   -17"'
+            tail = tail.replace('line[4 : 5] == "0"', "line[4]")
+        return "\n".join([head + "\n".join(procedure), "end", start, *main, tail])
 
 
 class CommonLanguage(unittest.TestCase):

@@ -482,7 +482,7 @@ and the generated assembly are those of the running one. **Break on line** stops
 segment, or in all of them if the line stands before the first `segment`. A breakpoint
 such as `2:2010` is an address in the second segment.
 
-The [compiler that runs on the Iskra](unharvard.md#compile-fast-on-the-iskra) has four.
+The [compiler that runs on the Iskra](unharvard.md#compile-fast-on-the-iskra) has five.
 
 A part of the language can also be
 [compiled on the Iskra itself](unharvard.md#compile-fast-on-the-iskra).

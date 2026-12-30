@@ -5,9 +5,12 @@ from functools import cache
 from pathlib import Path
 
 from ..console import display
+from ..fast import selfhost
+from ..fast.cassette import programs, unpack
 from ..fast.common import keyboard_source
 from ..fast.projects import build as link
 from ..fast.syntax import SCREEN
+from ..fast.targets import CARD
 from .observer import Cassette, run
 from .rom import build
 from .rom.editor import FILL, FIRST, PAGES
@@ -57,6 +60,20 @@ def native(text, keys=b"", checked=True):
     debug = image["debug"]
     stops = {"DONE": debug["done"], "FAULT": debug.get("rangeTrap", 65535)}
     return run((image["bytes"], image["kind"], stops), bytes(4096), keys)
+
+
+def built_on_iskra(text, kib=32):
+    """The card with a native program that the compiler on the Iskra has compiled."""
+    made = selfhost.compile_and_run(text, execute=False, kib=kib)
+    code = unpack(programs(made["tape"])[0])
+    # The loader in the lower half only jumps to the program. The upper one is RAM.
+    size = CARD.capacity
+    start = bytes([48, CARD.origin >> 8, 0])
+    kinds = b"\1" * len(start)
+    memory = start.ljust(size, b"\0") + code.ljust(size, b"\0")
+    # A program ends at 2002, and at 2004 with a wrong index.
+    stops = {"DONE": CARD.origin + 2, "FAULT": CARD.origin + 4}
+    return memory, kinds.ljust(size, b"\0") + b"\1" * size, stops
 
 
 def screen(events):

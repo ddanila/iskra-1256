@@ -1274,14 +1274,10 @@ class Compiler(unittest.TestCase):
             "sbyte d[4]": 1,
         }
         larger = {
-            "byte g = 2": 12,
             "byte while = 2": 12,
+            "byte byte = 2": 12,
             "byte not = 2": 12,
-            "byte B = 1": 1,
             "\ta = 1": 1,
-            "if a == 1 or f(a) == 1": 6,
-            "if a == 1 or arr[a / a] == 1": 6,
-            "if a == 1 or text[a] == 1": 6,
             "length(text)": 1,
             "a = 0x10": 1,
             "arr[f(a)] += 1": 6,
@@ -1307,13 +1303,25 @@ class Compiler(unittest.TestCase):
             ("proc f(a: byte,)\nend\n" + whole, 1, 1, True),
             ("byte a[0]\n" + whole, 3, 1, True),
             ("byte a[7937]\n" + whole, 3, 1, True),
-            ('table a = "$"\n' + whole, 1, 1, True),
             ('table a = "AB\n' + whole, 1, 1, True),
             ("\n", 6, 2, False),
             (START + 1000 * "\n" + "a = 1\n", 7, 1002, True),
             (START + f"byte {'a' * 16} = 1\nreturn 1\nend\n", 12, 2, False),
             (START + "byte a = 1\n" + 17 * "if a == 1\n", 8, 19, False),
-            (START + "byte a = 1\n" + 256 * "if a == 1\nend\n", 4, 513, False),
+            (
+                START + "byte a = 1\n" + 256 * "if a == 1\nend\n" + "end\n",
+                4,
+                513,
+                False,
+            ),
+            ("byte arr[2]\nbyte arr = 1\n" + whole, 12, 2, True),
+            ("const k = 300\nbyte k\n" + whole, 12, 2, True),
+            ("byte random\n" + whole, 12, 1, False),
+            (START + "print 1:\nend\n", 1, 2, True),
+            (START + "f(1)\nend\nproc f(a, b)\nend\n", 6, 4, False),
+            ("proc g()\nf(1)\nend\n" + whole, 7, 2, True),
+            ("proc g()\nf(1)\nend\nproc f(a, b)\nend\n" + whole, 6, 4, True),
+            ("proc g()\nf(1)\nf()\nend\nproc f(a)\nend\n" + whole, 6, 3, True),
             (START + f"byte a = 1\nreturn 1{127 * ' + a'}\nend\n", 8, 3, False),
             (SEGMENTS.replace("+ extra\nend\n", "+ sum\nend\n", 1), 7, 10, True),
             (SEGMENTS.replace("n += 1\n", "n += extra\n"), 7, 4, True),
@@ -1326,8 +1334,8 @@ class Compiler(unittest.TestCase):
             (SEGMENTS.replace("restart\nend\n", "restart\n"), 5, 14, True),
             ("table a = 1" + 224 * ", 1" + "\n" + whole, 4, 1, False),
         ]
-        names = "".join(f"byte a{i} = {i}\n" for i in range(168))
-        cases.append((names + whole, 13, 168, False))
+        names = "".join(f"byte a{i} = {i}\n" for i in range(162))
+        cases.append((names + whole, 13, 162, False))
 
         def refuse(case):
             found = []
@@ -1354,6 +1362,16 @@ class Compiler(unittest.TestCase):
         text = names + START + total + deep + "return a0\nend\n"
         made = selfhost.compile_and_run(text)
         self.assertEqual(made["result"], sum(range(83)) + 100 & 255)
+        # The addresses of a procedure share a page. The second one here does not fit the
+        # page of the first one, although that is not full.
+        ifs = "if n == 1\nn += 1\nend\n"
+        text = f"byte n = 0\nproc a()\n{180 * ifs}end\n{START}{100 * ifs}a()\n"
+        made = selfhost.compile_and_run(text + "return n + 7\nend\n")
+        self.assertEqual(made["result"], 7)
+        # The library may keep something while a global variable gets its first value.
+        text = "word a = 300\nword b = 7\nword x = a * b + b * 11 + a / b\n"
+        made = selfhost.compile_and_run(f"{text}{START}return byte(x - 2000)\nend\n")
+        self.assertEqual(made["result"], 300 * 7 + 77 + 42 - 2000)
         # The program reaches the upper half of the card, but no further.
         text = names + START + "{}return a80\nend\n"
         made = selfhost.compile_and_run(text.format(500 * "a80 -= a81\n"))
