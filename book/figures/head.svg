@@ -12,11 +12,18 @@
     <pattern id="laminations" width="12" height="9" patternUnits="userSpaceOnUse">
       <path d="M0 0H12" stroke="#634823" stroke-width="2" opacity=".45"/>
     </pattern>
+      <!-- The pair occupies about half the face height (docs/p12.md). -->
+      <g id="head-poles" stroke="#283e49" stroke-width="1">
+        <path fill="#355564" d="M-48 -25H48V-5H-48ZM-48 5H48V25H-48Z"/>
+        <path d="M-37 0H37" stroke="#91692e" stroke-width="3"/>
+        <path d="M-4 -48V48M4 -48V48" stroke="#fcfaf1"/>
+      </g>
   </defs>
   <g font-family="DejaVu Sans,sans-serif" fill="#163048" font-size="24">
     <text x="15" y="28" font-weight="bold">Магнитная головка</text>
-    <text x="523" y="28" font-weight="bold">Рабочая поверхность</text>
+    <text x="446" y="28" font-weight="bold">Рабочая поверхность</text>
     <!-- Front view. The mounting hardware is shown schematically. -->
+    <g transform="translate(0 17) scale(.9)">
     <g stroke="#283e49" stroke-width="2" stroke-linejoin="round">
       <path fill="#435969" d="M20 97H444V212H20Z"/>
       <path fill="url(#brass)" d="M17 70H80L94 99V185H17ZM445 70H382L368 99V185H445Z"/>
@@ -25,28 +32,23 @@
       <path fill="url(#brass)" d="M86 89L109 55H353L376 89V145H86Z"/>
       <path fill="url(#laminations)" d="M86 89H376V145H86Z" stroke="none"/>
       <path fill="url(#steel)" d="M86 137Q150 157 231 157T376 137V230Q307 254 231 254T86 230Z"/>
-      <path fill="#45636b" d="M128 163Q185 181 267 181V201Q179 201 128 181ZM128 194Q185 211 267 211V231Q179 231 128 212Z"/>
-      <path d="M155 194Q193 205 261 206" stroke="#967441" stroke-width="3" fill="none"/>
-      <path d="M223 157V254M233 157V254" stroke-width="1"/>
+      <use href="#head-poles" transform="translate(231 205.5)"/>
       <path fill="#a2b3b7" d="M26 185H83L112 239L169 256V297H26ZM436 185H379L350 239L293 256V297H436Z"/>
       <path fill="url(#steel)" d="M175 298A57 38 0 0 1 289 298Z"/>
       <path d="M215 263L230 298H250L235 260" fill="#6c818a"/>
     </g>
     <!-- Enlargement preserves the approximate 40 : 20 : 40 proportions. -->
     <g stroke="#ba442c" stroke-width="2.5" fill="none">
-      <rect x="199" y="169" width="82" height="73" rx="4"/>
-      <path d="M281 169L523 65M281 242L523 282" stroke-dasharray="7 6"/>
+      <rect x="166" y="157" width="130" height="97" rx="4"/>
+      <path d="M296 157L495.56 66.67M296 254L495.56 282.22" stroke-dasharray="7 6"/>
     </g>
-    <rect x="523" y="65" width="186" height="217" rx="7" fill="url(#steel)" stroke="#566f78" stroke-width="2"/>
-    <path d="M524 84H681V156H524ZM524 192H681V264H524Z" fill="#355564"/>
-    <path d="M524 174H670" stroke="#91692e" stroke-width="7"/>
-    <path d="M604 66V281M618 66V281" stroke="#fcfaf1" stroke-width="2"/>
-    <g stroke="#ba442c" stroke-width="2.5" fill="none">
-      <path d="M659 120H748M659 174H748M659 228H748"/>
     </g>
-    <text x="760" y="128">Полюс</text>
+    <rect x="446" y="77" width="260" height="194" rx="7" fill="url(#steel)" stroke="#566f78" stroke-width="2"/>
+    <use href="#head-poles" transform="translate(576 174) scale(2)"/>
+    <path d="M657 144H748M643 174H748M657 204H748" stroke="#ba442c" stroke-width="2.5" fill="none"/>
+    <text x="760" y="152">Полюс</text>
     <text x="760" y="182">Узкая полоска</text>
-    <text x="760" y="236">Полюс</text>
+    <text x="760" y="212">Полюс</text>
     <text x="15" y="352" font-weight="bold">Как магнитофон читает две стороны кассеты</text>
     <rect x="15" y="375" width="970" height="112" rx="5" fill="#e1eeec"/>
     <path d="M15 431H985" stroke="#fff" stroke-width="4"/>
