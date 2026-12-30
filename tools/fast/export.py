@@ -55,52 +55,22 @@ def lessons():
         )
 
 
+def compiler_files():
+    """The modules that DAC calls, and all that these import."""
+    package, waiting = {}, ["__init__", "native", "linker", "monitor"]
+    while waiting:
+        name = waiting.pop()
+        if name not in package:
+            text = package[name] = (Path("tools/fast") / f"{name}.py").read_text()
+            # An import inside a function belongs to a command that DAC never calls.
+            waiting += re.findall(r"(?m)^from \.(?: import )?(\w+)", text)
+    return dict(sorted(package.items()))
+
+
 def main():
     out = Path("build/fast/export")
     out.mkdir(parents=True, exist_ok=True)
-    package = {
-        k: (Path("tools/fast") / (k + ".py")).read_text()
-        for k in (
-            "__init__",
-            "common",
-            "grammar",
-            "backend",
-            "arithmetic",
-            "numeric",
-            "functions",
-            "decimal_ops",
-            "modules",
-            "library",
-            "meaning",
-            "screen",
-            "aggregate",
-            "cassette",
-            "monitor",
-            "targets",
-            "loops",
-            "flow",
-            "rules",
-            "compiler",
-            "semantics",
-            "expressions",
-            "statements",
-            "relocation",
-            "placement",
-            "segments",
-            "metadata",
-            "syntax",
-            "layout",
-            "linker",
-        )
-    }
-    # An import inside a function belongs to a command that DAC never calls.
-    needed = {
-        m
-        for text in package.values()
-        for m in re.findall(r"(?m)^from \.(\w+) import", text)
-    }
-    if missing := needed - set(package):
-        raise ValueError(f"the exported compiler lacks {sorted(missing)}")
+    package = compiler_files()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     pin = subprocess.check_output(
         ["git", "rev-parse", "HEAD:third_party/dac-emulation"], text=True
