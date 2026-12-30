@@ -59,5 +59,11 @@ figure .commands{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
  .alphabet{font-size:9.5pt;line-height:1.35}
  .practice table{margin:.75em 0}
  .practice td{padding:.25em .6em}
- #inspection pre{font-size:9.4pt}
+ .parallel figure{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;column-gap:1em}
+ .parallel figure figcaption{grid-column:1/-1}
+ .parallel figure pre:first-of-type{grid-row:2/4}
+ .parallel figure pre.answer{align-self:start}
+ .parallel figure pre{font-size:9.5pt}
+ #inspection pre,#reverse pre{font-size:9pt}
+ .parallel figure div.tag{margin-top:0}
 }

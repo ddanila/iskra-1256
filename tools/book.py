@@ -375,9 +375,10 @@ def sheet(page, records, n, pages=(), chapter=1):
             style, label = "index", "Указатель"
             blocks.insert(1, "<!-- alphabet -->")
         elif page.stem == "28-solutions":
-            style, label = "practice", "Решения"
+            style, label = "practice parallel", "Решения"
         elif chapter >= 2:
-            style, label = "practice", f"Глава {chapter:02}"
+            style = "practice parallel" if chapter >= 3 else "practice"
+            label = f"Глава {chapter:02}"
         body = "".join(
             contents(pages)
             if b == "<!-- contents -->"
