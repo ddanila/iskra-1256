@@ -15,3 +15,10 @@ book-check book-pdf: build/bosgi/reference
 book-html: book-check
 
 test: book-check book-test
+
+# Optional publication step. Ordinary builds stay independent of DAC.
+BOOK_DEST ?= ../dac/public/iskra-1256/book
+.PHONY: book-export
+book-export: book
+	mkdir -p "$(BOOK_DEST)"
+	cp build/book/iskra-p7-ru.html build/book/iskra-p7-ru.pdf build/book/iskra-p7-card-ru.pdf "$(BOOK_DEST)/"

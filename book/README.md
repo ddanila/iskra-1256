@@ -60,17 +60,20 @@ and follow the steps once, watching for accidental repeated instructions.
    reference entries on the *BBC Micro User Guide*.
 6. Review the Russian edition from cold start through cassette reload. Check
    page breaks, examples, glossary, BASIC comparison and single-page card.
-7. Translate under the same rule IDs. Keep the keyboard and programs in their
-   original notation. Release both PDFs, searchable HTML files and cards, then
-   link them beside the DAC mode selector.
+7. Publish the Russian trial edition beside the DAC configuration selector.
+   Invite [corrections](https://github.com/ddanila/iskra-1256/issues/new) with
+   page, input and actual result. Review the workshop exercise and reference
+   pages with readers before freezing the Russian source.
+8. Translate the corrected edition under the same rule IDs. Keep the keyboard
+   and programs in their original notation. Publish the English edition separately.
 
 ## Reading routes and page budget
 
-Allow 70–80 A4 pages for the Russian edition. Keep the six core chapters
+There is no page limit. Give each lesson one idea. Keep the six core chapters
 short enough to work through at the keyboard. Readers can go straight to
 chapter 1 and finish with the save and reload exercise in chapter 6.
 
-The opening draws on the [keyboard photographs](../docs/museum.md#keyboards-of-an-early-and-a-later-1256)
+The historical notes draw on the [keyboard photographs](../docs/museum.md#keyboards-of-an-early-and-a-later-1256)
 and [laboratory accounts](../docs/literature-ru.md). The [007-30 drawing](figures/desk.svg.in)
 and interactive keyboard share the [operator guide](../tools/distribution.py)
 switch positions. The [head drawing](figures/head.svg) follows the
@@ -99,7 +102,8 @@ preserves the two different values printed for March 1989.
 ## Build the book
 
 With the normal native prerequisites, Chrome and Poppler installed, run
-`make book`. Set `CHROME` to select a different Chrome executable. Open
+`make book`. The printer looks for `google-chrome` on PATH and on macOS
+checks the system and user Applications folders. Set `CHROME` to override it. Open
 `build/book/iskra-p7-ru.html`, `iskra-p7-ru.pdf` or `iskra-p7-card-ru.pdf` in
 that directory. The factory scan and a DAC checkout are unnecessary. The
 HTML shares the ISA manual’s [stylesheet](../isa/templates/manual.css) and
@@ -114,9 +118,10 @@ emulator delay and the text explains when to press ОСТАН by hand.
 
 - `make book-check` validates the register and example links and renders
   the HTML. `make book-html` is an alias. See `build/book/coverage.json`
-  for entries still to write. A rule used in a lesson may lack its own article.
+  for the article or diagnostic table and the worked examples for each rule.
 - `make book-test` starts each keyboard session on a fresh 4 KiB П7. It also
-  runs the attached Life program at 8 KiB and checks the second generation
+  saves the square program, rewinds, reloads it on a fresh machine and
+  checks the new answer. It runs the attached Life program at 8 KiB and checks the second generation
   against the compatibility test. The
   [example records](examples.json) with a scan number select sessions from
   `build/workloads.json` and link to those programs in DAC. The build checks
@@ -127,6 +132,9 @@ emulator delay and the text explains when to press ОСТАН by hand.
   Echoes and right padding are omitted. Leading spaces in tables and plots matter.
 - `make book-pdf` and `make book-card` use the ISA manual's Chrome print
   pipeline. Check the A4 pages visually after changing layout.
+- Run `make book-export` to refresh the [trial edition](https://ddanila.github.io/dac/iskra-1256/book/iskra-p7-ru.html)
+  in a sibling DAC checkout. Override `BOOK_DEST` for another staging directory.
+  Review the HTML, PDF and card together before pushing DAC.
 - `make book-translation` reports missing English pages until translation
   starts. Once `en/` exists, missing pages, changed example IDs and stale
   Russian source hashes fail the check. See `build/book/translation.json`.
@@ -141,6 +149,9 @@ Indent literal text by four spaces. In prose or the second column of a table,
 link to a local Markdown filename for internal navigation. Use a
 `<!-- plate: keyboard -->` marker for a [generated illustration](../tools/book_plates.py).
 
+Group three to five short entries on a page. Keep longer worked articles where
+the explanation depends on several screenfuls. The build rejects missing or
+duplicate language forms. The diagnostic tables remain separate.
 A reference filename `ref-ID.md` names its primary inventory row. List
 the primary ID and any related forms in `REFERENCES` in the book builder,
 in reading order. An index term links to its first example and its reference

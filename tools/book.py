@@ -16,6 +16,7 @@ from tools.compatibility import cases, frames, verify
 from tools.console import SCREEN, command, display, encode
 from tools.credits import MODERN, listing
 from tools.print_html import print_html
+from tools.distribution import terminal
 
 TEMPLATES = ROOT / "isa/templates"
 DAC = "https://ddanila.github.io/dac/iskra-1256.html"
@@ -52,7 +53,10 @@ def examples(rules):
                 for line in session["lines"]
             ]
             record["credit"] = session["credit"]
-        keys = b"".join(map(encode, record["lines"]))
+        keys = b"".join(
+            encode("@4f" if line == "[СТЕРЕТЬ ОПЕРАТОР]" else line)
+            for line in record["lines"]
+        )
         if "scan" in record and keys.decode().split() != sessions[key]["contacts"]:
             raise ValueError(f"{key}: printed keys differ from the workload")
         record["keys"] = keys
@@ -82,11 +86,32 @@ def compare(key, record, text):
         raise ValueError(f"{key}: expected {record['result']}, got {actual}")
 
 
+def replay_tape(lines):
+    with TemporaryDirectory() as folder:
+        tape = Path(folder) / "square.tap"
+        saved = outputs(terminal([*lines, "ВЫВОД П(,)"], dest=tape))
+        loaded = outputs(terminal(["F04(2)", "ВВОД П(,)", "СЧЕТ", "8"], source=tape))
+        if saved != ["?7", " 49.000000"] or loaded != [
+            "           ВЫПОЛНЕН",
+            "?8",
+            " 64.000000",
+        ]:
+            raise ValueError(f"Cassette lesson: {saved}, {loaded}")
+        return "saved 7², rewound and reloaded on cold start, 8² = 64"
+
+
 def replay(records):
     env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
     report = {}
     known = {case.name: case for case in cases()}
     for key, record in records.items():
+        if record.get("cassette"):
+            with TemporaryDirectory() as folder:
+                text = terminal(record["lines"], dest=Path(folder) / "test.tap")
+            compare(key, record, text)
+            (OUT / f"{key}.txt").write_text(text)
+            report[key] = "writable cassette, keyboard wait"
+            continue
         proc = subprocess.run(
             command(),
             input=record["keys"],
@@ -106,6 +131,8 @@ def replay(records):
         compare(key, record, text)
         report[key] = status
         print(key, status)
+    report["cassette"] = replay_tape(records["square-tape"]["lines"])
+    print(report["cassette"])
     # The complete magazine listing is an attachment. Check its screen as well
     # as its transcript, including the timed stop in the second generation.
     life = known["life"]
@@ -168,19 +195,45 @@ def chapters(pages):
 
 
 REFERENCES = {
+    "reset": ("reset-key", "lower", "lock"),
+    "start": ("number", "assign"),
+    "clear": ("run", "restart"),
+    "literal": ("exponent", "negate", "pi"),
+    "group": ("plus", "minus", "times", "divide"),
+    "power": ("abs", "integer", "sqrt"),
+    "log": ("exp", "hip", "sinh", "cosh", "tanh"),
+    "radians": ("degrees", "sin", "cos", "tan"),
+    "arc": ("asin", "acos", "atan"),
     "real": ("index", "indirect"),
     "string": ("quoted", "char", "indexed-string"),
+    "slice": ("hex", "extract"),
+    "format": ("parse", "shift"),
     "select": (),
+    "input": ("input-string", "tab"),
     "print": (),
-    "loop": ("end-loop",),
+    "width": ("newline",),
     "jump": ("label", "less", "greater", "equal"),
     "call": ("subroutine", "dispatch"),
+    "switch": ("trap", "stop"),
+    "loop": ("end-loop",),
+    "cursor": ("insert", "erase", "erase-line", "edit"),
+    "list": ("page", "listing", "delete"),
+    "step": ("step-sub", "user", "interrupt"),
+    "save": ("load", "rewind"),
+    "save-data": ("load-data", "skip"),
+    "read": ("write", "ready"),
+    "send": ("receive",),
     "err25": (),
 }
 
 
 def page_order(page):
     stem = page.stem
+    # Keep the original fragment URLs as the reading order changes.
+    if stem in ("01-desk", "01-history"):
+        return ("56-history", stem)
+    if stem == "01-keys":
+        return ("37-zkeys", 0)
     if stem.startswith("ref-"):
         return ("ref", list(REFERENCES).index(stem[4:]))
     return (stem, 0)
@@ -193,6 +246,13 @@ def reference_entries(pages):
         if page.stem.startswith("ref-")
         for key in [page.stem[4:]]
         for rule in (key, *REFERENCES[key])
+    }
+
+
+def diagnostic_pages(rules):
+    tables = {"73": "53-codes.md", "74": "54-codes.md"}
+    return {
+        key: tables[row["scan"]] for key, row in rules.items() if key.startswith("err")
     }
 
 
@@ -211,10 +271,16 @@ def check(pages, rules, records):
             ):
                 raise ValueError(f"{page}: missing example for reference entry")
 
+    language = {key for key in rules if not key.startswith("err")}
+    if missing := language - entries.keys():
+        raise ValueError(f"Missing language forms: {sorted(missing)}")
+    if len(entries) != sum(1 + len(group) for group in REFERENCES.values()):
+        raise ValueError("Repeated rule or missing reference page")
     if not REFERENCES.keys() <= entries.keys() or entries.keys() - rules.keys():
         raise ValueError("Missing reference entry or unknown rule")
     if sorted(used) != sorted(records):
         raise ValueError("Each example must appear exactly once")
+    entries = diagnostic_pages(rules) | entries
     coverage = {
         key: dict(
             row,
@@ -227,7 +293,7 @@ def check(pages, rules, records):
         json.dumps(coverage, indent=2, ensure_ascii=False) + "\n"
     )
     print(
-        f"{len(set(entries.values()))} reference pages, {len(rules)} inventory rows, {len(used)} sessions"
+        f"{len(REFERENCES)} reference pages, {len(rules)} inventory rows, {len(used)} sessions"
     )
 
 
@@ -237,9 +303,16 @@ def example(key, record):
     listing = escape(
         "\n".join(line.split(" ~")[0] if timed else line for line in lines)
     )
-    copy = "" if timed else '<button class="copy">Скопировать</button>'
+    manual = record.get("cassette") or "[СТЕРЕТЬ ОПЕРАТОР]" in lines
+    copy = "" if timed or manual else '<button class="copy">Скопировать</button>'
     result = escape("\n".join(record["result"]))
-    if "scan" in record:
+    if manual:
+        caption = (
+            "Опыт с чистой кассетой" if record.get("cassette") else "Набор вручную"
+        )
+        caption += f" · {key}"
+        link = ""
+    elif "scan" in record:
         caption = f"Набор · {key} · скан {record['scan']}"
         link = f'<a target="_blank" rel="noopener" href="{DAC}?program={key}">Открыть в эмуляторе ↗</a>'
     else:
@@ -381,7 +454,7 @@ def contents(pages):
     return "".join(links)
 
 
-def alphabetical(pages, records):
+def alphabetical(pages, records, part=None):
     rules = inventory()
     numbers = {page.stem: i for i, page in enumerate(pages, 1)}
     entries = reference_entries(pages)
@@ -402,7 +475,7 @@ def alphabetical(pages, records):
             for rule in records[key]["rules"]:
                 if name(rule) not in terms:
                     add(name(rule), page.stem)
-    for rule, filename in entries.items():
+    for rule, filename in (diagnostic_pages(rules) | entries).items():
         add(name(rule), Path(filename).stem)
     for term, rule in {
         "Ввод числа": "input",
@@ -440,8 +513,11 @@ def alphabetical(pages, records):
 
     rows = []
     for term in sorted(terms, key=sort_key):
+        if part is not None and ("К" <= term[0].upper() <= "Я") != part:
+            continue
         links = " ".join(
-            f'<a href="#{stem}">{n:02}</a>' for stem, n in terms[term].items()
+            f'<a href="#{stem}">{n:02}</a>'
+            for stem, n in sorted(terms[term].items(), key=lambda item: item[1])
         )
         rows.append(f"<div><code>{escape(term)}</code><span>{links}</span></div>")
     return '<div class="alphabet">' + "".join(rows) + "</div>"
@@ -465,13 +541,13 @@ def sheet(page, records, n, pages=(), chapter=1):
             style, label = "card", "Памятка"
         elif page.stem.startswith("ref-"):
             label = "Справочник"
-            if len(MARK.findall(page.read_text())) > 1:
+            if MARK.search(page.read_text()):
                 style = "practice parallel"
         elif page.stem == "01-preface":
             label = "Предисловие"
-        elif page.stem == "zz-index":
+        elif page.stem in ("zz-index", "zz-index-more"):
             style, label = "index", "Указатель"
-            extra = alphabetical(pages, records)
+            extra = alphabetical(pages, records, page.stem == "zz-index-more")
         elif page.stem == "28-solutions":
             style, label = "practice parallel", "Решения"
         elif page.stem.startswith("01-") or page.stem >= "48-tricks":

@@ -1,15 +1,31 @@
 """Use the same offline A4 print pipeline for both Iskra manuals."""
 
 import os
+from pathlib import Path
+import shutil
 import subprocess
+import sys
 import tempfile
+
+
+def chrome():
+    if override := os.environ.get("CHROME"):
+        return override
+    if executable := shutil.which("google-chrome"):
+        return executable
+    if sys.platform == "darwin":
+        for folder in (Path("/Applications"), Path.home() / "Applications"):
+            app = folder / "Google Chrome.app/Contents/MacOS/Google Chrome"
+            if app.is_file() and os.access(app, os.X_OK):
+                return str(app)
+    raise FileNotFoundError("Install Google Chrome or set CHROME to its executable")
 
 
 def print_html(src, dest):
     with tempfile.TemporaryDirectory() as profile:
         subprocess.run(
             [
-                os.environ.get("CHROME", "google-chrome"),
+                chrome(),
                 "--headless",
                 "--disable-gpu",
                 "--disable-background-networking",

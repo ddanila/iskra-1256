@@ -64,8 +64,7 @@ Follow the [book plan](book/README.md) for a Russian introduction to the origina
 П7. Leave FAST out. Run `make book` to review the Russian manuscript.
 Set no page limit. Keep the six core chapters short enough to work through at the
 keyboard, and give each lesson one idea. Let the reference grow until it covers every form.
-Put optional material after the core chapters. Match the page budget and release order in the
-book plan to this section.
+Put optional material after the core chapters.
 
 - [x] Index the [language and diagnostics](book/inventory.tsv) against the factory appendix.
 - [x] Build native replay, HTML, A4 PDF and the keyboard card.
@@ -73,22 +72,23 @@ book plan to this section.
 - [x] Teach data and control flow through the inspection of five parts, with separate solutions.
 - [x] Group related reference forms and link lessons and articles from an alphabetical index.
 - [ ] Review the workshop exercise and the pilot reference articles with the reader.
-- [ ] Say in the preface that the input language is ready at power-on and is not BASIC.
+- [x] Say in the preface that the input language is ready at power-on and is not BASIC.
   Link the BASIC comparison from there, since it is a newcomer's first question.
-- [ ] Extend the reference and index to the remaining language forms. Put three to five
+- [x] Extend the reference and index to the remaining language forms. Put three to five
   short entries on a page instead of one. Take language forms before error codes, which
-  the diagnostic tables already explain. `build/book/coverage.json` lists what is missing.
-- [ ] Replay the cassette lesson as printed, with `ВЫВОД П`, rewind, `ВВОД П` and a run
+  the diagnostic tables already explain. `build/book/coverage.json` maps forms to pages.
+- [x] Replay the cassette lesson as printed, with `ВЫВОД П`, rewind, `ВВОД П` and a run
   of the reloaded program.
-- [ ] Reach the first calculation sooner. Move the pages on the 1980s desk and the
+- [x] Reach the first calculation sooner. Move the pages on the 1980s desk and the
   observatory to the historical notes at the back.
-- [ ] Find Chrome on macOS without setting `CHROME`, so that `make book` runs as described.
+- [x] Find Chrome on macOS without setting `CHROME`, so that `make book` runs as described.
 - [x] Teach dialogue, editing, debugging and a cassette round trip.
 - [x] Add a keyboard map, eight applications, experiments and a BASIC comparison.
 - [x] Add symptom-based troubleshooting, the factory diagnostic tables and the reconstruction epilogue.
-- [ ] Review the Russian edition and test the complete reader walkthrough.
-- [ ] Publish the Russian edition as a trial release and link it from DAC beside the mode
-  selector. Collect corrections from its first readers.
+- [x] Review the Russian edition and test the complete reader walkthrough.
+- [x] Publish the [Russian trial edition](https://ddanila.github.io/dac/iskra-1256/book/iskra-p7-ru.html)
+  beside the DAC mode selector.
+- [ ] Collect corrections from the first readers and revise the Russian edition.
 - [ ] Translate the corrected text and publish the English edition.
 
 ## FAST self-compilation

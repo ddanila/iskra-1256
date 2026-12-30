@@ -12,9 +12,9 @@ import unittest
 from xml.etree import ElementTree
 from unittest.mock import patch
 
-from tools import book
+from tools import book, print_html
 from tools.book_plates import plate
-from tools.distribution import LOAD, SAVE, memory, terminal
+from tools.distribution import memory, terminal
 
 
 class BookTests(unittest.TestCase):
@@ -191,13 +191,42 @@ class BookTests(unittest.TestCase):
     def test_tape_lesson(self):
         records = json.loads((book.BOOK / "examples.json").read_text())
         lines = records["square-tape"]["lines"]
-        with TemporaryDirectory() as d:
-            tape = Path(d) / "square.tap"
-            terminal(lines + [SAVE], dest=tape)
-            answer = terminal(["F04(2)", LOAD, "СЧЕТ", "8"], source=tape)
+        self.assertIn("64", book.replay_tape(lines))
+
+    def test_chrome_discovery(self):
+        with patch.dict(os.environ, {"CHROME": "/custom/browser"}):
+            self.assertEqual(print_html.chrome(), "/custom/browser")
+        with (
+            patch.dict(os.environ, {"CHROME": ""}),
+            patch.object(print_html.sys, "platform", "darwin"),
+            patch.object(print_html.shutil, "which", return_value=None),
+            patch.object(Path, "is_file", return_value=True),
+            patch.object(os, "access", return_value=True),
+        ):
             self.assertEqual(
-                book.outputs(answer), ["           ВЫПОЛНЕН", "?8", " 64.000000"]
+                print_html.chrome(),
+                "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             )
+
+    def test_complete_reference(self):
+        pages = sorted((book.BOOK / "ru").glob("*.md"), key=book.page_order)
+        stems = [p.stem for p in pages]
+        self.assertEqual(stems[2:4], ["01-preface", "02-first"])
+        self.assertLess(stems.index("37-tape"), stems.index("01-desk"))
+        self.assertLess(stems.index("01-desk"), stems.index("01-history"))
+        rules = book.inventory()
+        entries = book.diagnostic_pages(rules) | book.reference_entries(pages)
+        records = book.examples(rules)
+        index = book.alphabetical(pages, records)
+        halves = [book.alphabetical(pages, records, i) for i in (0, 1)]
+        for rule, row in rules.items():
+            self.assertIn(rule, entries)
+            name = f"Ошибка {int(rule[3:])}" if rule.startswith("err") else row["form"]
+            term = f"<code>{book.escape(name)}</code>"
+            self.assertIn(term, index)
+            self.assertEqual(sum(part.count(term) for part in halves), 1)
+            links = index.split(term, 1)[1].split("</div>", 1)[0]
+            self.assertIn(f'href="#{Path(entries[rule]).stem}"', links)
 
     def test_calendar(self):
         data = json.loads((book.BOOK / "examples.json").read_text())
