@@ -136,6 +136,22 @@ class BookTests(unittest.TestCase):
                 book.outputs(terminal([f"2.4{order}=>А00"])), ["ОШИБКА 1"], order
             )
 
+    def test_prose_about_jumps(self):
+        records = json.loads((book.BOOK / "examples.json").read_text())
+        wrong = [s.replace("=20П", "<20П") for s in records["equal"]["lines"]]
+        self.assertEqual(book.outputs(terminal(wrong)), ["?20", "НЕТ", "?19.9", "ДА"])
+        home, away = '№ ПЕЧАТЬ("ДОМА",)', '№ ПЕЧАТЬ("ТАМ",)'
+        for target, result in {"П01": ["ТАМ", "ДОМА"], "М01": ["ТАМ"]}.items():
+            # The second subroutine marks the end of the first.
+            tail = ["№ П02", home] if target == "П01" else []
+            lines = [f"№ ПЕРЕХ {target}", home, f"№ {target}", away, *tail, "СЧЕТ"]
+            self.assertEqual(book.outputs(terminal(lines)), result)
+        # Without a separate path for the first roller zero stays the minimum.
+        lines = ["№ 5=>А00", "№ А00>А02ПЕРЕХ М01", "№ А00=>А02", "№ М01"]
+        self.assertEqual(
+            book.outputs(terminal([*lines, "№ ПЕЧАТЬ(А02,)", "СЧЕТ"])), [" 0.0000000"]
+        )
+
     def test_prose_about_precision(self):
         four, eight = "СЕЛЕКТ(2,4,3)", "СЕЛЕКТ(2,8,32)"
         for lines, result in [
@@ -438,6 +454,8 @@ class BookTests(unittest.TestCase):
         stems = [p.stem for p in pages]
         self.assertEqual(stems[2:4], ["01-preface", "02-first"])
         self.assertLess(stems.index("37-tape"), stems.index("01-desk"))
+        self.assertEqual(stems[stems.index("21-fit") + 1], "26-trace")
+        self.assertEqual(stems[stems.index("23-back") + 1], "26-stop")
         self.assertLess(stems.index("01-desk"), stems.index("01-history"))
         rules = book.inventory()
         entries = book.diagnostic_pages(rules) | book.reference_entries(pages)

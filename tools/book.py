@@ -244,6 +244,10 @@ def page_order(page):
         return ("56-history", stem)
     if stem == "01-keys":
         return ("37-zkeys", 0)
+    if stem == "26-trace":
+        return ("21-trace", 0)
+    if stem == "26-stop":
+        return ("23-stop", 0)
     if stem.startswith("ref-"):
         return ("ref", list(REFERENCES).index(stem[4:]))
     return (stem, 0)
