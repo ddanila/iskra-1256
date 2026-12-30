@@ -27,3 +27,21 @@ section:not(.cover)>p:last-of-type{margin-top:1.5em}
  .card table:not(.matrix){font-size:9pt;line-height:1.2;margin:.8em 0}
  .card td{padding:.27em .55em}
 }
+figure button{padding:.1em .55em;font:inherit;letter-spacing:0}
+figure .commands{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
+.contents a{display:flex;justify-content:space-between;gap:1em}
+.contents b{text-align:right}
+.contents .chapter-start{font-weight:bold;color:var(--ink)}
+@media print{
+ figure button{display:none}
+ .answer[hidden]{display:block}
+ .contents a{padding:.24em 0}
+ .contents p{font-size:.92em}
+}
+@media print{
+ .practice figure{margin:.78em 0}
+ .practice pre{padding:.65em 1em;margin-bottom:.6em;line-height:1.22}
+ .practice aside{margin:.75em 0}
+ .practice h2{margin-top:.92em}
+ .practice .tag{margin:.4em 0}
+}

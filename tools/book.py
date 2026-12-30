@@ -25,21 +25,34 @@ def examples(rules):
     sessions = {row["id"]: row for row in catalog["programs"]}
     records = json.loads((BOOK / "examples.json").read_text())
     for key, record in records.items():
-        session = sessions[key]
         if (
             not record["result"]
             or not record["rules"]
             or set(record["rules"]) - rules.keys()
-            or not 1 <= record["scan"] <= 89
         ):
             raise ValueError(f"{key}: incomplete example or unknown rule")
-        lines = [
-            re.sub(r"^#", "№ ", line).replace("A0", "А0") for line in session["lines"]
-        ]
-        keys = b"".join(map(encode, lines))
-        if keys.decode().split() != session["contacts"]:
+        if "lines" in record:
+            if (
+                key in sessions
+                or "scan" in record
+                or "rows" in record
+                or not record["lines"]
+            ):
+                raise ValueError(f"{key}: conflicting exercise and catalog data")
+            record["credit"] = MODERN
+        else:
+            session = sessions[key]
+            if not 1 <= record["scan"] <= 89:
+                raise ValueError(f"{key}: invalid scan")
+            record["lines"] = [
+                re.sub(r"^#", "№ ", line).replace("A0", "А0")
+                for line in session["lines"]
+            ]
+            record["credit"] = session["credit"]
+        keys = b"".join(map(encode, record["lines"]))
+        if "scan" in record and keys.decode().split() != sessions[key]["contacts"]:
             raise ValueError(f"{key}: printed keys differ from the workload")
-        record.update(lines=lines, keys=keys, credit=session["credit"])
+        record["keys"] = keys
     return records
 
 
@@ -84,7 +97,7 @@ def replay(records):
             raise ValueError(f"{key}: {status}")
         text = display(proc.stdout)
         (OUT / f"{key}.txt").write_text(text)
-        discrepancy = verify(known[key], text, [])
+        discrepancy = verify(known[key], text, []) if "scan" in record else ""
         if discrepancy:
             raise ValueError(f"{key}: {discrepancy}")
         compare(key, record, text)
@@ -157,10 +170,18 @@ def check(pages, rules, records):
 def example(key, record):
     listing = escape("\n".join(record["lines"]))
     result = escape("\n".join(record["result"]))
+    if "scan" in record:
+        caption = f"Набор · {key} · скан {record['scan']}"
+        link = f'<a target="_blank" rel="noopener" href="{DAC}?program={key}">Открыть в эмуляторе ↗</a>'
+    else:
+        caption = f"Практикум · {key}"
+        link = f'<a target="_blank" rel="noopener" href="{DAC}#workbench">Вставить в эмуляторе ↗</a>'
     return (
-        f'<figure id="{key}" title="{escape(record["credit"])}"><figcaption class="tag">Набор · {key} · скан {record["scan"]} '
-        f'<a href="{DAC}?program={key}">Открыть в эмуляторе ↗</a></figcaption>'
-        f'<pre>{listing}</pre><figcaption class="tag">Экран</figcaption><pre class="answer">{result}</pre></figure>'
+        f'<figure id="{key}" title="{escape(record["credit"])}"><figcaption class="tag">{caption}'
+        f'<span class="commands"><button class="copy">Скопировать</button>{link}</span></figcaption>'
+        f'<pre>{listing}</pre><div class="tag">Экран'
+        f'<button aria-controls="answer-{key}" aria-expanded="true">Скрыть ответ</button></div>'
+        f'<pre id="answer-{key}" class="answer">{result}</pre></figure>'
     )
 
 
@@ -194,7 +215,7 @@ def markup(block, records):
         )
         return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
     if block == "<!-- exhibit -->":
-        return f'<p><a href="{DAC}">Архив · Открыть «Искру-1256» ↗</a></p>'
+        return f'<p><a target="_blank" rel="noopener" href="{DAC}">Архив · Открыть «Искру-1256» ↗</a></p>'
     if block.startswith("<!--") or block.count("`") % 2:
         raise ValueError(f"Bad markup: {block}")
     for prefix, tag in [("# ", "h1"), ("## ", "h2"), ("> ", "aside"), ("", "p")]:
@@ -227,7 +248,22 @@ def cover_grid():
     return f'<svg viewBox="0 0 700 178" role="img" aria-label="{word}">{"".join(dots)}</svg>'
 
 
-def sheet(page, records, n):
+def contents(pages):
+    links = []
+    for i, page in enumerate(pages, 1):
+        if page.stem in ("00-title", "00-toc"):
+            continue
+        heading = escape(page.read_text().splitlines()[0][2:])
+        if page.stem == "ref-print":
+            links.append("<h2>Справочник</h2>")
+        style = "chapter-start" if re.match(r"^\d+\.", heading) else ""
+        links.append(
+            f'<a href="#{page.stem}" class="{style}">{heading}<b>{i:02}</b></a>'
+        )
+    return "".join(links)
+
+
+def sheet(page, records, n, pages=()):
     blocks = page.read_text().strip().split("\n\n")
     style, label = "", "Глава 01"
     if page.stem == "00-title":
@@ -237,13 +273,21 @@ def sheet(page, records, n):
         <p>{escape(blocks[1])}</p><p><b>{escape(blocks[2])}</b><br>{MODERN}</p></div>
         {cover_grid()}<p>Русское издание &nbsp; / &nbsp; П7<br>Искра 1256 &nbsp; · &nbsp; Процессор интерпретирующий</p>"""
     else:
-        if page.stem == "card":
+        if page.stem == "00-toc":
+            style, label = "contents", "Содержание"
+            blocks.insert(1, "<!-- contents -->")
+        elif page.stem == "card":
             style, label = "card", "Памятка"
         elif page.stem.startswith("ref-"):
             label = "Справочник"
         elif page.stem == "01-preface":
             label = "Предисловие"
-        body = "".join(markup(b, records) for b in blocks[:-1])
+        elif page.stem >= "06-numbers":
+            style, label = "practice", "Глава 02"
+        body = "".join(
+            contents(pages) if b == "<!-- contents -->" else markup(b, records)
+            for b in blocks[:-1]
+        )
         body += f'<div class="quiet">{markup(blocks[-1], records)}</div>'
     return f"""<section id="{page.stem}" class="{style}">
     <header><span>ISKRA / 1256</span><span>{label}</span></header>
@@ -252,15 +296,19 @@ def sheet(page, records, n):
 
 
 def render(pages, records, name):
-    content = "".join(sheet(page, records, i) for i, page in enumerate(pages, 1))
+    content = "".join(sheet(page, records, i, pages) for i, page in enumerate(pages, 1))
     nav = script = ""
     if len(pages) > 1:
-        nav = """<nav><a href="#00-title">ИСКРА / 1256</a><a href="#01-preface">Предисловие</a>
-        <a href="#02-first">Глава 1</a><a href="#ref-print">Справочник</a>
-        <a href="#ref-err25">Ошибки</a>
+        nav = """<nav><a href="#00-title">ИСКРА / 1256</a><a href="#00-toc">Содержание</a>
+        <a href="#02-first">Глава 1</a><a href="#06-numbers">Глава 2</a><a href="#ref-print">Справочник</a>
+        <button id="practice" aria-pressed="false">Скрыть ответы</button>
         <input type="search" aria-label="Поиск по тексту" placeholder="Слово, команда, пример">
         <div id="matches" aria-live="polite" data-index="main section" data-empty="Совпадений нет"></div></nav>"""
-        script = (TEMPLATES / "search.js").read_text()
+        script = (
+            (TEMPLATES / "search.js").read_text()
+            + "\n"
+            + (BOOK / "practice.js").read_text()
+        )
     ids = re.findall(' id="([^"]+)"', nav + content)
     if len(set(ids)) != len(ids) or set(
         re.findall('href="#([^"]+)"', nav + content)

@@ -92,14 +92,19 @@ HTML shares the ISA manual’s [stylesheet](../isa/templates/manual.css) and
 to open the first result or Escape to clear. The cover uses the display
 model’s dot patterns for `:СЧЕТ` in the ISA cover’s grid.
 
+In HTML, hide all answers before attempting the exercises and reveal each
+one as you go. Printing always includes the answers.
+
 - `make book-check` validates the register and example links and renders
   the HTML. `make book-html` is an alias. See `build/book/coverage.json`
   for entries still to write. A rule used in a lesson may lack its own article.
 - `make book-test` starts each example on a fresh 4 KiB П7. The
-  [example records](examples.json) select sessions from `build/workloads.json`.
-  Their IDs also select the programs in DAC. Keep the listing only in the
-  workload. The build re-encodes the displayed spelling and compares contacts.
-  It checks the compatibility oracle, printed rows and return to keyboard wait.
+  [example records](examples.json) with a scan number select sessions from
+  `build/workloads.json` and link to those programs in DAC. The build checks
+  their key contacts and compatibility oracle. Original exercises supply
+  keyboard lines directly in the example record. Copy them into DAC’s
+  keyboard session editor with numbered listing mode off. Both kinds replay
+  the displayed input and check printed rows and return to keyboard wait.
   Echoes and right padding are omitted. Leading spaces in tables and plots matter.
 - `make book-pdf` and `make book-card` use the ISA manual's Chrome print
   pipeline. Check the A4 pages visually after changing layout.

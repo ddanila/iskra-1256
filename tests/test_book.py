@@ -42,6 +42,24 @@ class BookTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             book.compare("trial", {"result": ["1.0000000"]}, ":1.0000000\r\n:")
 
+    def test_keyboard_replies(self):
+        transcript = ":CЧET \r\n?3\r\n?4\r\n 5.0000000\n\r:"
+        record = {"result": ["?3", "?4", " 5.0000000"]}
+        book.compare("trial", record, transcript)
+        with self.assertRaises(ValueError):
+            book.compare("trial", record, transcript.replace("?4", "4"))
+
+    def test_exercise_links(self):
+        record = {"lines": ["№ Н=>А00"], "credit": "test", "result": ["?3"]}
+        html = book.example("trial", record)
+        self.assertIn("#workbench", html)
+        self.assertIn("№ Н=&gt;А00", html)
+        self.assertIn('aria-controls="answer-trial"', html)
+        self.assertIn('id="answer-trial"', html)
+        manual = book.example("trial", dict(record, scan=53))
+        self.assertIn("?program=trial", manual)
+        self.assertNotIn("#workbench", manual)
+
     def test_edited_translation(self):
         with (
             TemporaryDirectory() as d,

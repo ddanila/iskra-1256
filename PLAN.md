@@ -65,6 +65,7 @@ Follow the [book plan](book/README.md) for a Russian introduction to the origina
 
 - [x] Index the [language and diagnostics](book/inventory.tsv) against the factory appendix.
 - [x] Build native replay, HTML, A4 PDF and the keyboard card.
+- [x] Add an arithmetic chapter with keyboard input, rounding experiments and interactive exercises.
 - [ ] Review the opening chapter, ПЕЧАТЬ, ЦИКЛ, ПЕРЕХ and error 25 with the reader.
 - [ ] Complete the reference and alphabetical index.
 - [ ] Write the remaining lessons and five worked programs.
