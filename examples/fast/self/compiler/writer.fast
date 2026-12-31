@@ -33,12 +33,13 @@ byte recording = 0
 // Which segment this is, and the key that tells whether there is a new cassette
 byte which = 0
 byte key_ = 0
-// 1 while nothing is written
+// 1 while a statement leaves nothing
 byte quiet = 0
 // In the first pass new pages are cleared.
 byte clearing = 1
 page last_page = 0
 byte over = 0
+byte turn_at = 0
 byte turning = 0
 // Procedures and tables, at their numbers. For an array the high byte is its page. The
 // first two are the places where the code before the procedures goes on.
@@ -141,7 +142,7 @@ const lower = 64
 const upper = 128
 const counts = 192
 
-// Record the zone and clear it.
+// Record the zone.
 proc flush()
     byte command = 8
     for i = 0 to 255
@@ -150,7 +151,6 @@ proc flush()
             fail(14)
         end
         command = 9
-        zone[i] = 0
     end
 end
 
@@ -165,16 +165,11 @@ end
 // Code
 
 proc emit(code: byte)
-    if quiet != 0
-        return
-    end
     if pl == 253 and turning == 0
         over = 1
         return
     end
-    if recording != 0
-        zone[pl] = code
-    end
+    zone[pl] = code
     sum += code
     pl += 1
 end
@@ -184,12 +179,12 @@ proc emit2(a: byte, b: byte)
     emit(b)
 end
 
-// Jump to any address. ACC is 0 here and after every jump.
 // A jump, or an address, so many bytes further on
 proc ahead(code: byte, n: byte)
     emit2(code, pl + n)
 end
 
+// Jump to any address. ACC is 0 here and after every jump.
 proc go(page_: byte, offset: byte)
     emit2(48, page_)
     emit(offset)
@@ -255,22 +250,34 @@ proc land_chain()
     land_name(chain)
 end
 
+// The rest of the zone is empty.
+proc end_zone()
+    turning = 1
+    repeat
+        emit(0)
+    until pl == 0
+    turning = 0
+    if recording != 0
+        flush()
+    end
+end
+
+// Find where a statement has to turn to the next page.
+proc find_turn()
+    turn_at = bases[byte(ph + turns)] - 1
+end
+
 // Code runs on within 256 bytes only, and only where ACC is 0 can it jump to the next
 // ones. Nothing else goes on to a new zone.
 proc turn()
     turning = 1
     emit2(48, ph + 1)
-    repeat
-        emit(0)
-    until pl == 0
-    turning = 0
+    end_zone()
     ph += 1
     if ph == 64
         fail(4)
     end
-    if recording != 0
-        flush()
-    end
+    find_turn()
 end
 
 // Begin a piece of at most this many bytes.
@@ -281,7 +288,6 @@ proc room(bytes: byte)
     end
 end
 
-// The variables take cells in this order. A6, A7 and B0 are taken.
 // An instruction that calls this procedure, or reads this table
 proc call_place(name: byte)
     if proc_high[name] == 0 and quiet == 0
@@ -291,6 +297,7 @@ proc call_place(name: byte)
     emit2(proc_high[name] - 32, proc_low[name])
 end
 
+// The variables take cells in this order. A6, A7 and B0 are taken.
 proc cell_of(slot: byte): byte
     if crowded != 0
         // Fractions take all registers, and some cells further on.
@@ -459,13 +466,17 @@ proc drop_two()
     drop(top)
 end
 
-// What is in ACC goes to a cell.
+// What is in ACC goes to a cell, as a byte of operand i.
+proc keep_half(i: byte, row: byte)
+    byte cell = take()
+    store(cell)
+    nest[i + row] = cell
+end
+
 proc spill()
     if held != 0
-        byte cell = take()
-        store(cell)
         nest[held - 1] = k_temp
-        nest[held - 1 + lower] = cell
+        keep_half(held - 1, lower)
         held = 0
     end
 end
@@ -680,24 +691,19 @@ proc pass(i: byte, slot: byte)
     store_slot(slot + 1)
 end
 
-// Is the result of the last operation a word? A shift asks only what it moves.
-proc width(moves: byte): byte
-    byte wide = is_wide(top - 2)
-    if moves == 0 and wide == 0
-        wide = is_wide(top - 1)
+// Is one of the last two operands a word? How far a shift goes never is.
+proc width(): byte
+    if is_wide(top - 1) != 0
+        return 1
     end
-    return wide
+    return is_wide(top - 2)
 end
 
 // Let the library do it. The last parameter is what, or the second operand.
 proc help(name: byte, what: byte)
     byte j = top - 1
     byte i = j - 1
-    byte moves = 0
-    if byte(name - p_left) < 2 or name == p_slide
-        moves = 1
-    end
-    byte wide = width(moves)
+    byte wide = width()
     byte slot = early + bases[name]
     if held == byte(j + 1)
         pass(j, slot + 2)
@@ -763,6 +769,7 @@ end
 // Move by half a byte. A7 can take one half of itself.
 proc shift_half(op: byte, i: byte, wide: byte)
     byte row = lower
+    byte cell = 0
     spill()
     if wide != 0
         // First the byte with halves of both
@@ -775,28 +782,25 @@ proc shift_half(op: byte, i: byte, wide: byte)
             add()
             emit2(231, 183)
         end
-        if op == t_shl
-            store_high()
-        else
-            store_low()
+        byte first = high_cell
+        cell = low_cell
+        if op == t_shr
+            first = cell
+            cell = high_cell
             row = upper
         end
+        store(first)
     end
     if op == t_shl
         emit(247)
         add_half(i, row)
         emit2(231, 183)
-        if wide != 0
-            store_low()
-        end
     else
         add_half(i, row)
         emit2(247, 167)
-        if wide != 0
-            store_high()
-        end
     end
     if wide != 0
+        store(cell)
         replace(i)
     else
         drop(i)
@@ -823,13 +827,9 @@ proc shift(op: byte, i: byte, wide: byte)
         held = 0
     end
     spill()
-    if op == t_shl
-        value = 0
-        fixed = 1
-    else
-        half(i, upper)
+    if op == t_shr
+        add_half(i, upper)
     end
-    add()
     drop(i)
     push_acc_at(i)
     if wide != 0 and t != t_byte
@@ -840,17 +840,16 @@ end
 
 // Jump to the label if the comparison of ACC with the operand is false.
 proc compare(op: byte, n: byte)
-    // ACC is 0 if both are equal, and W1 tells. One branch goes on if the condition is
-    // true, and the other one leaves if it is false.
-    byte stay = 0
+    // The branch that leaves if the condition is false, or 0 if the only one goes on if it
+    // is true.
     byte leave_ = 0
     if op < 2
+        // ACC is 0 if both are equal, and W1 tells.
         if fixed == 0
             subtract()
             value = 0
         end
         emit2(32, value)
-        stay = 45 - op
         leave_ = op + 44
     else
         // Not less than 0 is the same as not more than 255.
@@ -873,24 +872,24 @@ proc compare(op: byte, n: byte)
         end
         if holds != 0
             leave_ = 46
-        else
-            stay = 46
         end
     end
-    if highs[n] >= 128
-        if stay == 0
-            ahead(46, 4)
-            stay = 47
-        end
-        ahead(stay, 5)
-        go_label(n)
-    else if leave_ != 0
+    byte far = highs[n] shr 7
+    if far == 0 and leave_ != 0
         emit2(leave_, lows[n])
         note(n, ph + 64)
-    else
-        ahead(46, 4)
-        go_label(n)
+        return
     end
+    byte stay = 46
+    if leave_ == 46
+        // It has no opposite.
+        ahead(46, 4)
+        stay = 47
+    else if leave_ != 0
+        stay = 89 - leave_
+    end
+    ahead(stay, far + 4)
+    go_label(n)
 end
 
 proc compare_half(row: byte, op: byte, n: byte)
@@ -904,7 +903,7 @@ end
 proc jump_unless(op: byte, n: byte)
     byte j = top - 1
     byte i = j - 1
-    if is_wide(i) + is_wide(j) != 0
+    if width() != 0
         spill()
         byte skip = n
         if op != 0
@@ -953,11 +952,7 @@ proc binary(op: byte)
         push_acc()
         return
     end
-    byte moves = 0
-    if byte(op - t_shl) < 2
-        moves = 1
-    end
-    byte wide = width(moves)
+    byte wide = width()
     if byte(op - t_plus) < 2
         if wide != 0
             sum_words(op, i, j)
@@ -1048,14 +1043,10 @@ proc open_call(name: byte)
         while i != top
             if (nest[i] and 254) == k_global
                 add_half(i, lower)
-                byte cell = take()
-                store(cell)
-                nest[i + lower] = cell
+                keep_half(i, lower)
                 if nest[i + upper] != 0
                     add_half(i, upper)
-                    cell = take()
-                    store(cell)
-                    nest[i + upper] = cell
+                    keep_half(i, upper)
                 end
                 nest[i] += k_temp - k_global
             end
@@ -1086,7 +1077,11 @@ end
 
 proc argument(wide: byte)
     top -= 1
-    give(top - 1, top, wide, t >= t_byte and t - t_call > 2)
+    byte more = 0
+    if t >= t_byte
+        more = t - t_call > 2
+    end
+    give(top - 1, top, wide, more)
 end
 
 proc end_call(returns: byte)
@@ -1098,7 +1093,8 @@ proc end_call(returns: byte)
     byte j = i + 1
     while j != top
         j += 1
-        give(i, j - 1, is_wide(j - 1), j != top)
+        byte wide = is_wide(j - 1)
+        give(i, j - 1, wide, j != top)
     end
     top = i
     call(nest[top + lower])
@@ -1124,7 +1120,6 @@ end
 
 // A procedure gets each character of a text. They stand behind the loop.
 proc say()
-    next()
     byte name = t
     next()
     byte count = t
@@ -1154,78 +1149,72 @@ proc say()
     raw(count)
 end
 
+// Operands and operations that are rare
+proc words_and_help(op: byte)
+    byte i = top - 1
+    byte low = t
+    if op == t_word
+        if held == top
+            spill()
+        end
+        nest[i] = nest[i] or 1
+    else if op == t_byte
+        nest[i] = nest[i] and 254
+        nest[i + upper] = 0
+    else
+        next()
+        byte high = t
+        next()
+        if op == t_help
+            help(low, high)
+        else
+            push(k_number + 1, low, high)
+        end
+    end
+end
+
 // Go over the tokens of an expression. The comparison that ends a condition remains, with
 // its operands.
 proc expression()
-    while true
+    while t >= t_byte
         byte op = t
-        if op >= t_variables
-            if op < t_arrays
-                push_variable(op, 0)
-            else
-                push(k_number, proc_high[op], 0)
-            end
-            next()
+        next()
+        byte name = t
+        if op >= t_arrays
+            push(k_number, proc_high[op], 0)
+        else if op >= t_variables
+            push_variable(op, 0)
         else if op >= t_digits
             push(k_number, op - t_digits, 0)
-            next()
         else if op == t_number
+            push(k_number, name, 0)
             next()
-            push(k_number, t, 0)
+        else if op == t_wide
+            push_variable(name, 1)
             next()
-        else if op == t_wide_number
+        else if op >= t_call
+            end_call(op - t_call)
+        else if op >= t_argument
+            argument(op - t_argument)
+        else if op == t_open
             next()
-            byte low = t
+            open_call(name)
+        else if op >= t_index
             next()
-            push(k_number + 1, low, t)
-            next()
-        else if op == t_help
-            next()
-            byte helper = t
-            next()
-            byte what = t
-            next()
-            help(helper, what)
-        else if op < t_byte
-            return
+            element(name, op - t_index)
         else if op == t_letters
             spill()
             say()
-        else
-            next()
-            byte name = t
-            if op == t_wide
-                push_variable(name, 1)
-                next()
-            else if op == t_word
-                if held == top
-                    spill()
-                end
-                nest[top - 1] = nest[top - 1] or 1
-            else if op == t_byte
-                nest[top - 1] = nest[top - 1] and 254
-                nest[top - 1 + upper] = 0
-            else if op < t_index
-                relation = op - t_equal
-                if relation < 6 and conditional != 0 and t < t_byte
-                    return
-                end
-                if op == t_copy
-                    copy()
-                else
-                    binary(op)
-                end
-            else if op < t_open
-                next()
-                element(name, op - t_index)
-            else if op == t_open
-                next()
-                open_call(name)
-            else if op < t_call
-                argument(op - t_argument)
-            else
-                end_call(op - t_call)
+        else if op == t_copy
+            copy()
+        else if op >= t_or
+            relation = op - t_equal
+            if relation < 6 and conditional != 0 and name < t_byte
+                return
             end
+            binary(op)
+        else
+            words_and_help(op)
         end
     end
 end
@@ -1580,6 +1569,7 @@ proc body()
     else if t == t_end
         close()
     else if t == t_text
+        next()
         say()
     else if t == t_until
         until_()
@@ -1624,7 +1614,7 @@ end
 
 // Go to the next page if the last round found that what follows does not fit this one.
 proc turn_here()
-    if byte(pl + 1) == bases[byte(ph + turns)]
+    if pl == turn_at
         turn()
     end
 end
@@ -1652,8 +1642,15 @@ proc statement()
         turn_here()
     end
     byte start = pl
+    byte before = sum
     clean_body()
-    quiet = 0
+    if quiet != 0
+        // It leaves nothing.
+        pl = start
+        sum = before
+        over = 0
+        quiet = 0
+    end
     if over != 0
         // Next time it begins on another page.
         if start == 0
@@ -1662,7 +1659,10 @@ proc statement()
         over = 0
         bases[byte(ph + turns)] = start + 1
         moved = 1
-        byte whole = place > 1 and start == proc_low[current] and ph == proc_high[current]
+        byte whole = 0
+        if place > 1 and start == proc_low[current] and ph == proc_high[current]
+            whole = 1
+        end
         turn()
         if whole != 0
             // All of the procedure goes there.
@@ -1751,6 +1751,14 @@ proc set_early(count: byte)
     end
 end
 
+proc first_values()
+    place = 0
+    local = t_arrays
+    need = 0
+    current = values_
+    free = early + bases[current]
+end
+
 // The code before the procedures goes on here.
 proc more_values()
     room(3)
@@ -1798,6 +1806,7 @@ proc lines(n: byte)
 end
 
 proc header()
+    clear(zone)
     for i = 0 to 8
         zone[i] = magic[i]
     end
@@ -1807,14 +1816,6 @@ proc header()
 end
 
 // The first values of variables follow.
-proc first_values()
-    place = 0
-    local = t_arrays
-    need = 0
-    current = values_
-    free = early + bases[current]
-end
-
 proc begin()
     last_page = firsts - 1
     proc_low = new_page()
@@ -1830,6 +1831,7 @@ proc begin()
     hundreds = 0
     pl = 0
     ph = 32
+    find_turn()
     sum = 0
     tables = t_tables
     chain = 0
@@ -1869,6 +1871,7 @@ proc once_more()
     sum = first_sum
     pl = proc_low[current]
     ph = proc_high[current]
+    find_turn()
     label = first_label
     line = first_line
     hundreds = first_hundreds
@@ -1915,8 +1918,8 @@ proc go_over()
             end
             if t == t_joined
                 next()
-            else
-                lines(1)
+            else if counting != 0
+                next_line()
             end
         end
     end
@@ -1925,9 +1928,7 @@ proc go_over()
     facts[after + next_line_ + 1] = hundreds
     bases[size_] = ph - 31
     bases[sum_] = sum
-    if recording != 0
-        flush()
-    end
+    end_zone()
 end
 
 proc skip_source()
@@ -1947,7 +1948,6 @@ proc new_tape()
     if key_ == 177
         skip_source()
     end
-    clear(zone)
     xchg(8)
     io(0)
 end

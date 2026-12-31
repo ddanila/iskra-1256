@@ -222,7 +222,10 @@ end
 
 // Is it an operator here? These take values of any type, but only ABS takes a fraction.
 proc any_type(name: byte): byte
-    return name == p_abs or name > p_abs and name <= p_isqrt and fractional != 1
+    if name == p_abs or name > p_abs and name <= p_isqrt and fractional != 1
+        return 1
+    end
+    return 0
 end
 
 // Which type does the value have that begins with the next token? Everything that it is
@@ -541,18 +544,28 @@ proc simple(ending: byte): byte
     end
     token = peek()
     if ending != 0 or change != 0 and cn == 0 and tn == 1
-        return token == t_line or token == s_comma
+        if token == t_line or token == s_comma
+            return 1
+        end
+    else if dirty == 0 and token >= t_or and token <= t_power
+        return 1
     end
-    return dirty == 0 and token >= t_or and token <= t_power
+    return 0
 end
 
 proc number_token(op: byte): byte
-    return op >= t_digits and op < t_variables or op == t_number or op == t_wide_number or op == t_signed or op == s_real or op == s_large
+    if op >= t_digits and op < t_variables or op == t_number or op == t_wide_number or op == t_signed or op == s_real or op == s_large
+        return 1
+    end
+    return 0
 end
 
 // Is it one among fractions?
 proc fraction_token(op: byte): byte
-    return number_token(op) != 0 or op == s_fraction or op == s_fractions
+    if op == s_fraction or op == s_fractions
+        return 1
+    end
+    return number_token(op)
 end
 
 // The operand is a fraction by itself.
@@ -744,7 +757,10 @@ proc operator(op: byte)
     if left != stack[tn]
         fail(7)
     end
-    byte compared = op >= t_equal and op < t_norm
+    byte compared = 0
+    if op >= t_equal and op < t_norm
+        compared = 1
+    end
     if left == k_fraction
         out(op)
         if real == 2
@@ -825,9 +841,11 @@ proc end_argument()
     to_ram(name, 0)
     copy(1)
     tn -= 1
-    if t != t_call and any_type(name) == 0
-        begin_value(next_aim(name, i))
-        to_ram(name, 1)
+    if t != t_call
+        if any_type(name) == 0
+            begin_value(next_aim(name, i))
+            to_ram(name, 1)
+        end
     end
 end
 

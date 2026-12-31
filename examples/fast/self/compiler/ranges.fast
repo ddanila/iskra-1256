@@ -583,7 +583,8 @@ proc look()
                 return
             end
             pass_by(2)
-            note(name, limit())
+            word most = limit()
+            note(name, most)
         end
         return
     end

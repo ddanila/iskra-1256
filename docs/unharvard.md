@@ -435,8 +435,9 @@ its page or a statement runs over the end of one, the compiler notes that and re
 procedure from its beginning. Machine code of the library may go on on another page where the
 accumulator is empty and no short jump leads across. The library comes first, so most calls know their address the
 first time. One pass settles a procedure unless it calls one further on or an address has
-moved, and one more records the program. Only one segment has its labels in RAM at a time. The letters
-of a name give one of 64 numbers. The last name with each number is known, and leads to the
+moved, and one more records the program. The compiler itself has no call to a procedure
+further on, so each of its segments takes these two passes only. Only one segment has its labels in RAM at a time. The letters
+of a name give one of 128 numbers. The last name with each number is known, and leads to the
 one before. The last argument of a call goes over in ACC, so that the procedure stores it
 once for all its callers. In `f(a, g(b))`
 the call of `g` comes between the arguments of `f`. If `g` may lead to `f` again, which
@@ -444,13 +445,13 @@ the call of `g` comes between the arguments of `f`. If `g` may lead to `f` again
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 324.2 KB |
-| Segments by the Python compiler | 1,208, 7,844, 8,109, 7,965, 7,882, 3,335, 7,799, 4,377, 4,583, 4,388 and 8,111 bytes |
-| Segments by the Iskra | 1,689, 7,741, 7,914, 7,469, 7,595, 3,419, 7,609, 5,102, 4,990, 4,828 and 8,163 bytes |
-| Data RAM written | 65,067 bytes |
+| Source | 324.7 KB |
+| Segments by the Python compiler | 1,208, 7,843, 7,931, 7,916, 7,882, 3,294, 7,873, 4,379, 4,583, 4,388 and 8,082 bytes |
+| Segments by the Iskra | 1,689, 7,541, 7,603, 7,306, 7,595, 3,419, 7,609, 5,102, 4,990, 4,828 and 7,772 bytes |
+| Data RAM written | 65,060 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 330 s of processor time |
-| Zones read and recorded | 1,823 and 275 |
+| From power-on to `OK` | 294 s of processor time |
+| Zones read and recorded | 1,827 and 271 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

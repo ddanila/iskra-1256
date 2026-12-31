@@ -715,7 +715,10 @@ proc end_name()
     if stack[cn + row_ending] == e_ram
         tn = stack[cn + row_tops]
         begin_call(name)
-        byte inner = direct == 0 or deep != 0
+        byte inner = 0
+        if direct == 0 or deep != 0
+            inner = 1
+        end
         if kind >= k_long and inner != 0
             out(s_void)
             begun = 1
@@ -1261,7 +1264,10 @@ proc end_statement()
 end
 
 proc ends(op: byte): byte
-    return op == t_line or op == s_joined or op == s_comma or op == s_colon
+    if op == t_line or op == s_joined or op == s_comma or op == s_colon
+        return 1
+    end
+    return 0
 end
 
 // Go over a line, or a part of one that stands for a statement.

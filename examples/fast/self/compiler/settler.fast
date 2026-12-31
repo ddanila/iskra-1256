@@ -561,6 +561,14 @@ proc demand()
         byte both = is_small(left) + is_small(right)
         needs[left] = n_all
         needs[right] = n_all
+        if byte(op - t_shl) < 2
+            if is_small(right) != 0
+                needs[right] = n_low
+            else
+                // It may move by 256 places or more, so both are words.
+                wide = 1
+            end
+        end
         if op >= t_equal and op < t_shl
             wide = 0
             if minus != 0
@@ -571,7 +579,9 @@ proc demand()
                 needs[right] = needs[left]
             end
         else if op == t_shr
-            wide = 1 - is_small(left)
+            if is_small(right) != 0
+                wide = 1 - is_small(left)
+            end
         else if op > t_times
             wide = 1
             if both == 2
@@ -582,9 +592,7 @@ proc demand()
             end
         else if wide == 0
             needs[left] = n_low
-            if op != t_shl
-                needs[right] = n_low
-            end
+            needs[right] = n_low
         else if op == t_shl or both == 2
             needs[left] = n_word
         end

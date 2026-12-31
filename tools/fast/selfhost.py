@@ -123,8 +123,12 @@ def joined(names, items):
                 procedures = [proc + rest, *procedures] if proc else procedures
         if first:
             first = f"// From the library\n{first}\n"
-        # They stand before the first procedure and its comment.
+        # They stand before the first procedure and its comment, but behind those that they
+        # call. A call further on would cost the last segment another round.
         at = re.search(r"(?m)^(?://.*\n)*proc ", text).start()
+        for own in re.finditer(r"(?ms)^proc (\w+)\(.*?^end\n\n?", text):
+            if own[1] in calls("".join(procedures)):
+                at = own.end()
         added = "".join(f"{part}\n" for part in procedures)
         made.append(first + text[:at] + added + text[at:])
     return "\nsegment\n".join(made)

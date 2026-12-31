@@ -114,13 +114,15 @@ end
 // Go to the next character.
 proc advance()
     c = ahead
-    if c != 0
-        if next_c == 0
-            next_zone()
+    if next_c == 0
+        if c == 0
+            // Zeros have filled the last zone.
+            return
         end
-        ahead = zone[next_c]
-        next_c += 1
+        next_zone()
     end
+    ahead = zone[next_c]
+    next_c += 1
 end
 
 // Go over spaces and a comment.
@@ -1017,7 +1019,10 @@ end
 // Does the line end here?
 proc over(): byte
     skip()
-    return c == 0 or c == 10
+    if c == 0 or c == 10
+        return 1
+    end
+    return 0
 end
 
 proc condition()

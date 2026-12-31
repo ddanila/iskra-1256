@@ -171,6 +171,22 @@ proc finish(): byte
     return before != nestings[current]
 end
 
+// The token calls what follows it.
+proc follow(op: byte)
+    next_token()
+    note_call(t)
+    if op == t_do or op == t_open
+        note_inner(t)
+        push_inner(t, 0, 0)
+    else if op == t_help
+        next_token()
+    else
+        // A text
+        next_token()
+        pass_over(t)
+    end
+end
+
 // Go over the common part and the next one. The result is 1 if something is new.
 proc walk(): byte
     byte new = 0
@@ -193,82 +209,72 @@ proc walk(): byte
         if t == 0 or t == t_segment and own != 0
             break
         end
-        // These begin no line.
-        byte within = 0
-        if t >= t_byte or t == t_then_and or t == t_then_or or t == t_library
-            within = 1
-        end
-        if t == t_line or t == t_joined
+        if t >= t_byte
+            // These begin no line.
+            if t == t_argument or t == t_wide_arg
+                // It waits if one before it does.
+                byte waits = stack[inner - 1 + row_waits]
+                push_inner(stack[inner - 1], token_page, token_place)
+                if waits != 0
+                    let_wait(inner - 1)
+                end
+            else if t == t_number or t == t_index or t == t_wide_index
+                next_token()
+            else if t == t_open or t == t_letters or t == t_help
+                follow(t)
+            else if t >= t_call and t <= t_plain_call
+                repeat
+                    inner -= 1
+                until stack[inner + row_page] == 0
+            else if t == t_wide_number
+                pass_over(2)
+            end
+        else if t == t_line or t == t_joined
             joined = 1
         else if t == t_skip
             next_token()
             for i = 1 to t
                 next_line()
             end
-            // The number is no token.
-            t = t_skip
-        else if within == 0
+        else if t != t_then_and and t != t_then_or and t != t_library
             if joined == 0
                 next_line()
             end
             joined = 0
             inner = 0
-        end
-        if t == t_segment
-            own = 1
-            if finish() != 0
-                new = 1
-            end
-            current = 0
-            if own_from != 0
-                from = own_from
-                fi = own_fi
-                line = own_line
-                hundreds = own_hundreds
-            end
-        else if t == t_proc
-            next_token()
-            if finish() != 0
-                new = 1
-            end
-            current = t
-            next_token()
-            globals = t - t_variables
-            pass_over(3)
-        else if t == t_do or t == t_open or t == t_text or t == t_letters or t == t_help
-            byte op = t
-            next_token()
-            note_call(t)
-            if op == t_do or op == t_open
-                note_inner(t)
-                push_inner(t, 0, 0)
-            end
-            if op == t_text or op == t_letters
+            if t == t_set or t == t_wide_set
+                next_token()
+            else if t == t_store or t == t_wide_store
+                pass_over(2)
+            else if t == t_do or t == t_text
+                follow(t)
+            else if t == t_proc
+                next_token()
+                if finish() != 0
+                    new = 1
+                end
+                current = t
+                next_token()
+                globals = t - t_variables
+                pass_over(3)
+            else if t == t_segment
+                own = 1
+                if finish() != 0
+                    new = 1
+                end
+                current = 0
+                if own_from != 0
+                    from = own_from
+                    fi = own_fi
+                    line = own_line
+                    hundreds = own_hundreds
+                end
+            else if t == t_table
                 next_token()
                 pass_over(t)
-            else if op == t_help
-                next_token()
+            else if t == t_array
+                pass_over(3)
             end
-        else if t == t_argument or t == t_wide_arg
-            // It waits if one before it does.
-            byte waits = stack[inner - 1 + row_waits]
-            push_inner(stack[inner - 1], token_page, token_place)
-            if waits != 0
-                let_wait(inner - 1)
-            end
-        else if t >= t_call and t <= t_plain_call
-            repeat
-                inner -= 1
-            until stack[inner + row_page] == 0
-        else if t == t_table
-            next_token()
-            pass_over(t)
-        else if t == t_array
-            pass_over(3)
-        else if t == t_store or t == t_wide_store or t == t_wide_number
-            pass_over(2)
-        else if t == t_set or t == t_wide_set or t == t_number or t == t_index or t == t_wide_index
-            next_token()
         end
     end
     if finish() != 0

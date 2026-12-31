@@ -259,7 +259,7 @@ byte called[256]
 // What the last segments know of nodes, labels and addresses begins here. They keep their
 // pages from FIRSTS on.
 byte pool[3072]
-const rows = 64
+const rows = 128
 // This page of them tells which variables are words, and a small limit of FOR has this kind.
 const p_widths = 9
 const k_small = 2
