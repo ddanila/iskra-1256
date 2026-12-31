@@ -50,6 +50,16 @@ COMPARE = {
     "<=": lambda a, b: a <= b,
     ">=": lambda a, b: a >= b,
 }
+OPERATORS = {
+    "*": lambda a, b: a * b,
+    "/": lambda a, b: a // b,
+    "mod": lambda a, b: a % b,
+    "shl": lambda a, b: a << b if b < 16 else 0,
+    "shr": lambda a, b: a >> b if b < 16 else 0,
+    "and": lambda a, b: a & b,
+    "or": lambda a, b: a | b,
+    "xor": lambda a, b: a ^ b,
+}
 
 
 def on_host(text):
@@ -1115,6 +1125,65 @@ class Compiler(unittest.TestCase):
 
         self.check_results(head, start, cases)
 
+    def test_operators(self):
+        """Random values with numbers known in advance and with variables, against Python"""
+        known = [*range(13), 15, 16, 17, 20, 25, 31, 33, 48, 64, 96, 100, 127, 128, 129]
+        known += [192, 255, 256, 257, 512, 768, 1000, 4096, 32768, 40000, 65535]
+
+        def check(seed):
+            r = random.Random(seed)
+            values = {
+                name: r.choice(known + [r.randrange(65536)] * 40) for name in "pqr"
+            }
+            values |= {name: r.randrange(256) for name in "xyz"}
+            lines = [
+                f"{'word' if v in 'pqr' else 'byte'} {v} = {values[v]}" for v in values
+            ]
+            lines += ["word o", START.strip()]
+            for n in range(1, 25):
+                op, left = r.choice([*OPERATORS]), r.choice([*values])
+                a, right = values[left], r.choice([*values])
+                if op in ("shl", "shr"):
+                    b = r.randrange(18)
+                elif r.random() < 0.6:
+                    b = r.choice(known)
+                else:
+                    b = values[right]
+                if op in ("/", "mod"):
+                    b = b or 3
+                if b != values[right] or r.random() < 0.5:
+                    right = str(b)
+                more = r.randrange(300)
+                form = r.randrange(4)
+                if form == 1:
+                    left, a = f"({left} + {more})", (a + more) & 65535
+                elif form == 2:
+                    left, a = f"(({left} * 3) and 255)", a * 3 & 255
+                result = OPERATORS[op](a, b) & 65535
+                text = f"{left} {op} {right}"
+                if form == 3:
+                    other = r.choice([*values])
+                    result = values[other] - result & 65535
+                    text = f"{other} - ({text})"
+                place = r.choice("opqrxyz")
+                if place in "xyz":
+                    result &= 255
+                if place != "o":
+                    values[place] = result
+                lines += [
+                    f"{place} = {text}",
+                    f"if {place} != {result}",
+                    f"return {n}",
+                    "end",
+                ]
+            text = "\n".join([*lines, "return 0", "end", ""])
+            return text, selfhost.compile_and_run(text)["result"]
+
+        selfhost.generation(1)
+        with ThreadPoolExecutor(6) as pool:
+            for text, result in pool.map(check, range(120)):
+                self.assertEqual(result, 0, text)
+
     def check_results(self, head, start, cases):
         """What each body returns, from both compilers"""
 
@@ -1227,7 +1296,7 @@ class Compiler(unittest.TestCase):
         made = selfhost.compile_and_run(LIBRARY)["result"]
         self.assertEqual(made, on_host(LIBRARY))
         plain, product = (
-            selfhost.compile_and_run(f"{START}byte a = 3\nreturn a {op} 2\nend\n")
+            selfhost.compile_and_run(f"{START}byte a = 3\nreturn a {op} a\nend\n")
             for op in "+*"
         )
         sizes = [selfhost.figures(x)["bytes"][0] for x in (product, plain)]

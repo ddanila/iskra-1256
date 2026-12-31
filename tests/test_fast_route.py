@@ -259,10 +259,16 @@ class Route(unittest.TestCase):
                 keys = chosen(port.keys, lambda k: since(attempt(k), 0))
                 return port.follow(*since(attempt(keys), 0))[1]
 
-            return (
+            shown = (
                 played(lambda keys: run(card, bytes(4096), keys, tape=tape())[2]),
                 played(lambda keys: compiled(text, keys, tape=tape())[1]),
             )
+            if port.name == "life":
+                # A key ends it after some time, and the faster program gets further.
+                both = min(map(len, shown))
+                self.assertGreater(both, 2)
+                return tuple(pictures[:both] for pictures in shown)
+            return shown
 
         # This one does not fit the card.
         self.each(work, [p for p in PORTS if p.name != "izluchatel"])

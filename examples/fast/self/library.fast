@@ -21,18 +21,26 @@ table glyphs = "0123456789.-+/* ;           : , Ъ!        ()ЙЦУКЕНГШЩ�
 proc times(a: word, b: word): word
     word sum = 0
     byte n = 16
-    if b < 256
-        b = b shl 8
+    byte bits = b shr 8
+    if bits == 0
+        bits = b
         n = 8
+        if bits < 16
+            bits = bits shl 4
+            n = 4
+        end
     end
-    while n != 0
+    repeat
         sum += sum
-        if b >= 32768
+        if bits >= 128
             sum += a
         end
-        b += b
+        bits += bits
         n -= 1
-    end
+        if n == 8
+            bits = b
+        end
+    until n == 0
     return sum
 end
 
@@ -46,6 +54,28 @@ proc divide(a: word, b: word, remainder: byte): word
     if a < 256
         a = a shl 8
         n = 8
+    end
+    if a < 4096
+        a = a shl 4
+        n -= 4
+    end
+    if b < 129
+        // The rest is a byte.
+        byte short = 0
+        byte by = b
+        while n != 0
+            short += short
+            if a >= 32768
+                short += 1
+            end
+            a += a
+            if short >= by
+                short -= by
+                a = a or 1
+            end
+            n -= 1
+        end
+        rest = short
     end
     while n != 0
         rest += rest
@@ -73,22 +103,34 @@ proc left(a: word, n: word): word
     return a
 end
 
-// There is no shift to the right, so the upper bits move into another word.
+// There is no shift to the right by less than half a byte. So this goes further there, and
+// then back.
 proc right(a: word, n: word): word
-    word b = 0
+    byte k = n
     if n > 15
         return 0
     end
-    n = 16 - n
-    while n != 0
-        b += b
-        if a >= 32768
-            b += 1
-        end
-        a += a
-        n -= 1
+    if k > 7
+        a = a shr 8
+        k -= 8
     end
-    return b
+    if k > 3
+        a = a shr 4
+        k -= 4
+    end
+    if k != 0
+        byte lost = byte(a) shl 4
+        a = a shr 4
+        repeat
+            a += a
+            if lost >= 128
+                a = a or 1
+            end
+            lost += lost
+            k += 1
+        until k == 4
+    end
+    return a
 end
 
 // AND for 0, OR for 1 and XOR for 2, from the sum and the bits that are in both
@@ -96,12 +138,17 @@ proc logic(a: word, b: word, op: byte): word
     word sum = a + b
     word both = 0
     byte n = 16
+    if a < 256 or b < 256
+        a = a shl 8
+        b = b shl 8
+        n = 8
+    end
     while n != 0
         n -= 1
         both += both
         if a >= 32768
             if b >= 32768
-                both += 1
+                both = both or 1
             end
         end
         a += a
@@ -182,10 +229,15 @@ end
 proc product(a: word, b: word, upper: byte): word
     word low = 0
     word high = 0
-    for i = 1 to 16
+    byte n = 16
+    if b < 256
+        b = b shl 8
+        n = 8
+    end
+    repeat
         high += high
         if low >= 32768
-            high += 1
+            high = high or 1
         end
         low += low
         if b >= 32768
@@ -195,7 +247,8 @@ proc product(a: word, b: word, upper: byte): word
             end
         end
         b += b
-    end
+        n -= 1
+    until n == 0
     if upper != 0
         return high
     end
@@ -260,7 +313,7 @@ proc power(a: word, n: word): word
 end
 
 proc random_(limit: word): word
-    seed = seed * 25173 + 13849
+    seed = product(seed, 25173, 0) + 13849
     return product(seed, limit, 1)
 end
 
@@ -334,11 +387,13 @@ end
 proc at_(row: byte, column: byte)
     put_(1)
     while row != 0
-        put_(10)
+        xchg(10)
+        io(9)
         row -= 1
     end
     while column != 0
-        put_(9)
+        xchg(9)
+        io(9)
         column -= 1
     end
 end

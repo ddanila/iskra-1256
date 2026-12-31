@@ -218,8 +218,8 @@ fractions](../examples/fast/lib/fractions.fast) also serve the Python compiler, 
 the [machine code](../examples/fast/lib) for the tape, for devices and for fractions. That
 stands in the library as code with marks where it calls something, where it has its own
 address and where it takes a parameter. A program with `save` or `load` gives up one page of
-RAM for the header of a file. Whole bytes move without them, so `x shr 8` is as fast as an
-assignment if `x` has no sign. Bits with a number on one side need no procedure either.
+RAM for the header of a file. Bits with a number on one side need no procedure, and [most
+other numbers](#numbers-known-in-advance) do without one too.
 
 The library cannot read a table, which stands in the code of the program. So a part of a
 table goes through a short procedure that the compiler adds to the program. It hands over one
@@ -231,13 +231,15 @@ which keeps their order.
 
 | Words 50000 and 570 | Time | Code with the procedure |
 |---|---:|---:|
-| `a * b` | 1.1 ms | 105 bytes |
-| `a / b`, `a mod b` | 1.5 ms | 164 bytes |
-| `a shl 3` | 0.2 ms | 57 bytes |
-| `a shr 3` | 1.2 ms | 118 bytes |
-| `a and b` | 1.4 ms | 158 bytes |
-| `a / b`, `a mod b` as `integer`, -30000 and 570 | 1.6 ms | 279 bytes |
-| `a shr 3` as `integer` | 1.3 ms | 192 bytes |
+| `a * b` | 1.1 ms | 107 bytes |
+| `a * 10` | 0.4 ms | 107 bytes |
+| `a / b`, `a mod b` | 1.6 ms | 271 bytes |
+| `a / 16` | 0.02 ms | 8 bytes, no procedure |
+| `a shl 3` | 0.05 ms | 32 bytes, no procedure |
+| `a shr 3` | 0.2 ms | 133 bytes |
+| `a and b` | 1.6 ms | 236 bytes |
+| `a / b`, `a mod b` as `integer`, -30000 and 570 | 1.7 ms | 439 bytes |
+| `a shr 3` as `integer` | 0.3 ms | 258 bytes |
 
 Indent with spaces if you want to. Names have up to 15 letters, digits and `_`, and capital
 letters count as small ones. The global variables and those of one procedure may be 152
@@ -295,6 +297,24 @@ expression. The Python compiler does the same, so `random` goes on in the same w
 
 So the last segment finds only bytes and words, and never has to ask about a sign.
 
+### Numbers known in advance
+
+The same third step looks at an operator whose right side is a number, since a general
+procedure works through every bit of it. It writes what the processor does quickly:
+
+| FAST | Becomes |
+|---|---|
+| `x * 5` | Two sums that double the value, and one that adds `x` |
+| `x shl 6` | A move by four places, which the nibble instructions do, and two sums |
+| `x / 16`, `x mod 16` | A move by four places, and `and 15` |
+| `x shr 13` | A move by a byte, three sums to the left and another move by a byte |
+| `x >= 1024` | A comparison of the upper byte with 4 |
+
+Sums of words take more code than a call, so one expression gets at most three of them, and
+the rest is left to the library. With four the [ports](interactive.md#ports-of-п7-programs)
+were no faster but larger. A value with a sign keeps its calls for `/`, `mod` and `shr`,
+which round differently.
+
 ### What it takes
 
 A zero byte ends the source on tape, and more zeros fill the zone.
@@ -306,19 +326,19 @@ those that segments share come to the same place in each. A jump takes two bytes
 page and three to another one. At first all jumps count as short ones. When a jump leaves
 its page or a statement runs over the end of one, the compiler notes that and repeats the
 procedure from its beginning. The library comes first, so most calls know their address the
-first time, and two passes over a program are the rule. A name is found through the last one
-with the same first letter, and each leads to the one before. The last argument of a call
+first time, and two passes over a program are the rule. The letters of a name give one of 64
+numbers. The last name with each number is known, and leads to the one before. The last argument of a call
 goes over in ACC, so that the procedure stores it once for all its callers.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 222.2 KB |
-| Segments by the Python compiler | 1,380, 6,805, 6,096, 7,046, 7,568, 4,355, 4,766, 3,005 and 7,914 bytes |
-| Segments by the Iskra | 1,909, 6,881, 5,775, 7,145, 7,640, 5,105, 5,732, 3,954 and 7,943 bytes |
+| Source | 230.5 KB |
+| Segments by the Python compiler | 1,458, 6,935, 6,099, 7,003, 7,724, 3,870, 4,750, 3,298 and 8,061 bytes |
+| Segments by the Iskra | 2,377, 7,142, 5,551, 7,158, 8,088, 4,835, 5,686, 4,239 and 7,943 bytes |
 | Data RAM written | 65,305 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 248 s of processor time |
-| Zones read and recorded | 1,289 and 216 |
+| From power-on to `OK` | 244 s of processor time |
+| Zones read and recorded | 1,323 and 220 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

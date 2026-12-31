@@ -595,8 +595,8 @@ def thoughts(events, keys):
 def duel(wait, think):
     """Play one game. The time of a key decides between equal moves, so vary it.
 
-    The loops that wait for a key take 8 to 14 ms in the different versions, and a step
-    near one of these would not change the choice.
+    The loops that wait for a key take 4 to 14 ms in the different versions, and equal steps
+    near a multiple of one would not change the choice.
     """
 
     def play_game(play_):
@@ -605,7 +605,13 @@ def duel(wait, think):
             keys = after(wait, b"\x01")
             for n, (move, _) in enumerate(GAME):
                 for i, key in enumerate(move):
-                    ms = 300 + 11 * late[n] * (i == 2) if i else think if n else 6000
+                    ms = (
+                        300 + late[n] * (10 + late[n]) * (i == 2)
+                        if i
+                        else think
+                        if n
+                        else 6000
+                    )
                     keys += after(ms, bytes([int(key)]))
             keys += finish(think)
             replies = thoughts(*play_(keys))[1]
@@ -1000,7 +1006,7 @@ def rally(first, flight=750):
 
 def volley(play_):
     """Return the ball in time. Typed and compiled programs differ in their speed."""
-    for flight in range(700, 860, 20):
+    for flight in range(600, 860, 20):
         keys = rally(1000, flight) + finish(5000)
         if rallies(*play_(keys))[1][:3] == [(0, 0), (1, 0), (1, 1)]:
             return keys
