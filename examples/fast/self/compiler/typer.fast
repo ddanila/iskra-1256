@@ -291,7 +291,7 @@ proc fits(aim: byte)
     byte kind = pop_kind()
     below = kind >= 16
     if aim == 2 and (kind and 3) != 2
-        fail(7)
+        fail(x_types)
     end
 end
 
@@ -408,7 +408,7 @@ proc end_argument()
     byte aim = 1
     if called[name] == 0
         if count == sizes[name]
-            fail(6)
+            fail(x_arguments)
         end
         aim = params[firsts[name] + count]
     end
@@ -435,7 +435,7 @@ proc finish_call(ending: byte)
         before = sizes[name]
     end
     if count != before
-        fail(6)
+        fail(x_arguments)
     end
     tn -= 1
     if name >= p_min and name <= p_isqrt
@@ -1122,7 +1122,7 @@ proc procedure()
     end
     next()
     if name == p_main and count != 0 or before != 0 and count != byte(before - 1)
-        fail(6)
+        fail(x_arguments)
     end
     gives = 0
     byte size_ = 0
@@ -1491,7 +1491,7 @@ proc statement()
         else if op == t_return
             if t == t_line
                 if gives != 0
-                    fail(6)
+                    fail(x_return)
                 end
             else
                 if gives == 0

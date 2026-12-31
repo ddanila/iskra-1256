@@ -130,8 +130,8 @@ them with the library to the text on the tape. It gives each segment only those 
 9. [`writer`](../examples/fast/self/compiler/writer.fast) makes the code. It repeats each
    procedure until its [addresses stay](#what-it-takes), and the program until its calls do.
    This needs no tape, so a wrong program is found before anything is recorded. Of a program
-   with segments it makes and records one after the other. All errors but too much code (`?2`
-   and `?4`) are still found before the first of them.
+   with segments it makes and records one after the other. All errors but too much code (`?2`,
+   `?4` and `?18`) are still found before the first of them.
 10. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
     blank one and press any key but `N`. Another round records the program, rewinds and
     shows `OK`. СБРОС starts the monitor, which loads the new program.
@@ -171,6 +171,22 @@ shows the size of the program that the Iskra records. Put the compiler's own sou
 it, and the lab can start the new compiler with the same source and compare the two
 generations. A program that you type goes there from [FAST
 Interactive](https://ddanila.github.io/dac/iskra-1256.html?mode=interactive&program=multiply#route).
+
+### Errors
+
+An error stops the compiler and shows `?`, a code and the line of the source. The codes of
+[FAST Interactive](interactive.md) up to 13 mean the same here, and these are more:
+
+| Code | Meaning |
+|---:|---|
+| 18 | The program is too long for the card |
+| 19 | A procedure with a result ends without `return`, or `return` has no value |
+| 20 | Too few or too many arguments |
+| 21 | More than 16 calls inside each other, which is all the processor remembers |
+| 22 | The new name is a word of the language |
+| 23 | Types that do not go together, as in `decimal d = a` with a `byte a` |
+
+In a program with segments the lines count from the start of the whole source.
 
 ### The language it knows
 
@@ -454,13 +470,13 @@ the call of `g` comes between the arguments of `f`. If `g` may lead to `f` again
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 327.5 KB |
-| Segments by the Python compiler | 1,208, 8,045, 7,901, 8,008, 8,068, 3,294, 7,837, 4,111, 4,600, 4,388 and 8,082 bytes |
-| Segments by the Iskra | 1,689, 7,750, 7,711, 7,342, 7,648, 3,419, 7,609, 4,748, 5,014, 4,828 and 7,772 bytes |
+| Source | 328.6 KB |
+| Segments by the Python compiler | 1,228, 8,120, 7,925, 8,032, 8,094, 3,317, 7,867, 4,134, 4,626, 4,415 and 8,104 bytes |
+| Segments by the Iskra | 1,689, 7,750, 7,711, 7,342, 7,648, 3,419, 7,744, 4,748, 5,014, 4,828 and 7,772 bytes |
 | Data RAM written | 65,060 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 302 s of processor time |
-| Zones read and recorded | 1,838 and 272 |
+| From power-on to `OK` | 301 s of processor time |
+| Zones read and recorded | 1,844 and 273 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

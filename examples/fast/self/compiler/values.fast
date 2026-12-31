@@ -380,7 +380,7 @@ end
 
 proc decimal_number()
     if negative != 0 or point == 1
-        fail(7)
+        fail(x_types)
     end
     digits_down(15)
     for i = 0 to 3
@@ -617,7 +617,7 @@ proc operator(op: byte)
             end_call()
         else
             if what == 0
-                fail(7)
+                fail(x_types)
             end
             act(p_fr_abs + what)
             unsettled = 1
@@ -903,7 +903,7 @@ end
 proc end_block()
     if blocks == 0
         if gives >= k_long and returned == 0
-            fail(6)
+            fail(x_return)
         end
         return
     end

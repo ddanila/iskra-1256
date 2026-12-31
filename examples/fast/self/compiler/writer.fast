@@ -275,7 +275,7 @@ proc turn()
     end_zone()
     ph += 1
     if ph == 64
-        fail(4)
+        fail(x_card)
     end
     find_turn()
 end
@@ -1369,7 +1369,7 @@ proc close()
     if depth == 0
         if returned == 0
             if result != 0
-                fail(6)
+                fail(x_return)
             end
             leave()
         end

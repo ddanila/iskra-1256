@@ -232,6 +232,16 @@ const t_tables = 236
 // The library has variables of its own and a table.
 const v_library = 216
 const t_glyphs = 255
+// Errors. Those of FAST Interactive have the same numbers here, and these are more: the program
+// is too long for the card, RETURN or its value is missing, there are too many or too few
+// arguments, more than 16 calls are open, a name is a word of the language, and types that do
+// not go together.
+const x_card = 18
+const x_return = 19
+const x_arguments = 20
+const x_calls = 21
+const x_word = 22
+const x_types = 23
 
 byte zone[256]
 // The operands, operators and brackets that wait
@@ -311,7 +321,8 @@ proc send(code: byte)
     io(9)
 end
 
-// Two digits, the first one only if it is not 0 or something came before it.
+// Two digits, the first one only if it is not 0 or something came before it. A line above
+// 9999 has 100 hundreds or more, and then there are three digits.
 proc show_number(n: byte, shown: byte)
     byte tens = 48
     while n >= 10
@@ -319,7 +330,15 @@ proc show_number(n: byte, shown: byte)
         tens += 1
     end
     if tens != 48
-        shown = 1
+        shown = 48
+        while tens > 57
+            // The line has five digits.
+            tens -= 10
+            shown += 1
+        end
+        if shown != 48
+            send(shown)
+        end
     end
     if shown != 0
         send(tens)

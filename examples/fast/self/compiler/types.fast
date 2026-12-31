@@ -194,7 +194,7 @@ proc merge(a: byte, b: byte): byte
         return b
     end
     if b != k_plain and b != k_large and a != b
-        fail(7)
+        fail(x_types)
     end
     return a
 end
@@ -412,7 +412,7 @@ proc next_aim(name: byte, i: byte): byte
     end
     at_ += i
     if takes[at_] == 255
-        fail(6)
+        fail(x_arguments)
     end
     return takes[at_]
 end
@@ -448,10 +448,10 @@ proc begin_convert(wrap: byte)
             kind = k_long
         end
         if kind == k_decimal and type_ != t_byte and type_ != t_word
-            fail(7)
+            fail(x_types)
         end
         if new == k_decimal and kind != k_plain
-            fail(7)
+            fail(x_types)
         end
         if new == k_fixed
             out2(s_convert, t_integer)
@@ -485,7 +485,7 @@ proc begin_name(wrap: byte)
         kind = group
         first = group
         if name == p_isqrt and (kind == k_fixed or kind == k_decimal)
-            fail(7)
+            fail(x_types)
         end
     else
         if kind == 0 and takes_at[name] == 0 and name >= p_own_fractions and local_ones[name] == 0
@@ -631,7 +631,7 @@ proc operand()
     if op == s_zero
         next()
         if kind == k_decimal
-            fail(7)
+            fail(x_types)
         end
         looked = 1
         if kind == k_fixed
@@ -697,7 +697,7 @@ proc operand()
     byte wrap = 0
     if own != kind
         if own != k_plain or kind != k_long and kind != k_fraction
-            fail(7)
+            fail(x_types)
         end
         wrap = kind
         if kind == k_long
@@ -762,7 +762,7 @@ proc operator(op: byte)
     tn -= 1
     byte left = stack[tn - 1]
     if left != stack[tn]
-        fail(7)
+        fail(x_types)
     end
     byte compared = 0
     if op >= t_equal and op < t_norm
@@ -784,15 +784,15 @@ proc operator(op: byte)
         if op == t_times
             op = t_qmul
         else if compared == 0 and op != t_plus and op != t_minus and op != t_mod
-            fail(7)
+            fail(x_types)
         end
     else if left == k_decimal
         if op <= t_and or op == t_shl or op == t_shr
-            fail(7)
+            fail(x_types)
         end
     end
     if left != k_plain and op == t_power
-        fail(7)
+        fail(x_types)
     end
     out(op)
     if compared != 0
@@ -834,7 +834,7 @@ proc settle()
         truth()
     else if aim != k_any and kind != aim
         if kind != k_fraction or aim != k_plain or cn == 0 and t != s_index_end
-            fail(7)
+            fail(x_types)
         end
     end
 end
@@ -873,13 +873,13 @@ proc end_name()
             count -= 1
         end
         if count != 1
-            fail(6)
+            fail(x_arguments)
         end
     else
         name = takes_at[name]
         if name != 0
             if takes[name + count] != 255
-                fail(6)
+                fail(x_arguments)
             end
         end
     end
@@ -1021,7 +1021,7 @@ proc set_variable(name: byte)
         if op == t_times
             op = t_qmul
         else if op > t_minus
-            fail(7)
+            fail(x_types)
         end
     end
     if op != 0
@@ -1270,7 +1270,7 @@ proc procedure()
     if results[name] == 255
         if typed != 0 or gives != k_plain
             // It was called as one with words.
-            fail(7)
+            fail(x_types)
         end
     end
     results[name] = gives
@@ -1335,7 +1335,7 @@ proc return_()
     next()
     if gives >= k_long
         if t == t_line
-            fail(6)
+            fail(x_return)
         end
         out(s_give)
         go(gives)
@@ -1481,7 +1481,7 @@ proc main()
     if wide != 0
         // Fractions would need the same numbers, and a number with a point is no LONG.
         if fractional == 3 or fractional == 1 and (wide and 6) == 0
-            fail(13)
+            fail(x_types)
         end
         fractional = 2
     end

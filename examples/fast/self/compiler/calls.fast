@@ -58,7 +58,7 @@ proc note_call(name: byte)
         if n > deepest
             deepest = n
             if deepest == 17
-                fail(8)
+                fail(x_calls)
             end
         end
     end

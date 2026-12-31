@@ -2063,17 +2063,17 @@ class Compiler(unittest.TestCase):
             "until a": 5,
             "a = arr[1": 1,
             "a = q()": 7,
-            "q(1)": 6,
-            "f()": 6,
-            "f(1, 2)": 6,
+            "q(1)": 20,
+            "f()": 20,
+            "f(1, 2)": 20,
             "a = f(a": 1,
             "a = f(1) f(2)": 1,
             "a = 0x": 1,
             "a = 0b12": 1,
             "word w = 0x1_0000": 3,
             "word w = 0b1_0000_0000_0000_0000": 3,
-            "a = min(1)": 6,
-            "a = max(1, 2, 3)": 6,
+            "a = min(1)": 20,
+            "a = max(1, 2, 3)": 20,
             "record pair(x: byte)\na = pair": (7, 15),
             "record pair(x: byte)\na = pair.z": (7, 15),
             "record pair(x: byte)\npair = 1": (1, 15),
@@ -2083,7 +2083,7 @@ class Compiler(unittest.TestCase):
             "record other(x: string)": 1,
             "record other()": 1,
             "record other(x: byte": 1,
-            "a = isqrt()": 6,
+            "a = isqrt()": 20,
             "peek = 1": 1,
             "a = poke(1, 2)": 7,
             "byte arr[4]\nbyte arr[5]": (12, 15),
@@ -2094,9 +2094,9 @@ class Compiler(unittest.TestCase):
             "a = g[1]": 1,
             "f = 1": 1,
             "a = h(1)": 7,
-            "io(1, 2)": 6,
+            "io(1, 2)": 20,
             "break": 6,
-            "return": 6,
+            "return": 19,
             "proc z()": 6,
             "restart 1": 1,
             "continue": 6,
@@ -2107,7 +2107,7 @@ class Compiler(unittest.TestCase):
             "a = 1 + (2, 3)": 1,
             "a = 1 + q()": 7,
             "a = 1 + arr[2": 1,
-            "a = poll(1)": 6,
+            "a = poll(1)": 20,
             "arr[1 = 2": 1,
             "a xor= 1": 1,
             "word w = 65536": 3,
@@ -2137,28 +2137,28 @@ class Compiler(unittest.TestCase):
             "a = append(text, 1)": 1,
             "clear_string(arr)": 7,
             "clear_string()": 1,
-            "bool d = 1": 7,
-            "bool d = a": 7,
-            "bool d = true and a": 7,
-            "bool d = true\nd += 1": (7, 15),
+            "bool d = 1": 23,
+            "bool d = a": 23,
+            "bool d = true and a": 23,
+            "bool d = true\nd += 1": (23, 15),
             "bool d[4]": 1,
             "sbyte d[4]": 1,
             "long l = 5000000000": 3,
             "long l[4]": 1,
             "fixed x = 8.5": 3,
-            "fixed x = a": 7,
+            "fixed x = a": 23,
             "decimal d = 12345678901234567": 3,
-            "decimal d = a": 7,
-            "decimal d = 5\nd = -d": (7, 15),
-            "decimal d = 5\nd = d and 3": (7, 15),
-            "decimal d = 5\nlong l = d": (7, 15),
-            "fixed x = 1.5\nx = x or 1": (7, 15),
-            "fixed x = 1.5\nlong l = x": (7, 15),
+            "decimal d = a": 23,
+            "decimal d = 5\nd = -d": (23, 15),
+            "decimal d = 5\nd = d and 3": (23, 15),
+            "decimal d = 5\nlong l = d": (23, 15),
+            "fixed x = 1.5\nx = x or 1": (23, 15),
+            "fixed x = 1.5\nlong l = x": (23, 15),
         }
         larger = {
-            "byte while = 2": 12,
-            "byte byte = 2": 12,
-            "byte not = 2": 12,
+            "byte while = 2": 22,
+            "byte byte = 2": 22,
+            "byte not = 2": 22,
             "\ta = 1": 1,
             "length(text)": 1,
         }
@@ -2170,8 +2170,8 @@ class Compiler(unittest.TestCase):
         cases += [
             (START + "byte a = 1\nif a == 1\nuntil a == 1\n", 5, 4, True),
             (START + "repeat\nend\nreturn 1\nend\n", 5, 3, True),
-            (START + "end\n", 6, 2, True),
-            (START + "if 1 == 1\nreturn 1\nend\nend\n", 6, 5, True),
+            (START + "end\n", 19, 2, True),
+            (START + "if 1 == 1\nreturn 1\nend\nend\n", 19, 5, True),
             (START + "return 1\n", 5, 3, True),
             (whole + "end\n", 6, 4, True),
             (whole + whole, 6, 4, True),
@@ -2189,6 +2189,8 @@ class Compiler(unittest.TestCase):
             ("proc f()\nbyte a[4]\nend\nproc main()\na[1] = 1\nend\n", 7, 5, True),
             ("\n", 6, 2, False),
             (START + 1000 * "\n" + "a = 1\n", 7, 1002, True),
+            (START + 12340 * "\n" + "a = 1\n", 7, 12342, True),
+            (START + 20000 * "\n" + "a = 1\n", 7, 20002, True),
             (START + f"byte {'a' * 16} = 1\nreturn 1\nend\n", 12, 2, False),
             (START + "byte a = 1\n" + 17 * "if a == 1\n", 8, 19, False),
             (
@@ -2203,8 +2205,8 @@ class Compiler(unittest.TestCase):
             (START + "print 1:\nend\n", 1, 2, True),
             (START + "f(1)\nend\nproc f(a, b)\nend\n", 6, 4, False),
             ("proc g()\nf(1)\nend\n" + whole, 7, 2, True),
-            ("proc g()\nf(1)\nend\nproc f(a, b)\nend\n" + whole, 6, 4, True),
-            ("proc g()\nf(1)\nf()\nend\nproc f(a)\nend\n" + whole, 6, 3, True),
+            ("proc g()\nf(1)\nend\nproc f(a, b)\nend\n" + whole, 20, 4, True),
+            ("proc g()\nf(1)\nf()\nend\nproc f(a)\nend\n" + whole, 20, 3, True),
             (START + f"byte a = 1\nreturn 1{127 * ' + a'}\nend\n", 8, 3, False),
             (SEGMENTS.replace("+ extra\nend\n", "+ sum\nend\n", 1), 7, 10, True),
             (SEGMENTS.replace("n += 1\n", "n += extra\n"), 7, 4, True),
@@ -2224,8 +2226,8 @@ class Compiler(unittest.TestCase):
         first, *rest = chain(17)
         for order in ([first, *rest], [*rest[::-1], first]):
             text = "word n = 0\n" + "".join(order)
-            cases.append((f"{text}{START}p16(1)\nreturn n\nend\n", 8, 54, True))
-        cases.append(("proc a()\nb()\nend\nproc b()\na()\nend\n" + whole, 8, 5, False))
+            cases.append((f"{text}{START}p16(1)\nreturn n\nend\n", 21, 54, True))
+        cases.append(("proc a()\nb()\nend\nproc b()\na()\nend\n" + whole, 21, 5, False))
 
         def refuse(case):
             found = []
@@ -2271,7 +2273,7 @@ class Compiler(unittest.TestCase):
         made = selfhost.compile_and_run(text.format(500 * "a80 -= a81\n"))
         self.assertGreater(len(made["tape"]), 4096 + 256)
         self.assertEqual(made["result"], (80 - 500 * 81) & 255)
-        with self.assertRaisesRegex(selfhost.Error, "4 "):
+        with self.assertRaisesRegex(selfhost.Error, "18 "):
             selfhost.compile_and_run(text.format(1000 * "a80 -= a81\n"), execute=False)
         with self.assertRaisesRegex(selfhost.Error, "4 "):
             selfhost.compile_and_run(
