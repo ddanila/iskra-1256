@@ -125,6 +125,8 @@ SPACES = re.compile(r'("[^"]*")|\s+')
 
 
 def uncommented(line):
+    if "//" not in line:
+        return line
     for m in QUOTED.finditer(line):
         if m[1]:
             return line[: m.start()]

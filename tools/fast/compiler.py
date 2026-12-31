@@ -1,6 +1,7 @@
 """Coordinate FAST frame analysis, lowering, optimization and layout."""
 
 import re
+from functools import lru_cache
 from . import flow
 from .meaning import Meaning
 from .numeric import Numeric
@@ -14,6 +15,12 @@ from .layout import Group, pack
 from .semantics import Semantics
 from .expressions import Expressions
 from .statements import Statements
+
+
+@lru_cache(maxsize=64)
+def procedures(source):
+    """What a segment defines, only to look at"""
+    return tuple(parse(source)[1].values())
 
 
 class Compiler(
@@ -104,7 +111,7 @@ class Compiler(
         self.emit("ST A7")
         if marks:
             # Every segment must come to the same cells, whatever its own level is.
-            everything = [p for text in siblings for p in parse(text)[1].values()]
+            everything = [p for text in siblings for p in procedures(text)]
             self.demote(shared, everything)
             self.demote(own, self.procs.values())
         elif opt == 2:

@@ -40,10 +40,10 @@ def _segments(spec, expanded, check):
     if not texts:
         return _smallest(spec, expanded, check)
     projects = [dict(files, **{entry: text}) for text in texts]
+    # All segments look at the sources of all, which the first one works out here.
+    spec = dict(spec, _siblings=projects, _sources=[])
     parts = [
-        _smallest(
-            dict(spec, files=part, _segment=k, _siblings=projects), expanded, check
-        )
+        _smallest(dict(spec, files=part, _segment=k), expanded, check)
         for k, part in enumerate(projects)
     ]
     return join(parts)
@@ -116,10 +116,12 @@ def _project(spec, expanded, check):
                 for n, (f, i) in locations.items()
             }
             spec = dict(spec, files={**files, entry: original})
-        siblings = [
-            declarations(sources(entry, part)[0], modules, entry)[0]
-            for part in spec.get("_siblings", ())
-        ]
+        siblings = spec.get("_sources", [])
+        if not siblings:
+            siblings += [
+                declarations(sources(entry, part)[0], modules, entry)[0]
+                for part in spec.get("_siblings", ())
+            ]
         try:
             c = Compiler(
                 source,
