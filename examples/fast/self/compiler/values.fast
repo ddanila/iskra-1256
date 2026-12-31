@@ -1,14 +1,20 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The fifth segment makes calls of the library of what has values in RAM.
+// This segment makes calls of the library of what works with fractions and with values
+// in RAM. The last fraction is in F. It goes to RAM when another one needs F, and comes back
+// as the left operand while the right one goes to G.
 
 // What a comparison from = to <= asks of the library: 1 for equal, 2 for less and 4 for more
 table orders = 1, 6, 5, 2, 4, 3
+// The same for fractions, from the operator OR on. The others are the places of their calls
+// behind FR_ABS, and 0 for what needs whole numbers.
+table acts = 2, 0, 3, 0, 128, 129, 1, 2, 130, 0, 0, 0, 4, 5, 0, 6, 7, 0, 8
 
 // The type of a value. A FIXED is a word like any other here, but a number is not.
 const k_plain = 0
 const k_fixed = 1
 const k_long = 2
 const k_decimal = 3
+const k_fraction = 4
 
 // The current token and the place of the next one
 byte t = 0
@@ -19,16 +25,29 @@ byte said = 0
 // How many values and how many brackets wait
 byte tn = 0
 byte cn = 0
-// The first value in the innermost bracket that the next segment sees too, and how many of
-// them are open
-byte base = 0
+// 1 if a call that gives nothing stands before in the innermost bracket that the next segment
+// sees too, and how many of them are open
+byte begun = 0
 byte deep = 0
+// 1 if a fraction is in F, if the next one goes to G, and if a calculation may have failed
+byte full = 0
+byte second = 0
+byte unsettled = 0
 // 1 if the calls of an expression are statements, and 1 once the line has one
 byte direct = 0
 byte chained = 0
 // The statement, if it has something to do behind its value, with a variable or an array
 byte ending = 0
 byte place = 0
+// The page of a fraction, and the operator before its new value
+byte place_page = 0
+byte change = 0
+byte count = 0
+// The other place in the tokens, if the index of an element comes after its value
+page other_page = 0
+byte other_at = 0
+byte other_t = 0
+byte other_said = 0
 // What the procedure gives, how many blocks are open in it, and whether its end is never
 // reached
 byte gives = 0
@@ -38,20 +57,19 @@ byte waiting = 0
 byte first = 0
 byte blocks = 0
 byte returned = 0
-// The number that was read: its digits stand in a row of the stack. For a word also this
-word number_ = 0
+// The number that was read: its digits stand in a row of the stack.
 byte negative = 0
 byte point = 0
 byte exponent = 0
 
 // Rows of the stack
 const row_digits = 32
-const row_kind = 48
-const row_ending = 80
-const row_name = 112
-const row_base = 144
-const row_deep = 176
-const row_tops = 208
+const row_kind = 64
+const row_ending = 96
+const row_name = 128
+const row_begun = 160
+const row_deep = 192
+const row_tops = 224
 const row_types = 224
 // About each open block: 1 if what stands around it has returned, with 2 if all its parts but
 // the last one have, and with 4 for an ELSE
@@ -64,8 +82,17 @@ const e_element = 2
 const e_place = 3
 // Its values wait in RAM and belong to what stands around the bracket. The second one is a
 // procedure of the program.
-const e_fold = 4
-const e_ram = 5
+const e_fold = 6
+const e_ram = 7
+// A fraction of an array, or a text that becomes one
+const e_fraction = 4
+const e_read = 5
+// The statement goes on with the width of a fraction, which waits or stays in F.
+const e_width = 100
+const e_simple_width = 101
+// The index comes after the value, and then the statement has ended.
+const e_later = 102
+const e_index = 103
 
 proc next()
     t = from[fi]
@@ -105,16 +132,72 @@ proc end_call()
         return
     end
     out(s_void)
-    if tn > base
-        if stack[tn - 1] >= k_long
-            out(s_join)
-        end
+    if begun != 0
+        out(s_join)
     end
+    begun = 1
 end
 
 // A call ends that takes values from there and gives a word.
 proc end_value()
     out2(t_call, s_join)
+    begun = 0
+end
+
+proc act(name: byte)
+    begin_call(name)
+    end_call()
+end
+
+// Call what takes the place of a fraction. The procedure behind it takes the page too.
+proc begin_reach(name: byte, page_: byte)
+    begin_call(name + (page_ != 1))
+end
+
+proc end_reach(page_: byte)
+    if page_ != 1
+        argument(page_)
+    end
+    end_call()
+end
+
+proc reach(name: byte, at_: byte, page_: byte)
+    begin_reach(name, page_)
+    argument(at_)
+    end_reach(page_)
+end
+
+// The program stops if the calculation has failed.
+proc check()
+    if unsettled != 0
+        act(p_settle)
+    end
+    unsettled = 0
+end
+
+// A value that needs F begins.
+proc need_f()
+    if full != 0
+        act(p_fpush)
+        full = 0
+    end
+end
+
+// A fraction is complete. It is in G or in F.
+proc push_fraction()
+    push_kind(k_fraction)
+    full = 1
+end
+
+// A whole number is made of the last value if it is a fraction.
+proc whole()
+    if full != 0 and stack[tn - 1] == k_fraction
+        out2(t_open, p_fcut)
+        end_value()
+        stack[tn - 1] = k_plain
+        full = 0
+        unsettled = 0
+    end
 end
 
 // How many words has a value of this type?
@@ -132,18 +215,45 @@ end
 
 // Numbers
 
-// Divide all digits by ten, so to say.
-proc digits_down()
-    for i = 15 downto 1
-        stack[i + row_digits] = stack[i - 1 + row_digits]
+// Divide all digits by ten, so to say, until this one belongs to the ones.
+proc digits_down(place_: byte)
+    while exponent != place_
+        if exponent > place_ and exponent < 64
+            fail(3)
+        end
+        for i = 31 downto 1
+            stack[i + row_digits] = stack[i - 1 + row_digits]
+        end
+        stack[row_digits] = 0
+        exponent = (exponent + 1) and 127
     end
-    stack[row_digits] = 0
 end
 
-// Read a number. The first digit is that of ten to the power of EXPONENT.
+// Double the first digits, and add MORE.
+proc twice(last_: byte, more: byte)
+    for i = last_ downto 0
+        byte d = stack[i + row_digits]
+        d += d + more
+        more = d > 9
+        if more != 0
+            d -= 10
+        end
+        stack[i + row_digits] = d
+    end
+    if more != 0
+        fail(3)
+    end
+end
+
+// Read a number. The first digit is that of ten to the power of EXPONENT, and only that of a
+// whole number may be 0.
 proc read_number()
     negative = 0
     point = 0
+    exponent = 0
+    for i = 0 to 31
+        stack[i + row_digits] = 0
+    end
     if t == s_real or t == s_large
         point = 1 + (t == s_large)
         next()
@@ -152,10 +262,8 @@ proc read_number()
         for i = 0 to 7
             next()
             // The first four bytes have the first digits, each time from the last ones on.
-            byte at_ = row_digits + 6 - (i and 3) - (i and 3)
-            if i >= 4
-                at_ += 8
-            end
+            byte at_ = i xor 3
+            at_ += at_ + row_digits
             stack[at_] = t shr 4
             stack[at_ + 1] = t and 15
         end
@@ -166,17 +274,78 @@ proc read_number()
         next()
         negative = 1
     end
-    number_ = t - t_digits
+    word n = byte(t - t_digits)
     if t < t_digits
         byte op = t
         next()
-        number_ = t
+        n = t
         if op == t_wide_number
             next()
-            number_ += t shl 8
+            n += t shl 8
         end
     end
     next()
+    if negative != 0
+        // Its bytes stand for a number below 0.
+        n = 0 - n
+    end
+    exponent = 4
+    for i = 1 to 16
+        twice(4, n >= 32768)
+        n += n
+    end
+end
+
+// Two digits in a byte
+proc pair(at_: byte): byte
+    return (stack[at_ + row_digits] shl 4) + stack[at_ + row_digits + 1]
+end
+
+// Make a number of the first digits, with its lowest byte first. The last byte that it may
+// have holds the sign.
+proc whole_number(last_: byte, top: byte)
+    for k = 0 to 3
+        zone[k] = 0
+    end
+    for i = 0 to last_
+        word more = stack[i + row_digits]
+        for k = 0 to 3
+            more += zone[k] * 10
+            zone[k] = more
+            more = more shr 8
+        end
+        if more != 0
+            fail(3)
+        end
+    end
+    if zone[top] >= 128
+        // Only the lowest number has this, and a minus belongs to it.
+        zone[top] -= 128
+        if negative == 0 and t != s_negate
+            fail(3)
+        end
+        last_ = 0
+    end
+    more = 1
+    for k = 0 to 3
+        if zone[k] != 0
+            if last_ == 0 or k > top
+                fail(3)
+            end
+        end
+        if negative != 0
+            more += 255 - zone[k]
+            zone[k] = more
+            more = more shr 8
+        end
+    end
+    if last_ == 0
+        zone[top] += 128
+    end
+end
+
+proc word_at(k: byte): word
+    return zone[k] + (zone[byte(k + 1)] shl 8)
 end
 
 proc push_word(n: word)
@@ -186,137 +355,62 @@ proc push_word(n: word)
     end_call()
 end
 
-// A minus follows, so this number may be larger by one.
-proc below_zero(): byte
-    return t == s_negate or negative != 0
-end
-
 proc fixed_number()
-    word n = number_
-    if point != 0
-        if point == 2 or exponent != 0 and exponent < 64
-            fail(3)
-        end
-        while exponent != 0 and exponent != 90
-            digits_down()
-            exponent = (exponent + 1) and 127
-        end
-        n = stack[row_digits]
-        for k = 1 to 12
-            byte more = 0
-            for i = 15 downto 1
-                byte d = stack[i + row_digits]
-                d += d + more
-                more = d > 9
-                if more != 0
-                    d -= 10
-                end
-                stack[i + row_digits] = d
-            end
-            n += n + more
-        end
-        if n > 32767 + below_zero()
-            fail(3)
-        end
-        if negative != 0
-            n = 0 - n
-        end
-    else
-        if negative != 0
-            if n < 65528
-                fail(3)
-            end
-        else if n > 7 + below_zero()
-            fail(3)
-        end
-        n = n shl 12
+    if point == 2
+        fail(3)
     end
-    word_number(n, 1)
+    digits_down(4)
+    for k = 1 to 12
+        twice(31, 0)
+    end
+    whole_number(4, 1)
+    word_number(word_at(0), 1)
     push_kind(k_plain)
 end
 
-// The last digit is that of ones.
-proc whole_digits()
-    while exponent != 15
-        if exponent > 15
-            fail(3)
-        end
-        digits_down()
-        exponent += 1
-    end
-end
-
 proc long_number()
-    word n = number_
-    word upper = 0
-    if point != 0
-        whole_digits()
-        // Each half of the number gives a bit.
-        byte rest = 0
-        for k = 1 to 32
-            rest = 0
-            for i = 0 to 15
-                byte d = stack[i + row_digits] + rest
-                rest = 0
-                if (d and 1) != 0
-                    rest = 10
-                end
-                stack[i + row_digits] = d shr 1
-            end
-            n = (n shr 1) + (upper shl 15)
-            upper = upper shr 1
-            if rest != 0
-                upper += 32768
-            end
-        end
-        rest = 0
-        for i = 0 to 15
-            rest = rest or stack[i + row_digits]
-        end
-        if rest != 0
-            fail(3)
-        end
-        if upper >= 32768
-            if upper > 32768 or n != 0 or below_zero() == 0
-                fail(3)
-            end
-        end
-        if negative != 0
-            n = 0 - n
-            upper = 65535 - upper + (n == 0)
-        end
-    else if negative != 0
-        upper = 65535
-    end
-    push_word(n)
+    digits_down(15)
+    whole_number(15, 3)
+    push_word(word_at(0))
     push_kind(k_long)
-    push_word(upper)
+    push_word(word_at(2))
 end
 
 proc decimal_number()
     if negative != 0 or point == 1
         fail(7)
     end
-    if point == 0
-        for i = 15 downto 0
-            stack[i + row_digits] = number_ mod 10
-            number_ = number_ / 10
-        end
-        exponent = 15
-    end
-    whole_digits()
-    byte at_ = row_digits + 12
-    for i = 1 to 4
-        word n = 0
-        for k = at_ to at_ + 3
-            n = (n shl 4) + stack[k]
-        end
-        push_word(n)
-        if i == 1
+    digits_down(15)
+    for i = 0 to 3
+        byte at_ = 12 - i - i - i - i
+        push_word((pair(at_) shl 8) + pair(at_ + 2))
+        if i == 0
             push_kind(k_decimal)
         end
-        at_ -= 4
     end
+end
+
+proc fraction_number()
+    if point == 2
+        fail(3)
+    end
+    byte at_ = 6
+    if point == 0
+        while exponent != 0 and stack[at_ + row_digits - 6] == 0
+            at_ += 1
+            exponent -= 1
+        end
+    end
+    if negative != 0
+        exponent += 128
+    end
+    begin_call(p_fvalue + second)
+    argument(exponent)
+    for k = 0 to 3
+        argument(pair(at_ - k - k))
+    end
+    end_call()
+    push_fraction()
 end
 
 // Values
@@ -345,18 +439,53 @@ proc push_bracket(what: byte, name: byte)
     end
     stack[cn + row_ending] = what
     stack[cn + row_name] = name
-    stack[cn + row_base] = base
+    stack[cn + row_begun] = begun
     stack[cn + row_deep] = deep
     stack[cn + row_tops] = tn
     cn += 1
     if what < e_fold
-        base = tn
+        begun = 0
         deep += 1
     end
 end
 
+// A fraction by its place, or by the index in an array
+proc fraction_place(op: byte)
+    next()
+    byte at_ = t
+    next()
+    byte page_ = t
+    next()
+    byte name = p_fload + second + second
+    if op == s_fraction
+        reach(name, at_, page_)
+        push_fraction()
+        return
+    end
+    begin_reach(name, page_)
+    out2(t_open, p_element)
+    argument(at_)
+    argument(t)
+    next()
+    push_bracket(e_fraction, page_)
+end
+
 proc operand()
     byte op = t
+    if op == s_second
+        next()
+        second = 1
+        op = t
+    end
+    if second == 0
+        if said == k_fraction or op == s_convert and from[fi] == s_real
+            need_f()
+        end
+    end
+    if op == s_fraction or op == s_fractions
+        fraction_place(op)
+        return
+    end
     if op >= t_digits and op < t_variables or op == t_number or op == t_wide_number or op == t_signed or op == s_real or op == s_large
         if said == k_plain
             if op == t_signed
@@ -368,7 +497,9 @@ proc operand()
             return
         end
         read_number()
-        if said == k_fixed
+        if said == k_fraction
+            fraction_number()
+        else if said == k_fixed
             fixed_number()
         else if said == k_long
             long_number()
@@ -400,8 +531,16 @@ proc operand()
         return
     end
     if op == s_number
-        out(op)
-        return
+        if said != k_fraction
+            out(op)
+            return
+        end
+        if direct != 0 and deep == 0
+            chain()
+        end
+        out2(s_takes, p_read_fraction)
+        op = t
+        next()
     end
     byte name = t
     next()
@@ -429,6 +568,8 @@ proc operand()
             begin_call(p_d_from)
         else if name == s_ram
             begin_call(p_w_push)
+        else if name == s_real
+            begin_call(p_ffrom)
         else
             out2(op, name and 63)
         end
@@ -439,6 +580,9 @@ proc operand()
         next()
     else
         out2(op, name)
+        if said == k_fraction
+            what = e_read
+        end
     end
     push_bracket(what, name)
     stack[cn - 1 + row_kind] = size_
@@ -447,7 +591,7 @@ end
 // Operators
 
 // A call of the library with one small number takes the values that wait.
-proc act(name: byte, n: byte)
+proc act_with(name: byte, n: byte)
     begin_call(name)
     argument(n)
 end
@@ -459,14 +603,34 @@ proc operator(op: byte)
         out(op)
         return
     end
+    if kind == k_fraction
+        byte what = acts[byte(op - t_or)]
+        tn += 1
+        if second == 0
+            act(p_fback)
+        end
+        second = 0
+        if op >= t_equal and op < t_norm
+            act_with(p_fcompare, what)
+            end_call()
+        else
+            if what == 0
+                fail(7)
+            end
+            act(p_fr_abs + what)
+            unsettled = 1
+        end
+        tn -= 1
+        return
+    end
     tn += 1
     byte far = kind == k_decimal
     if op >= t_equal and op < t_norm
-        byte what = orders[byte(op - t_equal)]
+        what = orders[byte(op - t_equal)]
         if far == 0
-            act(p_l_compare, what)
+            act_with(p_l_compare, what)
         else
-            act(p_d_compare, what)
+            act_with(p_d_compare, what)
         end
         end_value()
         tn -= 2
@@ -475,24 +639,24 @@ proc operator(op: byte)
     end
     if op == t_plus or op == t_minus
         if far == 0
-            act(p_l_add, op - t_plus)
+            act_with(p_l_add, op - t_plus)
         else
-            act(p_d_add, op - t_plus)
+            act_with(p_d_add, op - t_plus)
         end
     else if op == t_divide or op == t_mod
         if far == 0
-            act(p_l_ratio, op - t_divide)
+            act_with(p_l_ratio, op - t_divide)
         else
-            act(p_d_ratio, op - t_divide)
+            act_with(p_d_ratio, op - t_divide)
         end
     else if op == t_shl or op == t_shr
-        act(p_l_shift, op - t_shl)
+        act_with(p_l_shift, op - t_shl)
     else if op <= t_and
         // OR is 1 for the library, XOR 2 and AND 0.
         if op == t_and
             op = t_or - 1
         end
-        act(p_l_logic, op + 1 - t_or)
+        act_with(p_l_logic, op + 1 - t_or)
     else if far == 0
         begin_call(p_l_times)
     else
@@ -506,12 +670,15 @@ end
 proc end_argument()
     next()
     if stack[cn - 1 + row_ending] < e_fold
+        whole()
+    end
+    if stack[cn - 1 + row_ending] < e_fold
         out(t_argument)
         tn -= 1
     else if stack[cn - 1 + row_name] == p_d_digit
         if stack[tn - 1] == k_decimal
             out2(t_open, p_d_digit)
-            base = tn
+            begun = 0
             deep += 1
         else
             out(t_argument)
@@ -522,7 +689,9 @@ end
 
 proc pop_bracket()
     cn -= 1
-    base = stack[cn + row_base]
+    if stack[cn + row_ending] < e_fold
+        begun = stack[cn + row_begun]
+    end
     deep = stack[cn + row_deep]
 end
 
@@ -535,6 +704,7 @@ proc end_name()
     if stack[cn + row_ending] == e_call
         if kind >= k_long
             end_call()
+            full = kind == k_fraction
         else
             out(t_call)
             kind = k_plain
@@ -548,8 +718,10 @@ proc end_name()
         byte inner = direct == 0 or deep != 0
         if kind >= k_long and inner != 0
             out(s_void)
+            begun = 1
         else
             out(t_call)
+            begun = 0
         end
         if inner != 0
             // Its values have been waiting there.
@@ -576,20 +748,19 @@ proc end_name()
         return
     end
     if name == p_abs
-        if kind == k_decimal
-            return
+        if kind == k_fraction
+            act(p_fr_abs)
+        else if kind == k_long
+            act(p_l_abs)
         end
-        begin_call(p_l_abs)
-        end_call()
     else if name == p_isqrt
-        begin_call(p_l_root)
-        end_call()
+        act(p_l_root)
     else
         name = 3 + (name == p_max) + (name == p_max)
         if kind == k_long
-            act(p_l_pick, name)
+            act_with(p_l_pick, name)
         else
-            act(p_d_pick, name)
+            act_with(p_d_pick, name)
         end
         end_call()
         tn -= 1
@@ -600,6 +771,12 @@ end
 proc end_place()
     byte size_ = stack[row_name]
     out(t_argument)
+    if ending == k_fraction
+        out2(t_call, t_argument)
+        tn = 0
+        begun = 0
+        return
+    end
     argument(size_)
     tn = 0
     if stack[row_kind] != 0
@@ -608,13 +785,14 @@ proc end_place()
         argument(size_)
         push_kind(k_decimal)
     end
-    base = tn
+    begun = 0
 end
 
 // The end of an index, of a part or of a conversion
 proc end_bracket()
     byte op = t
     next()
+    whole()
     byte kind = stack[tn - 1]
     if stack[cn - 1 + row_ending] == e_place
         end_place()
@@ -625,6 +803,19 @@ proc end_bracket()
     byte name = stack[cn + row_name]
     byte size_ = stack[cn + row_kind]
     tn = stack[cn + row_tops]
+    if what == e_fraction
+        out2(t_argument, t_call)
+        out(t_argument)
+        end_reach(name)
+        push_fraction()
+        return
+    end
+    if what == e_read
+        out(op)
+        end_call()
+        push_fraction()
+        return
+    end
     if what == e_element
         out(t_argument)
         argument(size_)
@@ -634,12 +825,16 @@ proc end_bracket()
         return
     end
     if op == s_convert_end
-        if name == s_long or name == s_decimal or name == s_ram
+        if name == s_long or name == s_decimal or name == s_ram or name == s_real
             out(t_argument)
-            if name == s_long
+            if name == s_long or name == s_real
                 out2(s_sign, t_argument)
             end
             end_call()
+            if name == s_real
+                push_fraction()
+                return
+            end
             push_kind(k_long + (name == s_decimal))
             return
         end
@@ -714,6 +909,37 @@ proc sign()
     end
 end
 
+// Go on where the index stands, or back from there.
+proc turn_to_index()
+    page page_ = from
+    from = other_page
+    other_page = page_
+    byte i = fi
+    fi = other_at
+    other_at = i
+    i = t
+    t = other_t
+    other_t = i
+    i = said
+    said = other_said
+    other_said = i
+end
+
+// F is complete and goes to an element whose index follows now.
+proc store_later()
+    check()
+    turn_to_index()
+    if tp >= from
+        fail(4)
+    end
+    begin_reach(p_fkeep, place_page)
+    out2(t_open, p_element)
+    argument(place)
+    argument(count)
+    push_bracket(e_fraction, place_page)
+    ending = e_index
+end
+
 // What stands before the first expression
 proc begin_statement()
     byte op = t
@@ -742,24 +968,71 @@ proc begin_statement()
         end
         return
     end
+    if op == s_write
+        next()
+        chain()
+        out2(s_takes, p_fwrite)
+        ending = op
+        return
+    end
     if op == s_keep or op == s_place
         next()
         ending = t
         next()
         place = t
         next()
+        if ending == k_fraction
+            place_page = t
+            next()
+        end
         if op == s_keep
             // Each step of the value is a statement, so the line may go on on another page.
             direct = 1
-            if t != 0
+            change = t
+            if t != 0 and ending != k_fraction
                 variable(place, ending)
             end
             next()
             return
         end
+        if ending == k_fraction
+            count = t
+            next()
+            change = t
+            next()
+            byte length_ = t
+            next()
+            if length_ != 0
+                other_page = from
+                other_at = fi
+                other_t = t
+                fi += length_
+                if fi < length_
+                    from += 1
+                end
+                fi -= 1
+                if fi == 255
+                    from -= 1
+                end
+                next()
+                direct = 1
+                ending = e_later
+                return
+            end
+            chain()
+            out2(t_open, p_fkeep + 1)
+            push_bracket(e_place, 0)
+            if change != 0
+                out2(t_open, p_ffetch)
+            end
+            out2(t_open, p_element)
+            argument(place)
+            argument(count)
+            return
+        end
         // The place comes first, and the value with the last argument.
-        byte size_ = place
-        place = ending
+        byte size_ = t
+        next()
         ending = s_place
         chain()
         out2(t_open, p_d_store)
@@ -884,9 +1157,92 @@ proc take_values()
     ending = 0
 end
 
+// The page is the second argument behind the place, and so comes after the value.
+proc end_place_page()
+    byte_number(place_page)
+    out(s_join)
+    begun = 0
+    out2(t_argument, t_call)
+end
+
+// F is complete. A new value of a fraction may need an operation with the last one.
+proc keep_fraction()
+    if change != 0
+        if cn == 0
+            act(p_fr_part)
+            reach(p_fload, place, place_page)
+        else
+            // This procedure does both.
+            end_place_page()
+            out(t_argument)
+        end
+        push_kind(k_fraction)
+        second = 1
+        operator(change)
+    end
+    check()
+    if cn == 0
+        reach(p_fkeep, place, place_page)
+    else
+        end_place_page()
+    end
+end
+
+// Show F with the width that may follow. A fraction as a width has the decimals too.
+proc show()
+    ending = 0
+    full = 0
+    check()
+    if t != s_colon
+        out2(t_open, p_show_fraction)
+        argument(255)
+        argument(0)
+        out(t_call)
+        return
+    end
+    next()
+    if t == s_real
+        read_number()
+        digits_down(1)
+        byte width = stack[row_digits] * 10 + stack[row_digits + 1]
+        out2(t_open, p_show_fraction)
+        argument(stack[row_digits + 2])
+        argument(width)
+        out(t_call)
+        return
+    end
+    if t == s_second
+        next()
+        ending = e_simple_width
+        out2(t_open, p_show_fraction)
+        argument(255)
+    else
+        ending = e_width
+        act(p_fpush)
+        out2(t_open, p_fshow)
+    end
+end
+
+// Behind the width
+proc end_show()
+    byte cut = stack[tn - 1] == k_fraction
+    whole()
+    out(t_argument)
+    if cut != 0
+        out2(t_open, p_fr_tenths)
+        out2(t_call, t_argument)
+    else if ending == e_width
+        argument(255)
+    end
+    out(t_call)
+    ending = 0
+end
+
 // Behind the last expression of a line
 proc end_statement()
-    if ending == s_place
+    if ending == k_fraction
+        keep_fraction()
+    else if ending == s_place
         out2(place, s_join)
         out2(t_argument, t_call)
     else if ending == s_give
@@ -904,19 +1260,44 @@ proc end_statement()
     ending = 0
 end
 
+proc ends(op: byte): byte
+    return op == t_line or op == s_joined or op == s_comma or op == s_colon
+end
+
 // Go over a line, or a part of one that stands for a statement.
 proc read_line()
     chained = 0
     direct = 0
     deep = 0
-    base = 0
+    begun = 0
     tn = 0
     cn = 0
+    full = 0
     begin_statement()
     while true
         byte op = t
+        if cn == 0 and direct == 0
+            if ends(op) != 0
+                if ending == s_show
+                    show()
+                    op = t
+                else if ending >= e_width
+                    end_show()
+                end
+                whole()
+            end
+        end
         if op == t_line
-            if ending == t_store
+            if ending == e_later
+                store_later()
+            else if ending == s_write
+                // The value stands in one more argument.
+                next()
+                ending = k_fraction
+                place_page = 255
+                change = 0
+                push_bracket(e_place, 0)
+            else if ending == t_store
                 copy(1)
                 sign()
                 ending = 0
@@ -928,12 +1309,21 @@ proc read_line()
                 return
             end
             tn = 0
+        else if op == s_show
+            copy(1)
+            ending = op
+        else if op == s_apply
+            next()
+            act(t)
+            next()
+            unsettled = 1
         else if op == s_kind
             next()
             said = t
             next()
         else if op == s_then_and or op == s_then_or or op == s_then_or + 1 or op == s_comma
             copy(1)
+            begun = 0
             tn = 0
         else if op == s_joined
             end_statement()
@@ -943,9 +1333,18 @@ proc read_line()
                 copy(1)
             else
                 next()
-                begin_call(p_l_negate)
-                end_call()
+                if stack[tn - 1] == k_fraction
+                    act(p_fr_negate)
+                else
+                    act(p_l_negate)
+                end
             end
+        else if op == t_not and stack[tn - 1] == k_fraction
+            next()
+            act(p_fr_not)
+        else if op == s_colon and cn != 0
+            whole()
+            copy(1)
         else if op == s_colon or op == s_zero or op == t_slt or op == t_not
             copy(1)
         else if op >= t_or and op <= t_power
@@ -957,20 +1356,18 @@ proc read_line()
             end_name()
         else if op == s_index_end or op == s_part_end or op == s_convert_end
             end_bracket()
+            if ending == e_index and cn == 0
+                turn_to_index()
+                ending = 0
+            end
         else
             operand()
         end
     end
 end
 
-proc main()
-    if fractional != 2
-        restart
-    end
-    line = 1
-    hundreds = 0
-    move_up()
-    // What the kinds of these procedures and of their parameters are
+// What the kinds of these procedures and of their parameters are
+proc know_procedures()
     byte parameter = own_parameter
     byte i = 0
     while wide_signatures[i] != 0
@@ -987,6 +1384,18 @@ proc main()
             i += 1
             count -= 1
         end
+    end
+end
+
+proc main()
+    if fractional == 0
+        restart
+    end
+    line = 1
+    hundreds = 0
+    move_up()
+    if fractional == 2
+        know_procedures()
     end
     from = bound
     next()

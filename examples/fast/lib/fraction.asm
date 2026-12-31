@@ -83,11 +83,9 @@
     RET
 .endproc
 
-; The exponent of a first byte, as a signed byte.
+; The exponent of the first byte in ACC, as a signed byte.
 .proc fr_exponent
-.param value, byte, B1
 .result byte, B1
-    ADD B1
     ANDI 127
     XORI 64
     ADDI 192
@@ -99,12 +97,10 @@
 .proc fr_open
 .clobber B0, B1, B2, B3
     ADD [$0A]
-    ST B1
     CALL fr_exponent
     ADD B1
     ST B2
     ADD [$02]
-    ST B1
     CALL fr_exponent
     ADD [$0A]
     ANDI 128
@@ -390,15 +386,15 @@
 .proc fr_times
 .clobber B9, BA, $00, $01, $02, $03, $04, $05, $06, $07
     ST BA
+    JMP .next
 .loop:
-    ADD B9
-    SUBK.ST 1
-    BW2 .more
-    RET
-.more:
     ADD BA
     BCDADD
-    JMP .loop
+.next:
+    ADD B9
+    SUBK.ST 1
+    BW2 .loop
+    RET
 .endproc
 
 ; F = F / G
@@ -459,19 +455,18 @@
 .proc fr_digit
 .clobber B9, BA, $00, $01, $02, $03, $04, $05, $06, $07
     ST BA
+    ADDI 255
     ST B9
 .loop:
+    ADD B9
+    ADDK.ST 1
     ADD BA
     BCDSUB
-    BW2 .more
+    BW2 .loop
     ADD BA
     BCDADD
     ADD B9
     RET
-.more:
-    ADD B9
-    ADDK.ST 1
-    JMP .loop
 .endproc
 
 ; Change the sign of F.

@@ -1,5 +1,5 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The ninth segment follows the calls. It finds out how deep they go and what each segment
+// This segment follows the calls. It finds out how deep they go and what each segment
 // uses of the library.
 
 // The build adds tables with pairs of what calls and is called in the library: ALL_CALLS,

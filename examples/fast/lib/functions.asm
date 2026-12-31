@@ -554,7 +554,6 @@
     ADD B1
     ST B2
     ADD [$7A]
-    ST B1
     CALL fr_exponent
     ADD B2
     ADDK 1
@@ -580,7 +579,6 @@
     ANDI 128
     ST BD
     ADD [$02]
-    ST B1
     CALL fr_exponent
     ADD B1
     ADDK.ST 2

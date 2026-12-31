@@ -1,5 +1,5 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The first segment fills the names with the words of the language.
+// This segment fills the names with the words of the language.
 
 // Words of the language, each with its length and its token. 30 marks a word that only the
 // Python compiler knows. Behind 29, 58, 26 and 1 there is a number as well: of the statement

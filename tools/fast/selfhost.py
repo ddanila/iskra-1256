@@ -63,7 +63,7 @@ def loader():
 
 # The files of the compiler. The first one belongs to all segments, and the others are one
 # segment each.
-PARTS = """common words reader fractions types values typer ranges settler calls
+PARTS = """common words reader types values typer ranges settler calls
 fraction_library library writer""".split()
 # The segments behind this one add the library to the tokens.
 LAST = "calls"
@@ -306,10 +306,25 @@ class Routine:
                 first[2].append(made["bytes"][pc])
         return list(found.values())
 
+    def cuts(self, start):
+        """Where the code may go on on another page: a jump leaves ACC empty, and no other
+        jump or address leads from one part to another."""
+        here, moved = self.assembled(start), self.assembled(start + 0x113)
+        links = [
+            (at, code[1] - (start & 255) & 255)
+            for (at, row, code), (_, _, other) in zip(here, moved, strict=True)
+            if code != other and row[0] not in ("CALL", ".byte")
+        ]
+        for (_, before, _), (at, row, _) in pairwise(here):
+            if before[0][:2] == "ST" and row[0][:3] in ("ADD", "PAG"):
+                if all((a < at) == (b < at) for a, b in links):
+                    yield at
+
     def tokens(self, numbers):
         """The code as the compiler keeps it."""
         start = 0x2010
         rows = []
+        cuts = {*self.cuts(start)}
         if not self.inner:
             for i, cell in enumerate(self.params):
                 text = f"ST [{cell}]" if cell[0] == "$" else f"ST {cell}"
@@ -320,6 +335,8 @@ class Routine:
         for (at, row, code), (_, _, other) in zip(
             self.assembled(start), moved, strict=True
         ):
+            if at in cuts:
+                rows += [0, CODE]
             if row[0] == "CALL":
                 rows += [CALLED, numbers[row[1]]]
             elif row[0] == ".byte":
@@ -379,9 +396,9 @@ def callers_first(calls):
     return sorted(calls, key=lambda pair: (-height(pair[0]), pair))
 
 
-# What the tokens of a program with fractions call, in the order of their numbers. The third
-# segment knows some of them by their neighbours.
-FRACTIONS = """fbegin fload fload_ fsecond fsecond_ fkeep fkeep_ fmove fvalue fother ffrom
+# What the tokens of a program with fractions call, in the order of their numbers. VALUES
+# knows some of them by their neighbours.
+FRACTIONS = """fbegin fload fload_ fsecond fsecond_ fkeep fkeep_ fpush fback ffetch fvalue fother ffrom
 fcut fcompare fshow show_fraction finput read_fraction fwrite element settle fr_part
 fr_negate fr_abs fr_not fr_or fr_and fr_add fr_sub fr_mul fr_div fr_pow fr_sqrt fr_ln fr_exp
 fr_sin fr_cos fr_tan fr_atan fr_tenths""".split()

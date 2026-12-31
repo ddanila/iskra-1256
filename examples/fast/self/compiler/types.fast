@@ -1,9 +1,12 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The fourth segment knows the types LONG, FIXED and DECIMAL. A FIXED is a word with a
-// sign, and an expression with it stays one, with other numbers and calls for some of its
-// operators. The values of the others wait in RAM while the program works them out, the last
-// one on top. A variable has two words for a LONG and four for a DECIMAL, the highest first.
-// This segment finds the type of each value and writes all conversions.
+// This segment finds the type of each value in a program with fractions, or with LONG,
+// FIXED and DECIMAL, and writes all conversions. A FIXED is a word with a sign, and an
+// expression with it stays one, with other numbers and calls for some of its operators. The
+// values of the others wait in RAM while the program works them out, the last one on top.
+// The last fraction is where the library keeps F, and one that needs no F itself goes to G.
+// A variable has two words for a LONG and four for a DECIMAL, the highest first. A fraction
+// has a place in the first pages, which the tokens tell. All values of an expression are
+// fractions if one of them is.
 
 // What MULWIDE, Q12, DIGIT, ADD_CARRY and SUB_BORROW take, each up to a 255
 table own_takes = 0, 1, 1, 255, 2, 255, 3, 0, 255, 3, 3, 255, 3, 3, 255
@@ -13,11 +16,12 @@ const k_plain = 0
 const k_fixed = 1
 const k_long = 2
 const k_decimal = 3
+const k_fraction = 4
 // A whole number that is no word, and is a LONG if nothing else in the expression tells
-const k_large = 4
+const k_large = 5
 // Where an expression goes that may have any type, or is a condition
-const k_any = 5
-const k_truth = 6
+const k_any = 6
+const k_truth = 7
 
 // What the first tokens of a line are that share one with the end of the line before
 table begins = 53, 23, 5, 8, 25
@@ -34,6 +38,21 @@ byte cn = 0
 // around the last operand
 byte aim = 0
 byte group = 0
+// 1 if the values of the expression are fractions, and 2 behind a text that is compared
+byte real = 0
+// 1 if an OR and an AND between conditions with fractions wait
+byte or_waits = 0
+byte and_waits = 0
+// The operator of an assignment to an element, and 1 if what the last look has passed over
+// may change F
+byte change = 0
+byte dirty = 0
+// 1 behind the first function of the program
+byte functions = 0
+// The place of a fraction, its page and how many there are
+byte place = 0
+byte place_page = 0
+byte elements = 0
 // The last type that the next segment has been told
 byte said = 0
 // The place of a token further on, and what belongs to the last one as well
@@ -87,6 +106,7 @@ const row_aim = 96
 const row_wrap = 128
 const row_new = 160
 const row_count = 192
+const row_real = 224
 
 // Look further on.
 
@@ -138,11 +158,14 @@ proc extent(token: byte): byte
     if token == t_number or token >= s_index and token <= t_open and token != s_index_end
         return 1
     end
-    if token == s_part or token == s_length or token == s_convert
+    if token == s_part or token == s_length or token == s_convert or token == s_function
         return 1
     end
-    if token == t_wide_number
+    if token == t_wide_number or token == s_fraction
         return 2
+    end
+    if token == s_fractions
+        return 3
     end
     if token == s_real or token == s_large
         return 9
@@ -184,7 +207,10 @@ proc skip_bracket()
             pass_over(1)
             pass_over(length_)
         else if token < t_variables
-            if token == t_open or token == s_index or token == s_part or token == s_convert
+            if token == t_open or token >= s_real and token <= s_function
+                dirty = 1
+            end
+            if token == t_open or token == s_index or token == s_part or token == s_convert or token == s_fractions
                 depth += 1
             else if token == t_call or token == s_index_end or token == s_part_end or token == s_convert_end
                 depth -= 1
@@ -194,14 +220,20 @@ proc skip_bracket()
     until depth == 0
 end
 
+// Is it an operator here? These take values of any type, but only ABS takes a fraction.
+proc any_type(name: byte): byte
+    return name == p_abs or name > p_abs and name <= p_isqrt and fractional != 1
+end
+
 // Which type does the value have that begins with the next token? Everything that it is
 // calculated with has the same one, up to a comparison, a comma or the end of the bracket,
-// where the aim counts too. MIN and the like are operators here.
+// where the aim counts too. MIN and the like are operators here. In a program with fractions
+// it goes on to the end, or to the first one.
 proc look(): byte
     // How many values stand from this one on
     byte n = 0
-    // For each open bracket of MIN and the like 1 if it has two values, the last one below
-    byte pairs = 0
+    // How many brackets of MIN and the like are open. For each of them ZONE has 1 if it takes
+    // two values.
     byte marks = 0
     // The operator before this value takes it.
     byte outer = 0
@@ -222,7 +254,7 @@ proc look(): byte
             // The value stays what it is.
             token = 0
         else if token == t_not
-            if n == 1
+            if n == 1 and fractional != 1
                 break
             end
             stack[n - 1 + row_seen] = k_plain
@@ -242,7 +274,7 @@ proc look(): byte
             n -= 1
             byte both = merge(stack[n - 1 + row_seen], stack[n + row_seen])
             if token >= t_equal and token < t_norm
-                if n == 1
+                if n == 1 and fractional != 1
                     stack[row_seen] = both
                     break
                 end
@@ -250,13 +282,27 @@ proc look(): byte
             end
             stack[n - 1 + row_seen] = both
         else if byte(token - s_then_or) < 3
-            break
-        else if token == t_open
+            if fractional != 1
+                break
+            end
+            n = 0
+        else if token == s_fraction or token == s_fractions or token == s_function
+            return k_fraction
+        else if token == t_open or token == s_index or token == s_part or token == s_convert
             name = lp[li]
             pass_over(1)
-            if name >= p_abs and name <= p_isqrt
+            kind = k_plain
+            if token != t_open
+                if token == s_convert
+                    kind = type_of(name)
+                else if token == s_index and name >= t_arrays
+                    kind = types[name]
+                end
+                skip_bracket()
+            else if any_type(name) != 0
+                kind = 255
+                zone[marks] = name == p_min or name == p_max
                 marks += 1
-                pairs = (pairs shl 1) + (name == p_min or name == p_max)
             else
                 kind = results[name]
                 if kind == 255
@@ -268,35 +314,27 @@ proc look(): byte
             token = 0
         else if token == t_call and marks != 0
             marks -= 1
-            if (pairs and 1) != 0
+            if zone[marks] != 0
                 n -= 1
                 stack[n - 1 + row_seen] = merge(stack[n - 1 + row_seen], stack[n + row_seen])
             end
-            pairs = pairs shr 1
         else if token == t_text
             name = lp[li]
             pass_over(1)
             pass_over(name)
             kind = k_plain
-        else if token == t_number or token == t_wide_number or token == s_true or token == s_false or token == s_length
+        else if token == t_number or token == t_wide_number or token == s_true or token == s_false or token == s_length or token == s_real or token == s_large
             pass_over(extent(token))
             kind = k_plain
-        else if token == s_real or token == s_large
-            pass_over(9)
-            kind = k_fixed
-            if token == s_large
-                kind = k_large
+            if token == s_real or token == s_large
+                if fractional == 1
+                    return k_fraction
+                end
+                kind = k_fixed
+                if token == s_large
+                    kind = k_large
+                end
             end
-        else if token == s_index or token == s_part or token == s_convert
-            name = lp[li]
-            pass_over(1)
-            kind = k_plain
-            if token == s_convert
-                kind = type_of(name)
-            else if token == s_index and name >= t_arrays
-                kind = types[name]
-            end
-            skip_bracket()
         else
             // The end of the bracket or of the expression
             if aim < k_any
@@ -328,13 +366,18 @@ proc tell(kind: byte)
     end
 end
 
-// A whole value is complete. A LONG may have to be made of it.
+// A whole value is complete. A LONG or a fraction may have to be made of it.
 proc complete_(kind: byte, wrap: byte)
     if wrap != 0
         out(s_convert_end)
-        kind = k_long
+        kind = wrap
     end
     push_kind(kind)
+end
+
+proc begin_value(new_aim: byte)
+    aim = new_aim
+    real = aim == k_fraction
 end
 
 proc push_bracket(name: byte, wrap: byte, new_aim: byte, new: byte)
@@ -346,13 +389,9 @@ proc push_bracket(name: byte, wrap: byte, new_aim: byte, new: byte)
     stack[cn + row_wrap] = wrap
     stack[cn + row_new] = new
     stack[cn + row_count] = 0
+    stack[cn + row_real] = real
     cn += 1
-    aim = new_aim
-end
-
-// Is it an operator here? These take values of any type.
-proc any_type(name: byte): byte
-    return name >= p_abs and name <= p_isqrt
+    begin_value(new_aim)
 end
 
 // What the next argument has to be
@@ -454,12 +493,103 @@ proc begin_name(wrap: byte)
     to_ram(name, 1)
 end
 
+// The next token is a fraction of an array. If its place is known, it is like any other one,
+// and T is what follows.
+proc known_place(): byte
+    next()
+    place = t
+    next()
+    place_page = t
+    next()
+    elements = t
+    next()
+    look_here()
+    byte token = peek()
+    byte n = token - t_digits
+    if token == t_number
+        n = lp[li]
+        pass_over(1)
+    else if token < t_digits or token >= t_variables
+        return 0
+    end
+    if peek() != s_index_end
+        return 0
+    end
+    if n >= elements
+        fail(7)
+    end
+    place += n * 5
+    if token == t_number
+        next()
+    end
+    next()
+    next()
+    return 1
+end
+
+// Does this operand leave F alone and go to an operator, or to the end with 1?
+proc simple(ending: byte): byte
+    look_here()
+    byte token = peek()
+    if token == t_signed
+        token = peek()
+    end
+    pass_over(extent(token))
+    dirty = 0
+    if token == s_fractions
+        skip_bracket()
+    end
+    token = peek()
+    if ending != 0 or change != 0 and cn == 0 and tn == 1
+        return token == t_line or token == s_comma
+    end
+    return dirty == 0 and token >= t_or and token <= t_power
+end
+
+proc number_token(op: byte): byte
+    return op >= t_digits and op < t_variables or op == t_number or op == t_wide_number or op == t_signed or op == s_real or op == s_large
+end
+
+// Is it one among fractions?
+proc fraction_token(op: byte): byte
+    return number_token(op) != 0 or op == s_fraction or op == s_fractions
+end
+
+// The operand is a fraction by itself.
+proc fraction_value()
+    tell(k_fraction)
+    if simple(0) != 0
+        out(s_second)
+    end
+    if t != s_fractions
+        if t == t_signed
+            copy(1)
+        end
+        copy(1 + extent(t))
+        push_kind(k_fraction)
+        return
+    end
+    if known_place() != 0
+        out2(s_fraction, place)
+        out(place_page)
+        push_kind(k_fraction)
+        return
+    end
+    out2(s_fractions, place)
+    out2(place_page, elements)
+    push_bracket(s_fractions, 0, k_plain, k_fraction)
+end
+
 // An operand begins. All of an expression has the same type.
 proc operand()
     byte op = t
     if looked == 0
-        look_here()
-        group = look()
+        group = k_fraction
+        if real == 0
+            look_here()
+            group = look()
+            real = group == k_fraction
+        end
         if group == k_large
             group = k_long
         end
@@ -494,7 +624,14 @@ proc operand()
         end
         return
     end
-    if op >= t_digits and op < t_variables or op == t_number or op == t_wide_number or op == t_signed or op == s_real or op == s_large
+    byte literal = number_token(op)
+    if real != 0
+        if fraction_token(op) != 0
+            fraction_value()
+            return
+        end
+    end
+    if literal != 0
         tell(kind)
         if op == t_signed
             copy(1)
@@ -505,6 +642,7 @@ proc operand()
     end
     // Its own type
     byte own = k_plain
+    byte compared = 0
     byte after = from[fi]
     if op >= t_variables
         if op < t_arrays
@@ -522,17 +660,34 @@ proc operand()
         own = type_of(after)
     else if op == s_index and after >= t_arrays
         own = types[after]
+    else if real != 0
+        if op == s_number
+            own = k_fraction
+        else if op == s_part or op == t_text
+            // Two texts are compared, and that gives a whole number.
+            if real == 1
+                tell(k_plain)
+                out2(s_convert, s_real)
+                real = 2
+            end
+            own = k_fraction
+            compared = 1
+        end
     end
     byte wrap = 0
     if own != kind
-        if own != k_plain or kind != k_long
+        if own != k_plain or kind != k_long and kind != k_fraction
             fail(7)
         end
-        wrap = 1
-        out2(s_convert, s_long)
+        wrap = kind
+        if kind == k_long
+            out2(s_convert, s_long)
+        else
+            out2(s_convert, s_real)
+        end
     end
     byte told = own
-    if own == k_fixed
+    if own == k_fixed or compared != 0
         told = k_plain
     end
     tell(told)
@@ -590,6 +745,14 @@ proc operator(op: byte)
         fail(7)
     end
     byte compared = op >= t_equal and op < t_norm
+    if left == k_fraction
+        out(op)
+        if real == 2
+            real = 1
+            out(s_convert_end)
+        end
+        return
+    end
     if left == k_fixed
         if op == t_divide
             out2(t_argument, t_call)
@@ -617,19 +780,39 @@ end
 // A value that has to differ from 0
 proc truth()
     byte kind = stack[tn - 1]
-    if kind >= k_long
+    if kind >= k_long and kind != k_fraction
         tell(kind)
         out2(t_digits, t_not_equal)
         stack[tn - 1] = k_plain
     end
 end
 
-// The end of an expression or of a bracket
+// AND, or OR if this is 0, stands before the next condition. What is not below it comes now.
+proc join(and_: byte)
+    if and_waits != 0
+        operator(t_and)
+    end
+    and_waits = and_
+    if and_ == 0
+        if or_waits != 0
+            operator(t_or)
+        end
+        or_waits = 1
+    end
+end
+
+// The end of an expression or of a bracket. A whole number may be made of a fraction inside
+// of one, and the next segment sees where.
 proc settle()
+    byte kind = stack[tn - 1]
     if aim == k_truth
+        join(0)
+        or_waits = 0
         truth()
-    else if aim != k_any and stack[tn - 1] != aim
-        fail(7)
+    else if aim != k_any and kind != aim
+        if kind != k_fraction or aim != k_plain or cn == 0 and t != s_index_end
+            fail(7)
+        end
     end
 end
 
@@ -643,7 +826,7 @@ proc end_argument()
     copy(1)
     tn -= 1
     if t != t_call and any_type(name) == 0
-        aim = next_aim(name, i)
+        begin_value(next_aim(name, i))
         to_ram(name, 1)
     end
 end
@@ -651,6 +834,7 @@ end
 proc pop_bracket()
     cn -= 1
     aim = stack[cn + row_aim]
+    real = stack[cn + row_real]
 end
 
 // The end of a call
@@ -660,7 +844,10 @@ proc end_name()
     byte name = stack[cn + row_name]
     byte count = stack[cn + row_count]
     if any_type(name) != 0
-        if count != 1 + (name == p_min or name == p_max)
+        if name == p_min or name == p_max
+            count -= 1
+        end
+        if count != 1
             fail(6)
         end
     else
@@ -708,7 +895,7 @@ end
 proc go_on(kind: byte)
     cn = 0
     looked = 0
-    aim = kind
+    begin_value(kind)
     while true
         unpack()
         byte op = t
@@ -717,13 +904,24 @@ proc go_on(kind: byte)
             return
         end
         if byte(op - s_then_or) < 3
-            truth()
-            copy(1)
-            tn = 0
+            if real != 0
+                // The library has no jumps, so both sides count.
+                next()
+                join(op == s_then_and)
+            else
+                truth()
+                copy(1)
+                tn = 0
+            end
         else if op == s_colon
             settle()
             tn -= 1
             copy(1)
+            begin_value(aim)
+        else if op == s_function
+            next()
+            out2(s_apply, t)
+            next()
         else if op == s_negate and stack[tn - 1] == k_fixed and single == 0
             // A division may begin with this value, so nothing stood before it.
             tell(k_plain)
@@ -738,7 +936,9 @@ proc go_on(kind: byte)
         else if op == t_not
             truth()
             copy(1)
-            stack[tn - 1] = k_plain
+            if real == 0
+                stack[tn - 1] = k_plain
+            end
         else if op >= t_or and op <= t_power
             next()
             operator(op)
@@ -763,7 +963,9 @@ end
 proc go_with(op: byte, kind: byte)
     tn = op != 0
     stack[0] = kind
+    change = op
     go_on(kind)
+    change = 0
     if op != 0
         operator(op)
     end
@@ -803,9 +1005,103 @@ proc set_variable(name: byte)
     go(kind)
 end
 
+// The index of an element, up to the value
+proc go_place()
+    go(k_plain)
+    copy(1)
+    next()
+end
+
+// With += and the like the next segment loads the fraction after the value. If that can go to G,
+// the fraction is a left operand like any other one.
+proc set_fraction()
+    out2(s_keep, k_fraction)
+    out2(place, place_page)
+    byte op = sign()
+    if op != 0
+        if fraction_token(t) != 0
+            if simple(1) != 0
+                out(0)
+                tell(k_fraction)
+                out2(s_fraction, place)
+                out(place_page)
+                go_with(op, k_fraction)
+                return
+            end
+        end
+    end
+    out(op)
+    go(k_fraction)
+end
+
+// The operator behind the place of an element
+proc operator_behind(): byte
+    look_here()
+    skip_bracket()
+    // The line ends in between.
+    byte op = peek()
+    op = peek()
+    if op < t_plus or op > t_power
+        op = 0
+    end
+    return op
+end
+
+proc set_part_of()
+    if known_place() != 0
+        next()
+        set_fraction()
+        return
+    end
+    dirty = functions
+    byte op = operator_behind()
+    // Without calls and fractions in the index it does not matter what comes first.
+    byte first = dirty
+    out2(s_place, k_fraction)
+    out2(place, place_page)
+    out2(elements, op)
+    page length_page = tp
+    byte length_at = ti
+    out(0)
+    said = 255
+    go_place()
+    said = 255
+    if op == 0 and first == 0
+        // The next segment takes the value first, so it has to pass over the index.
+        length_page[length_at] = byte(ti - length_at) - 1
+    end
+    sign()
+    go(k_fraction)
+end
+
+// Is this fraction to be written to a part of an array?
+proc written(): byte
+    if t != s_part or fractional != 1
+        return 0
+    end
+    look_here()
+    peek()
+    pass_over(1)
+    skip_bracket()
+    peek()
+    aim = k_plain
+    return look() == k_fraction
+end
+
 // The next segment gets the operator after the value, and here whether there is one.
 proc set_element()
     next()
+    if t == s_fractions
+        set_part_of()
+        return
+    end
+    if written() != 0
+        out(s_write)
+        go(k_plain)
+        copy(1)
+        go(k_fraction)
+        return
+    end
     byte name = from[fi]
     if t != s_index or name < t_arrays or types[name] != k_decimal
         out(t_store)
@@ -819,16 +1115,10 @@ proc set_element()
     end
     next()
     next()
-    look_here()
-    skip_bracket()
-    // The line ends in between.
-    byte op = peek()
-    op = peek()
-    out2(s_place, name)
-    out2(sizes[name], op >= t_plus and op <= t_power)
-    go(k_plain)
-    copy(1)
-    next()
+    out2(s_place, k_decimal)
+    out2(name, sizes[name])
+    out(operator_behind())
+    go_place()
     go_with(sign(), k_decimal)
 end
 
@@ -905,13 +1195,19 @@ proc procedure()
     byte name = t
     copy(1)
     byte typed = 0
+    in_ram[name] = 0
     byte first = taken
     // The next segment takes the values from RAM, so it has to know their variables.
     out(number_)
     while t != 0
         byte kind = type_of(t)
         takes[taken] = kind
-        typed = typed or kind
+        if kind != k_plain
+            typed = 1
+        end
+        if kind >= k_long
+            in_ram[name] = 1
+        end
         taken += 1
         if taken > 250
             fail(13)
@@ -919,7 +1215,6 @@ proc procedure()
         write_type(0)
     end
     takes[taken] = 255
-    in_ram[name] = typed shr 1
     taken += 1
     copy(1)
     if typed == 0
@@ -928,15 +1223,18 @@ proc procedure()
     takes_at[name] = first
     gives = k_plain
     if t != t_line
+        functions = 1
         gives = type_of(t)
         if gives == k_fixed
             t = t_integer
         end
         copy(1)
     end
-    if results[name] == 255 and (typed or gives) != 0
-        // It was called as one with words.
-        fail(7)
+    if results[name] == 255
+        if typed != 0 or gives != k_plain
+            // It was called as one with words.
+            fail(7)
+        end
     end
     results[name] = gives
     local_ones[name] = 1
@@ -1012,9 +1310,81 @@ proc return_()
     end
 end
 
+// The width of a fraction. A number with a point has the decimals as well.
+proc width()
+    copy(1)
+    if simple(1) != 0
+        if t == s_real
+            copy(10)
+            return
+        end
+        if t >= t_digits or t == t_number
+            out(s_second)
+        end
+    end
+    go(k_any)
+end
+
+proc say()
+    byte what = t
+    byte kind = k_plain
+    if fractional == 1 and what < 4
+        // Whole numbers are made of fractions.
+        kind = k_any
+    end
+    if what == 5 and from[fi] == s_fraction
+        // INPUT is a function here.
+        next()
+        next()
+        out2(s_keep, k_fraction)
+        copy(2)
+        unpack()
+        out(0)
+        tell(k_fraction)
+        out2(t_open, p_finput)
+        out(t_call)
+        return
+    end
+    out(s_say)
+    copy(1)
+    while t != t_line
+        if fractional == 1 and what < 2
+            look_here()
+            aim = k_plain
+            if look() == k_fraction
+                out(s_show)
+                go(k_fraction)
+                if t == s_colon
+                    width()
+                end
+            end
+        end
+        if t != t_line and t != s_comma
+            go(kind)
+            if t == s_colon
+                copy(1)
+                go(kind)
+            end
+        end
+        if t != t_line
+            copy(1)
+        end
+    end
+end
+
 proc statement()
     byte op = t
-    if op == t_store
+    if op == s_set_fraction
+        next()
+        place = t
+        next()
+        place_page = t
+        next()
+        set_fraction()
+    else if op == s_say
+        next()
+        say()
+    else if op == t_store
         set_element()
     else if op == t_set
         next()
@@ -1058,14 +1428,6 @@ proc statement()
             go(k_plain)
         else if op == s_clear
             copy(1)
-        else if op == s_say
-            copy(1)
-            while t != t_line
-                go(k_plain)
-                if t != t_line
-                    copy(1)
-                end
-            end
         else
             if op == t_else and t == t_if
                 copy(1)
@@ -1079,8 +1441,18 @@ proc statement()
 end
 
 proc main()
-    if fractional != 2
+    if wide != 0
+        // Fractions would need the same numbers, and a number with a point is no LONG.
+        if fractional == 3 or fractional == 1 and (wide and 6) == 0
+            fail(13)
+        end
+        fractional = 2
+    end
+    if fractional == 0
         restart
+    end
+    if first_own < p_own_fractions
+        fail(13)
     end
     move_up()
     from = bound
@@ -1111,9 +1483,16 @@ proc main()
     takes_at[p_d_carry] = 9
     takes_at[p_borrow] = 12
     byte begun = (wide and 5) == 0
+    // The page where values wait is the first one, or it follows the fractions.
+    byte waits = 1
+    if fractional != 2
+        fractional = 1
+        begun = 0
+        waits = fraction_page + (fraction_at != 0)
+    end
     if begun == 0
         crowded = 1
-        paged += 1
+        paged += waits
     end
     line = 1
     hundreds = 0
@@ -1133,7 +1512,12 @@ proc main()
             if begun == 0 and (t != s_declare or from[fi] >= s_long and from[fi] < t_page)
                 // A value may wait from here on.
                 begun = 1
-                out2(t_open, p_w_begin)
+                if fractional == 1
+                    out2(t_open, p_fbegin)
+                    argument(waits)
+                else
+                    out2(t_open, p_w_begin)
+                end
                 out2(t_call, s_joined)
             end
             byte ended = t == t_end

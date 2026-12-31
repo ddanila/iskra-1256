@@ -1,6 +1,6 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The second segment reads the source. It knows words, names and the order in which an
-// expression is worked out. What each of them means is a matter for the sixth segment.
+// This segment reads the source. It knows words, names and the order in which an
+// expression is worked out. What each of them means is a matter for TYPER.
 
 // The words of the source that never become tokens, and what else waits with the operators
 const t_bracket = 2
@@ -1458,7 +1458,7 @@ proc say(what: byte)
         paged = 1
     end
     if what == 12
-        // The seventh segment reads the assembly.
+        // RANGES reads the assembly.
         if c != 32
             fail(1)
         end

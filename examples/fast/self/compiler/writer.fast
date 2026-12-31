@@ -1,5 +1,5 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The twelfth segment goes over the tokens and records the program.
+// This segment goes over the tokens and records the program.
 
 table question = "NEW TAPE Y/N"
 table magic = "FAST", 1, 0, 32, 0, 32
@@ -1524,6 +1524,7 @@ end
 proc code()
     if landing != 0
         land_name(current)
+        landing = 0
     end
     next()
     while t != 0

@@ -1,5 +1,5 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The sixth segment knows what everything means. It gives each part of an expression a
+// This segment knows what everything means. It gives each part of an expression a
 // kind, finds the cells of the variables and makes calls of what the library does.
 
 // Kinds of variables: 0 for a byte, 1 for a word, 2 for BOOL and 4 for a page, and 16 more
@@ -1273,6 +1273,11 @@ proc items(what: byte)
         if t == t_text
             next()
             letters(p_put)
+        else if t == s_show
+            // It is a call that shows a fraction.
+            next()
+            begin()
+            go()
         else
             if what != 2
                 open_call(p_show)

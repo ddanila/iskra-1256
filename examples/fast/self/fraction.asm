@@ -102,3 +102,70 @@
     ADD A6
     RET
 .endproc
+
+; A value that has to wait goes behind the fractions of the program. [$6F] is the page and
+; [$6E] tells where the next one goes. The first one goes to 1, so that the last one ends
+; with the page. The program stops here then.
+.proc fpush
+    ADD [$6F]
+    ST BA
+    ADD [$6E]
+    ST A1
+    CALL fr_keep
+    ADD A1
+    ADDK.ST 1
+.full:
+    BW2 .full
+    ADD A1
+    ST [$6E]
+    RET
+.endproc
+
+.proc fpop
+    ADD [$6F]
+    ST BA
+    ADD [$6E]
+    ADDI 251
+    ST A1
+    ADD A1
+    ST [$6E]
+    CALL fr_load
+    RET
+.endproc
+
+; What waits is the left operand, and F the right one.
+.proc fback
+    CALL fr_part
+    CALL fpop
+    RET
+.endproc
+
+; Forget an earlier error. All fractions begin with 0. Their pages are the first ones, and
+; values wait in the next one.
+.proc fbegin
+.param waits, byte, BA
+    ST BC
+    ST A1
+    PAGE
+    ADDK 1
+    ST [$6E]
+    ADD BA
+    ST [$6F]
+.page:
+    ADD BA
+    SUBK.ST 1
+    ADD BA
+    XORI 0
+    BW1 .done
+    ADD BA
+    PAGE
+.cell:
+    ST [A1]
+    ADD A1
+    ADDK.ST 1
+    BW2 .page
+    JMP .cell
+.done:
+    PAGE
+    RET
+.endproc

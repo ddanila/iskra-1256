@@ -70,11 +70,13 @@ class Compiler(
             for line in source.splitlines()
             for word in re.findall(r"\w+", uncommented(line))
         }
-        # Raw memory and assembly can see any cell at any time.
-        self.hides = opt == 2 and not words & {"asm", "peek", "poke"}
-        self.safe = self.hides and not words & {"page", "restart"}
         self.kib = kib
         self.globals, self.procs = parse(source)
+        # Raw memory and assembly can see any cell at any time. A program may use the names
+        # for procedures of its own.
+        raw = {"asm", "peek", "poke"} - self.procs.keys()
+        self.hides = opt == 2 and not words & raw
+        self.safe = self.hides and not words & {"page", "restart"}
         marks = [i for i, (_, s) in enumerate(self.globals) if s == ("segment",)]
         if marks and not siblings:
             raise ValueError("segments need the unharvard target")

@@ -1,18 +1,18 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The FAST compiler that runs on the Iskra. Its first segment fills the tables. The
-// second one reads a source from tape and keeps it in tokens, one byte for most words. The
-// third one makes calls of what works with fractions, and the fourth and the fifth do so
-// for LONG, FIXED and DECIMAL. The sixth checks what all tokens mean. The seventh finds the
-// words that a byte is enough for, and the eighth settles the widths and signs in all
-// expressions. The next three find out what a program uses of the library and add it. The
-// last one goes over the tokens until all addresses are known, and records a program for
-// the UnHarvard card.
+// The FAST compiler that runs on the Iskra. Each of its segments has a file of its own, and
+// comments call it by the name of this. WORDS fills the tables. READER reads a source from
+// tape and keeps it in tokens, one byte for most words. TYPES finds the types of fractions,
+// LONG, FIXED and DECIMAL, and VALUES makes calls of what works with them. TYPER checks what
+// all tokens mean. RANGES finds the words that a byte is enough for, and SETTLER settles the
+// widths and signs in all expressions. CALLS, FRACTION_LIBRARY and LIBRARY find out what a
+// program uses of the library and add it. WRITER goes over the tokens until all addresses
+// are known, and records a program for the UnHarvard card.
 // docs/unharvard.md describes the language, the tokens and the code.
 
 // Tokens. Variables follow from 64, those of
 // the library from 216, arrays from 224 and tables from 236. A word has two
 // tokens, and so two cells. Each number below 27 begins a statement, or ends an
-// expression. Some have another meaning before the eighth segment has settled the tokens,
+// expression. Some have another meaning before SETTLER has settled the tokens,
 // or as a word of the source.
 const t_line = 1
 const t_skip = 2
@@ -53,7 +53,7 @@ const t_joined = 8
 const t_array = 9
 // The library belongs here, and in it this one ends each part.
 const t_library = 18
-// Only the sixth segment writes the next ones for the eighth one. What follows has a sign,
+// Only TYPER writes the next ones for SETTLER. What follows has a sign,
 // or an index may be a word. The operand before is an expression of its own.
 const t_signed = 19
 const t_whole = 9
@@ -89,7 +89,7 @@ const t_mod = 49
 // For the last segment the same is an operand like the one before.
 const t_copy = 47
 const t_power = 50
-// The eighth segment makes a call of it, so the later ones know this number as a text in an
+// SETTLER makes a call of it, so the later ones know this number as a text in an
 // expression, with what T_TEXT has.
 const t_letters = 50
 const t_index = 51
@@ -97,7 +97,7 @@ const t_wide_index = 52
 const t_open = 53
 const t_argument = 54
 const t_wide_arg = 55
-// The end of a call. The one after the next stands for no result. The eighth segment leaves
+// The end of a call. The one after the next stands for no result. SETTLER leaves
 // it out where nothing follows in the line.
 const t_call = 56
 const t_wide_call = 57
@@ -118,11 +118,11 @@ const t_procedure = 58
 // A procedure of the library whose name a program may use for something else
 const t_extra = 1
 const t_record = 2
-// The word of a type that only the sixth segment knows. Its number follows.
+// The word of a type that only TYPER knows. Its number follows.
 const t_exact = 0
-// What the second segment writes is not yet what the others read. Its operators stand behind
+// What READER writes is not yet what the others read. Its operators stand behind
 // their operands already, but all variables and elements look alike, and in front of each
-// bracket a token tells what it belongs to. Only the next three segments know these.
+// bracket a token tells what it belongs to. Only TYPES, VALUES and TYPER know these.
 const s_true = 4
 const s_false = 5
 // A part of an array, with a colon between the place and the number
@@ -151,7 +151,7 @@ const s_declare = 8
 const s_say = 18
 const s_clear = 21
 const s_append = 22
-// Only the third segment knows these. A constant fraction has nine bytes, the exponent, the
+// Only TYPES and VALUES know these. A constant fraction has nine bytes, the exponent, the
 // first eight digits and the next eight, always the last ones first. A variable has its
 // place in a page and the page, and an array its size as well. A function follows its
 // operand. A statement gives a fraction a value.
@@ -160,23 +160,29 @@ const s_fraction = 25
 const s_fractions = 26
 const s_function = 28
 const s_set_fraction = 24
-// A whole number that is no word has the same form. The types of the fourth segment follow.
+// A whole number that is no word has the same form. The types follow.
 const s_large = 14
 const s_long = 33
 const s_fixed = 34
 const s_decimal = 36
-// The fourth segment writes these for the fifth one: the type of the next value, if it is
+// TYPES writes these for VALUES: the type of the next value, if it is
 // another one than before, a variable or an element that gets a value from RAM, and RETURN
 // with one.
 const s_kind = 55
 const s_keep = 57
 const s_place = 58
 const s_give = 26
+// The next fraction goes to G. A function follows its operand here too. What PRINT has next is
+// a fraction, and a statement writes one to an array.
+const s_second = 2
+const s_apply = 18
+const s_show = 3
+const s_write = 20
 // A call of a procedure that gets its values in RAM, and in place of a type what brings
 // others there
 const s_call = 27
 const s_ram = 1
-// These are for the sixth one: what ends a call that gives nothing before a value,
+// These are for TYPER: what ends a call that gives nothing before a value,
 // what joins both, and an argument that tells whether the one before has a sign. The next
 // statement belongs to the same line. The number of a procedure that takes the part behind
 // it, and maybe more.
@@ -289,11 +295,11 @@ byte first_own = t_arrays
 byte paged = 0
 // 1 if there is an OUTPUT
 byte printing = 0
-// Which types the program has of the fourth segment: a bit of S_LONG, S_FIXED and S_DECIMAL
+// Which types the program has that need TYPES: a bit of S_LONG, S_FIXED and S_DECIMAL
 byte wide = 0
 // 1 if all registers and the first cells belong to the library
 byte crowded = 0
-// 1 if there is a number with a point, and 3 if something is a fraction. The third segment
+// 1 if there is a number with a point, and 3 if something is a fraction. TYPES
 // leaves 1 for a program with fractions, and 2 for one with the other types. Fractions have
 // the first pages. This is the last of these, and the first byte in it that is free.
 byte fractional = 0

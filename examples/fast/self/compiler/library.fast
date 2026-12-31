@@ -1,5 +1,5 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The eleventh segment writes behind these tokens what each segment uses of the library.
+// This segment writes behind these tokens what each segment uses of the library.
 
 // The build adds the tokens of library.fast, for each procedure their number and then they
 // themselves. IN_LIBRARY reads them.

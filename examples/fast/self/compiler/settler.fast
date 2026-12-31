@@ -1,5 +1,5 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The eighth segment settles how wide each part of an expression is and whether it has a
+// This segment settles how wide each part of an expression is and whether it has a
 // sign. It writes the tokens from the beginning of RAM again.
 
 // The comparisons that ask for an order are >=, <, > and <=. Other operators follow them.

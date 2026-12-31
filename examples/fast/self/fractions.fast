@@ -2,12 +2,6 @@
 // What programs with fractions call besides lib/fractions.fast when the Iskra compiles them.
 // The build puts both into the compiler as tokens.
 
-// All fractions begin with 0. Their pages are the first ones.
-proc fbegin(pages: byte)
-    fr_begin()
-    fill(0, pages, 1)
-end
-
 // A fraction where a whole number belongs
 proc fcut(): word
     word n = fwhole()
@@ -15,21 +9,21 @@ proc fcut(): word
     return n
 end
 
-// A value that had to wait goes to its place.
-proc fmove(to_: byte, to_page: byte, from_: byte, from_page: byte)
-    fload_(from_, from_page)
-    fkeep_(to_, to_page)
+// F goes to G, and F becomes a fraction that is about to change. The result is its place.
+proc ffetch(at_: byte, page_: byte): byte
+    fr_part()
+    fload_(at_, page_)
+    return at_
 end
 
 // Show a value that had to wait for its width.
-proc fshow(width: byte, decimals: byte, from_: byte, from_page: byte)
-    fload_(from_, from_page)
+proc fshow(width: byte, decimals: byte)
+    fpop()
     show_fraction(decimals, width)
 end
 
-// Write one that had to wait for its place.
-proc fwrite(first_: word, count: byte, text: page, from_: byte, from_page: byte)
-    fload_(from_, from_page)
+// Write F to a part of an array. The last argument only comes after the place.
+proc fwrite(first_: word, count: byte, text: page, value: byte)
     write_fraction(first_, count, text)
 end
 

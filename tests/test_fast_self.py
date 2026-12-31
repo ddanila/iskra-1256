@@ -16,6 +16,9 @@ from tools.fast.modules import in_order
 from tools.fast.projects import build
 from tools.fast.runtime import execute, read
 from tools.fast.trace import models
+from tools.interactive.machines import built_on_iskra, listed, screen, typed
+from tools.interactive.observer import run as launch
+from tests.test_fractions import Formulas
 
 GCD = Path("examples/fast/self/gcd.fast").read_text()
 START = "proc main(): byte\n"
@@ -1579,6 +1582,49 @@ class Compiler(unittest.TestCase):
         text = "byte n = 0\nsegment\nfraction a = 1.5\nproc main()\nn = integer(a * 2)\nrestart\n"
         text += "end\nsegment\nfraction c = 0\nproc main(): byte\nreturn integer(c) + n\nend\n"
         self.assertEqual(selfhost.compile_and_run(text)["result"], 3)
+
+    def test_place_of_a_fraction(self):
+        """An index is worked out before the value if one of them calls something."""
+        head = "fraction x = 1.5\nfraction t[4]\nbyte log = 0\nbyte n = 2\n"
+        head += "proc f(a: byte): byte\nlog = log * 3 + a\nreturn a\nend\n"
+        end = "return integer((t[0] + t[1] * 2 + t[2] * 4 + t[3] * 8) * 2) + log * 7\nend\n"
+        for row in (
+            "t[f(1)] = f(2) * 1.5",
+            "t[f(1)] += f(2) * 1.5",
+            "t[f(3)] = x\nt[f(2)] -= x * f(1)",
+            "t[n] = x * 2",
+            "t[n + 1] = t[n] - x",
+            "t[1] = 2\nt[t[1]] = x\nt[n - 1] /= t[f(1)] + x",
+        ):
+            with self.subTest(row):
+                text = f"{head}{START}{row}\n{end}"
+                made = selfhost.compile_and_run(text)
+                self.assertEqual(made["result"], on_host(text))
+
+    def test_random_fractions(self):
+        """Programs with fractions show the same as in FAST Interactive."""
+
+        def check(seed):
+            text = Formulas(seed).text()
+            try:
+                wanted = screen(typed(text)[1])
+            except ValueError:  # an endless loop
+                return False
+            if "?8 " in wanted:  # nested too deeply to type
+                return False
+            card = built_on_iskra(listed(text))
+            if "?" in wanted:
+                # It stops there without a word.
+                with self.assertRaises(ValueError, msg=text):
+                    launch(card, bytes(4096), b"")
+                return False
+            self.assertEqual(screen(launch(card, bytes(4096), b"")[2]), wanted, text)
+            return True
+
+        selfhost.generation(1)
+        with ThreadPoolExecutor(6) as pool:
+            done = list(pool.map(check, range(40)))
+        self.assertGreater(sum(done), 20)
 
     def test_operators(self):
         """Random values with numbers known in advance and with variables, against Python"""

@@ -1,6 +1,6 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The seventh segment finds the words that a byte is enough for. It works out the greatest value
-// that each variable gets anywhere in the program. The tokens move to the end of RAM first.
+// This segment finds the words that a byte is enough for. It works out the greatest value that
+// each variable gets anywhere in the program. The tokens move to the end of RAM first.
 
 // What the first tokens of a line are that share one with the end of the line before
 table begins = 53, 23, 5, 3
