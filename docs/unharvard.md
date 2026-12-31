@@ -98,8 +98,9 @@ compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra 
 Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 64. The
 compiler has twelve [segments](fast.md#segments), as it is longer than the card. Each has a
 [file of its own](../examples/fast/self/compiler), and the [build
-tool](../tools/fast/selfhost.py) joins them with the library to the text on the tape. The
-programs that it makes run with 4 KiB unless their arrays need more.
+tool](../tools/fast/selfhost.py) joins them with the library to the text on the tape. It
+gives each segment only those of the [shared
+procedures](../examples/fast/self/compiler/shared.fast) that it calls. The programs that it makes run with 4 KiB unless their arrays need more.
 
 1. The Iskra starts cold with a cassette that holds the
    [compiler](../examples/fast/self/compiler). The source is behind it or on a
@@ -439,13 +440,13 @@ ninth segment knows, `a` waits in a cell of the caller until `g` is done.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 328.6 KB |
+| Source | 330.1 KB |
 | Segments by the Python compiler | 1,208, 7,844, 6,892, 7,807, 7,293, 7,869, 3,335, 7,799, 4,356, 4,430, 4,375 and 8,109 bytes |
-| Segments by the Iskra | 1,849, 7,686, 5,881, 6,790, 6,845, 7,851, 3,675, 7,865, 5,310, 5,066, 5,068 and 8,163 bytes |
+| Segments by the Iskra | 1,689, 7,741, 5,599, 6,431, 6,589, 7,595, 3,419, 7,609, 5,069, 4,810, 4,828 and 8,163 bytes |
 | Data RAM written | 65,068 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 346 s of processor time |
-| Zones read and recorded | 1,890 and 298 |
+| From power-on to `OK` | 354 s of processor time |
+| Zones read and recorded | 1,896 and 288 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

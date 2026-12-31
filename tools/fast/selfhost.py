@@ -73,45 +73,68 @@ CALLS = "all_calls last_calls first_calls wide_calls more_wide_calls".split()
 
 
 @lru_cache
-def written():
-    """What the files of the compiler have, each without its first line."""
-    folder = HERE / "self/compiler"
-    return [(folder / f"{name}.fast").read_text().split("\n", 1) for name in PARTS]
+def written(name):
+    """A file of the compiler without its first line"""
+    return (HERE / f"self/compiler/{name}.fast").read_text().split("\n", 1)[1]
 
 
-def joined(parts, items):
-    """The segments with those constants, tables and procedures of the library that they
-    name, and with their number. What more than one of them names goes to the common part."""
-    items = dict(items, segments=f"const segments = {len(parts) - 1}\n")
-    words = [set(re.findall(r"\w+", re.sub(r"//.*", "", text))) for text in parts]
-    texts = []
-    for i, text in enumerate(parts):
-        first, procedures = "", ""
+@lru_cache
+def shared():
+    """Procedures that some of the segments share, each with the comment before it"""
+    found = re.findall(
+        r"(?ms)^(?:// [^\n]*\n)*^proc (?:\w+)\(.*?^end\n", written("shared")
+    )
+    return {re.search(r"(?m)^proc (\w+)", text)[1]: text for text in found}
+
+
+def words(text, follows=""):
+    return set(re.findall(rf"\w+{follows}", re.sub(r"//.*", "", text)))
+
+
+def calls(text):
+    return words(text, r"(?=\()")
+
+
+def joined(names, items):
+    """The segments with what they need: the shared procedures that they call, and the
+    constants, tables and procedures of the library that they name. Constants that more
+    than one of them names go to the common part."""
+    items = dict(items, segments=f"const segments = {len(names) - 1}\n")
+    texts, used = [], []
+    for name in names:
+        text = written(name) if name in PARTS else name
+        # One of its own goes before.
+        others = shared().keys() - set(re.findall(r"(?m)^proc (\w+)", text))
+        needed, more = set(), calls(text)
+        while more := more & others - needed:
+            needed |= more
+            more = set().union(*(calls(shared()[name]) for name in more))
+        procedures = [part for name, part in shared().items() if name in needed]
+        texts.append((text, procedures))
+        used.append(words(text + "".join(procedures)))
+    made = []
+    for i, (text, procedures) in enumerate(texts):
+        first = ""
         for name, item in items.items():
-            shared = name in words[0] or sum(name in w for w in words) > 1
-            if shared if i == 0 else name in words[i] and not shared:
+            common = name in used[0] or sum(name in w for w in used) > 1
+            if common if i == 0 else name in used[i] and not common:
                 rows, proc, rest = item.partition("proc ")
                 first += rows
-                procedures += proc + rest + "\n" if proc else ""
+                procedures = [proc + rest, *procedures] if proc else procedures
         if first:
             first = f"// From the library\n{first}\n"
-        at = text.index("\nproc ") + 1
-        # A comment belongs to the procedure behind it.
-        while (line := text.rfind("\n", 0, at - 1) + 1) and text[line:].startswith(
-            "//"
-        ):
-            at = line
-        head, tail = text[:at], text[at:]
-        texts.append(first + head + procedures + tail)
-    return "\nsegment\n".join(texts)
+        # They stand before the first procedure and its comment.
+        at = re.search(r"(?m)^(?://.*\n)*proc ", text).start()
+        added = "".join(f"{part}\n" for part in procedures)
+        made.append(first + text[:at] + added + text[at:])
+    return "\nsegment\n".join(made)
 
 
 @lru_cache
 def source():
     """The compiler as one text, as it stands on tape"""
-    (note, common), *others = written()
-    texts = [text for _, text in others]
-    return note + "\n" + joined([common, *texts], library())
+    path = HERE / "self/compiler/common.fast"
+    return path.read_text().split("\n", 1)[0] + "\n" + joined(PARTS, library())
 
 
 def compiler(text):
@@ -130,14 +153,13 @@ def built():
 @lru_cache
 def front():
     """The segments that make tokens, without the library, which goes through them."""
-    texts = [text for _, text in written()]
-    texts = texts[: PARTS.index(LAST) + 1]
     items = known() | {name: listed(name, [0]) for name in CALLS}
     # Nothing in it calls these parts, so they are empty.
     items["in_rare"] = stored("rare", bytes(224))
+    names = PARTS[: PARTS.index(LAST) + 1]
     # Then it stops.
-    texts.append("\nproc main()\n    while true\n    end\nend\n")
-    return compiler(joined(texts, items))
+    end = "proc main()\n    while true\n    end\nend\n"
+    return compiler(joined([*names, end], items))
 
 
 @lru_cache

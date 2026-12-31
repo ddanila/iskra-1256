@@ -1,4 +1,7 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The sixth segment knows what everything means. It gives each part of an expression a
+// kind, finds the cells of the variables and makes calls of what the library does.
+
 // Kinds of variables: 0 for a byte, 1 for a word, 2 for BOOL and 4 for a page, and 16 more
 // for one with a sign. Operands have the same, where 1 stands for all that may exceed a
 // byte and 4 for nothing. A number has 8 more, and a part of an array has PART.
@@ -14,7 +17,6 @@ const k_part = 36
 // A part of a table that is compared with what follows, and a part that a statement takes
 const k_table = 68
 const k_taken = 100
-const t_less = 38
 
 // The first variables get the registers.
 // What the first tokens of a line are that share one with the end of the line before
@@ -95,58 +97,12 @@ const row_reader = 160
 const row_printer = 184
 const row_known = 48
 
-// Two tokens may stand as one.
-proc unpack()
-    if t == s_last
-        t = t_argument
-        packed = t_call
-    else if t == s_done
-        t = t_call
-        packed = t_line
-    else if t == s_last_done
-        t = t_argument
-        packed = s_done
-    else if t == t_if or t == t_skip
-        packed = t
-        t = t_line
-    else if t >= s_first and t < t_arrays
-        packed = begins[byte(t - s_first)]
-        t = t_line
-    end
-end
-
-proc next()
-    if packed != 0
-        t = packed
-        packed = 0
-        if t == s_done
-            t = t_call
-            packed = t_line
-        end
-        return
-    end
-    t = from[fi]
-    fi += 1
-    if fi == 0
-        from += 1
-        bound = from
-    end
-end
-
 // The kind that belongs to the word of a type
 proc kind_of(type_: byte): byte
     if type_ >= t_page
         return type_kinds[byte(type_ - t_page)]
     end
     return type_ - t_byte
-end
-
-proc push_kind(new_kind: byte)
-    if tn == 32
-        fail(8)
-    end
-    stack[tn] = new_kind
-    tn += 1
 end
 
 // The kind of the last operand, which goes.
@@ -170,16 +126,6 @@ proc negate()
     if low == 0 and high == 0
         negative = 0
     end
-end
-
-// Write a number of one byte.
-proc byte_number(n: byte)
-    if n >= 4
-        out(t_number)
-    else
-        n += t_digits
-    end
-    out(n)
 end
 
 // Read a number into high and low.
@@ -739,16 +685,6 @@ proc single(op: byte)
     else
         fail(7)
     end
-end
-
-// The operator of an assignment, or 0 for = alone
-proc sign(): byte
-    byte op = 0
-    if t >= t_plus and t <= t_power
-        op = t
-        next()
-    end
-    return op
 end
 
 proc begin()
@@ -1654,6 +1590,3 @@ proc main()
     out(0)
     restart
 end
-
-// The seventh segment finds the words that a byte is enough for. It works out the greatest value
-// that each variable gets anywhere in the program. The tokens move to the end of RAM first.

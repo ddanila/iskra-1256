@@ -1,12 +1,11 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The eighth segment settles how wide each part of an expression is and whether it has a
+// sign. It writes the tokens from the beginning of RAM again.
+
 // The comparisons that ask for an order are >=, <, > and <=. Other operators follow them.
 const t_order = 37
 const t_at_least = 37
 const t_at_most = 40
-const t_qmul = 46
-const t_divide = 48
-const t_mod = 49
-const t_less = 38
 
 // What the first tokens of a line are that share one with the end of the line before
 table begins = 53, 23, 5, 3
@@ -98,26 +97,6 @@ proc next()
     if fi == 0
         from += 1
         bound = from
-    end
-end
-
-// Two tokens may stand as one.
-proc unpack()
-    if t == s_last
-        t = t_argument
-        packed = t_plain_call
-    else if t >= s_first and t < t_arrays
-        packed = begins[byte(t - s_first)]
-        t = t_line
-    end
-end
-
-// Write tokens as they are.
-proc copy(n: byte)
-    while n != 0
-        out(t)
-        next()
-        n -= 1
     end
 end
 
@@ -283,7 +262,7 @@ proc gather()
     byte signed = 0
     byte whole = 0
     while true
-        unpack()
+        unpack_settled()
         if t == t_line
             return
         end
@@ -1269,7 +1248,7 @@ proc statement(): byte
         end
     else if op == t_return
         copy(1)
-        unpack()
+        unpack_settled()
         if t != t_line
             expression(result - 1)
         end
@@ -1308,7 +1287,7 @@ proc statement(): byte
         return 0
     else
         copy(1)
-        unpack()
+        unpack_settled()
         if op == t_else and t != t_line
             // IF follows in the same line, and has no END of its own.
             chain = chained
@@ -1337,7 +1316,7 @@ proc main()
     while t != 0
         if statement() != 0
             // Only what another statement follows keeps a token for that.
-            unpack()
+            unpack_settled()
             if t == t_line
                 next()
             end
@@ -1360,6 +1339,3 @@ proc main()
     out(0)
     restart
 end
-
-// The ninth segment follows the calls. It finds out how deep they go and what each segment
-// uses of the library.

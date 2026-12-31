@@ -1,4 +1,9 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The third segment writes calls of the library for all that works with fractions, as if the
+// source had them. An expression with a fraction leaves its value where the library keeps F.
+// The left operand of an operator is F and the right one is G, so a value that has to wait
+// goes to a place behind the fractions of the program. Without any the segment does nothing.
+
 // What the library calls for the operators from OR on, counted from the one before OR, and
 // for comparisons what tells FCOMPARE the kind
 table acts = 1, 0, 2, 0, 128, 129, 1, 2, 130, 0, 0, 0, 3, 4, 0, 5, 6, 0, 7
@@ -68,26 +73,6 @@ const e_whole = 1
 const e_part = 2
 const e_parts = 3
 
-// Two tokens may stand as one.
-proc unpack()
-    if t == s_last
-        t = t_argument
-        packed = t_call
-    else if t == s_done
-        t = t_call
-        packed = t_line
-    else if t == s_last_done
-        t = t_argument
-        packed = s_done
-    else if t == t_if or t == t_skip
-        packed = t
-        t = t_line
-    else if t >= s_first and t < t_arrays
-        packed = begins[byte(t - s_first)]
-        t = t_line
-    end
-end
-
 proc next()
     if packed != 0
         t = packed
@@ -106,34 +91,6 @@ proc next()
             bound = from
         end
     end
-end
-
-proc copy(n: byte)
-    while n != 0
-        out(t)
-        next()
-        n -= 1
-    end
-end
-
-// The operator of an assignment, or 0 for = alone
-proc sign(): byte
-    byte op = 0
-    if t >= t_plus and t <= t_power
-        op = t
-        next()
-    end
-    return op
-end
-
-// Write a number of one byte.
-proc byte_number(n: byte)
-    if n >= 4
-        out(t_number)
-    else
-        n += t_digits
-    end
-    out(n)
 end
 
 // Look further on.
@@ -257,14 +214,6 @@ end
 
 // Calls
 
-// The next statement. All of a line are joined.
-proc chain()
-    if chained != 0
-        out(s_joined)
-    end
-    chained = 1
-end
-
 proc begin_call(name: byte)
     if direct != 0 and level == 0
         chain()
@@ -288,11 +237,6 @@ end
 proc act(name: byte)
     begin_call(name)
     end_call()
-end
-
-proc argument(n: byte)
-    byte_number(n)
-    out(t_argument)
 end
 
 // Call what takes a place. The procedure behind it takes the page too.
@@ -1194,9 +1138,3 @@ proc main()
     bound = ram_end
     restart
 end
-
-// The fourth segment knows the types LONG, FIXED and DECIMAL. A FIXED is a word with a
-// sign, and an expression with it stays one, with other numbers and calls for some of its
-// operators. The values of the others wait in RAM while the program works them out, the last
-// one on top. A variable has two words for a LONG and four for a DECIMAL, the highest first.
-// This segment finds the type of each value and writes all conversions.

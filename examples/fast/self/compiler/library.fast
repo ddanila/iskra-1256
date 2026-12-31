@@ -1,4 +1,6 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The eleventh segment writes behind these tokens what each segment uses of the library.
+
 // The build adds the tokens of library.fast, for each procedure their number and then they
 // themselves. IN_LIBRARY reads them.
 
@@ -38,16 +40,6 @@ proc next(): byte
         stack[waits] = library_right[token]
         waits += 1
         token = library_left[token]
-    end
-    return token
-end
-
-// The next byte of what the segment before has written
-proc ready(): byte
-    byte token = from[fi]
-    fi += 1
-    if fi == 0
-        from += 1
     end
     return token
 end
@@ -101,5 +93,3 @@ proc main()
     until uses == last
     restart
 end
-
-// The twelfth segment goes over the tokens and records the program.

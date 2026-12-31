@@ -1,4 +1,6 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The tenth segment adds what the library has for fractions, if there are any.
+
 // The build adds the tokens of what works with fractions. IN_FRACTION reads them.
 
 // The place in the tables, and in what the segment before has written
@@ -37,16 +39,6 @@ proc next(): byte
         stack[waits] = fraction_right[token]
         waits += 1
         token = fraction_left[token]
-    end
-    return token
-end
-
-// The next byte of what the segment before has written
-proc ready(): byte
-    byte token = from[fi]
-    fi += 1
-    if fi == 0
-        from += 1
     end
     return token
 end
@@ -123,5 +115,3 @@ proc main()
     until uses == last
     restart
 end
-
-// The eleventh segment writes behind these tokens what each segment uses of the library.

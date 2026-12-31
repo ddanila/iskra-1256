@@ -1,4 +1,7 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The ninth segment follows the calls. It finds out how deep they go and what each segment
+// uses of the library.
+
 // The build adds tables with pairs of what calls and is called in the library: ALL_CALLS,
 // FIRST_CALLS and LAST_CALLS for fractions, WIDE_CALLS and MORE_WIDE_CALLS for LONG, FIXED and
 // DECIMAL.
@@ -375,5 +378,3 @@ proc main()
     add_rare()
     restart
 end
-
-// The tenth segment adds what the library has for fractions, if there are any.

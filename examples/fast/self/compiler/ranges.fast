@@ -1,6 +1,6 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-const t_divide = 48
-const t_mod = 49
+// The seventh segment finds the words that a byte is enough for. It works out the greatest value
+// that each variable gets anywhere in the program. The tokens move to the end of RAM first.
 
 // What the first tokens of a line are that share one with the end of the line before
 table begins = 53, 23, 5, 3
@@ -62,17 +62,6 @@ proc next()
     end
 end
 
-// Two tokens may stand as one.
-proc unpack()
-    if t == s_last
-        t = t_argument
-        packed = t_plain_call
-    else if t >= s_first and t < t_arrays
-        packed = begins[byte(t - s_first)]
-        t = t_line
-    end
-end
-
 proc pass_by(n: byte)
     while n != 0
         next()
@@ -101,7 +90,7 @@ end
 // Go to the end of an expression.
 proc pass_expression()
     while true
-        unpack()
+        unpack_settled()
         if t == t_line
             return
         end
@@ -308,7 +297,7 @@ end
 
 // Find what gives a word a value.
 proc find()
-    unpack()
+    unpack_settled()
     byte op = t
     next()
     if op == t_wide_set
@@ -468,7 +457,7 @@ proc limit(): word
     byte limited = 0
     byte unknown = 0
     while true
-        unpack()
+        unpack_settled()
         if t == t_line
             break
         end
@@ -679,6 +668,3 @@ proc main()
     end
     restart
 end
-
-// The eighth segment settles how wide each part of an expression is and whether it has a
-// sign. It writes the tokens from the beginning of RAM again.

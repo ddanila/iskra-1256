@@ -1,10 +1,12 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The fourth segment knows the types LONG, FIXED and DECIMAL. A FIXED is a word with a
+// sign, and an expression with it stays one, with other numbers and calls for some of its
+// operators. The values of the others wait in RAM while the program works them out, the last
+// one on top. A variable has two words for a LONG and four for a DECIMAL, the highest first.
+// This segment finds the type of each value and writes all conversions.
+
 // What MULWIDE, Q12, DIGIT, ADD_CARRY and SUB_BORROW take, each up to a 255
 table own_takes = 0, 1, 1, 255, 2, 255, 3, 0, 255, 3, 3, 255, 3, 3, 255
-
-const t_qmul = 46
-const t_divide = 48
-const t_mod = 49
 
 // The type of a value. The first two are words, and the others wait in RAM.
 const k_plain = 0
@@ -85,52 +87,6 @@ const row_aim = 96
 const row_wrap = 128
 const row_new = 160
 const row_count = 192
-
-// Two tokens may stand as one.
-proc unpack()
-    if t == s_last
-        t = t_argument
-        packed = t_call
-    else if t == s_done
-        t = t_call
-        packed = t_line
-    else if t == s_last_done
-        t = t_argument
-        packed = s_done
-    else if t == t_if or t == t_skip
-        packed = t
-        t = t_line
-    else if t >= s_first and t < t_arrays
-        packed = begins[byte(t - s_first)]
-        t = t_line
-    end
-end
-
-proc next()
-    if packed != 0
-        t = packed
-        packed = 0
-        if t == s_done
-            t = t_call
-            packed = t_line
-        end
-        return
-    end
-    t = from[fi]
-    fi += 1
-    if fi == 0
-        from += 1
-        bound = from
-    end
-end
-
-proc copy(n: byte)
-    while n != 0
-        out(t)
-        next()
-        n -= 1
-    end
-end
 
 // Look further on.
 
@@ -363,14 +319,6 @@ proc look(): byte
 end
 
 // Values
-
-proc push_kind(kind: byte)
-    if tn == 32
-        fail(8)
-    end
-    stack[tn] = kind
-    tn += 1
-end
 
 // Tell the next segment which type the next value has, if it is not that of the last one.
 proc tell(kind: byte)
@@ -823,16 +771,6 @@ end
 
 // Statements
 
-// The operator of an assignment, or 0 for = alone
-proc sign(): byte
-    byte op = 0
-    if t >= t_plus and t <= t_power
-        op = t
-        next()
-    end
-    return op
-end
-
 proc set_variable(name: byte)
     byte kind = types[name]
     byte op = sign()
@@ -1213,5 +1151,3 @@ proc main()
     bound = ram_end
     restart
 end
-
-// The fifth segment makes calls of the library of what has values in RAM.

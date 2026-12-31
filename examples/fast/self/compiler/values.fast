@@ -1,6 +1,6 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-const t_divide = 48
-const t_mod = 49
+// The fifth segment makes calls of the library of what has values in RAM.
+
 // What a comparison from = to <= asks of the library: 1 for equal, 2 for less and 4 for more
 table orders = 1, 6, 5, 2, 4, 3
 
@@ -76,24 +76,6 @@ proc next()
     end
 end
 
-proc copy(n: byte)
-    while n != 0
-        out(t)
-        next()
-        n -= 1
-    end
-end
-
-// Write a number of one byte.
-proc byte_number(n: byte)
-    if n >= 4
-        out(t_number)
-    else
-        n += t_digits
-    end
-    out(n)
-end
-
 // Write a word that may have a sign.
 proc word_number(n: word, signed: byte)
     if signed != 0 and n >= 32768
@@ -109,24 +91,11 @@ end
 
 // Calls
 
-// The next statement. All of a line are joined.
-proc chain()
-    if chained != 0
-        out(s_joined)
-    end
-    chained = 1
-end
-
 proc begin_call(name: byte)
     if direct != 0 and deep == 0
         chain()
     end
     out2(t_open, name)
-end
-
-proc argument(n: byte)
-    byte_number(n)
-    out(t_argument)
 end
 
 // A call ends whose value waits in RAM. One that is there already belongs to the same.
@@ -146,14 +115,6 @@ end
 // A call ends that takes values from there and gives a word.
 proc end_value()
     out2(t_call, s_join)
-end
-
-proc push_kind(kind: byte)
-    if tn == 32
-        fail(8)
-    end
-    stack[tn] = kind
-    tn += 1
 end
 
 // How many words has a value of this type?
@@ -1059,6 +1020,3 @@ proc main()
     bound = ram_end
     restart
 end
-
-// The sixth segment knows what everything means. It gives each part of an expression a
-// kind, finds the cells of the variables and makes calls of what the library does.

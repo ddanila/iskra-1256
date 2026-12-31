@@ -1,4 +1,7 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The second segment reads the source. It knows words, names and the order in which an
+// expression is worked out. What each of them means is a matter for the sixth segment.
+
 // The words of the source that never become tokens, and what else waits with the operators
 const t_bracket = 2
 const t_const = 18
@@ -544,16 +547,6 @@ proc outside()
 end
 
 // Expressions become tokens in the order in which they are worked out.
-
-// Write a number of one byte.
-proc byte_number(n: byte)
-    if n >= 4
-        out(t_number)
-    else
-        n += t_digits
-    end
-    out(n)
-end
 
 // Write the number in high and low.
 proc literal()
@@ -1768,8 +1761,3 @@ proc main()
     skip_program()
     restart
 end
-
-// The third segment writes calls of the library for all that works with fractions, as if the
-// source had them. An expression with a fraction leaves its value where the library keeps F.
-// The left operand of an operator is F and the right one is G, so a value that has to wait
-// goes to a place behind the fractions of the program. Without any the segment does nothing.

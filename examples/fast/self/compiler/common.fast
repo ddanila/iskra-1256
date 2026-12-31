@@ -76,12 +76,16 @@ const t_xor = 33
 const t_and = 34
 const t_equal = 35
 const t_not_equal = 36
+const t_less = 38
 const t_norm = 41
 const t_shl = 42
 const t_shr = 43
 const t_plus = 44
 const t_minus = 45
+const t_qmul = 46
 const t_times = 47
+const t_divide = 48
+const t_mod = 49
 // For the last segment the same is an operand like the one before.
 const t_copy = 47
 const t_power = 50
@@ -340,49 +344,6 @@ proc next_line()
     end
 end
 
-// Wait for a key and give its contact.
-proc answer(): byte
-    xchg(1)
-    io(0)
-    io(2)
-    io(13)
-    while io(4) != 2
-    end
-    return xchg(0)
-end
-
-// Read a zone at once, as the monitor does.
-proc load_zone()
-    xchg(8)
-    io(0)
-    if io(12) != 2
-        if missing != 0
-            zone[4] = 1
-            return
-        end
-        fail(16)
-    end
-    for i = 0 to 255
-        if io(13) != 2
-            fail(17)
-        end
-        zone[i] = xchg(0)
-    end
-end
-
-// Go to the end of a program on the cassette.
-proc skip_program()
-    load_zone()
-    for i = 1 to zone[9]
-        load_zone()
-    end
-end
-
-proc rewind_()
-    xchg(15)
-    io(11)
-end
-
 proc out(code: byte)
     tp[ti] = code
     ti += 1
@@ -392,12 +353,6 @@ proc out(code: byte)
             fail(4)
         end
     end
-end
-
-// Take back the last token.
-proc step_back()
-    tp -= ti == 0
-    ti -= 1
 end
 
 proc out2(a: byte, b: byte)
@@ -424,28 +379,3 @@ proc move_up()
         fail(4)
     end
 end
-
-// Keep the last word as a name. An entry never crosses the end of a page.
-proc keep(new_token: byte, new_value: byte)
-    byte begin_ = ni
-    ni += size
-    np[ni + 1] = new_token
-    np[ni + 2] = new_value
-    np[ni + 3] = kinds[row]
-    np[ni + 4] = kinds[row + rows]
-    kinds[row] = np
-    kinds[row + rows] = begin_
-    ni += 5
-    // The longest entry has 20 bytes, and even behind it a 0 has to fit.
-    if ni > 235
-        np[ni] = 0
-        np -= 1
-        ni = 0
-        bound = np
-        if np == tp
-            fail(4)
-        end
-    end
-end
-
-// The first segment fills the names with the words of the language.

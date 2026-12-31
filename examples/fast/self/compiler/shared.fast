@@ -1,0 +1,186 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// Procedures that some of the segments share. The build gives each segment those that it
+// calls, unless it has one of its own with the same name. They use its variables: T is the
+// current token, FROM and FI tell the place of the next one, and PACKED is what belongs to
+// the current one as well, or 0. TN counts the numbers in the stack.
+
+// Read a zone at once, as the monitor does.
+proc load_zone()
+    xchg(8)
+    io(0)
+    if io(12) != 2
+        if missing != 0
+            zone[4] = 1
+            return
+        end
+        fail(16)
+    end
+    for i = 0 to 255
+        if io(13) != 2
+            fail(17)
+        end
+        zone[i] = xchg(0)
+    end
+end
+
+// Go to the end of a program on the cassette.
+proc skip_program()
+    load_zone()
+    for i = 1 to zone[9]
+        load_zone()
+    end
+end
+
+proc rewind_()
+    xchg(15)
+    io(11)
+end
+
+// Wait for a key and give its contact.
+proc answer(): byte
+    xchg(1)
+    io(0)
+    io(2)
+    io(13)
+    while io(4) != 2
+    end
+    return xchg(0)
+end
+
+// Take back the last token.
+proc step_back()
+    tp -= ti == 0
+    ti -= 1
+end
+
+// Keep the last word as a name. An entry never crosses the end of a page.
+proc keep(new_token: byte, new_value: byte)
+    byte begin_ = ni
+    ni += size
+    np[ni + 1] = new_token
+    np[ni + 2] = new_value
+    np[ni + 3] = kinds[row]
+    np[ni + 4] = kinds[row + rows]
+    kinds[row] = np
+    kinds[row + rows] = begin_
+    ni += 5
+    // The longest entry has 20 bytes, and even behind it a 0 has to fit.
+    if ni > 235
+        np[ni] = 0
+        np -= 1
+        ni = 0
+        bound = np
+        if np == tp
+            fail(4)
+        end
+    end
+end
+
+proc next()
+    if packed != 0
+        t = packed
+        packed = 0
+        if t == s_done
+            t = t_call
+            packed = t_line
+        end
+        return
+    end
+    t = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+        bound = from
+    end
+end
+
+// Two tokens may stand as one.
+proc unpack()
+    if t == s_last
+        t = t_argument
+        packed = t_call
+    else if t == s_done
+        t = t_call
+        packed = t_line
+    else if t == s_last_done
+        t = t_argument
+        packed = s_done
+    else if t == t_if or t == t_skip
+        packed = t
+        t = t_line
+    else if t >= s_first and t < t_arrays
+        packed = begins[byte(t - s_first)]
+        t = t_line
+    end
+end
+
+// Write tokens as they are.
+proc copy(n: byte)
+    while n != 0
+        out(t)
+        next()
+        n -= 1
+    end
+end
+
+// The operator of an assignment, or 0 for = alone
+proc sign(): byte
+    byte op = 0
+    if t >= t_plus and t <= t_power
+        op = t
+        next()
+    end
+    return op
+end
+
+// Write a number of one byte.
+proc byte_number(n: byte)
+    if n >= 4
+        out(t_number)
+    else
+        n += t_digits
+    end
+    out(n)
+end
+
+proc push_kind(kind: byte)
+    if tn == 32
+        fail(8)
+    end
+    stack[tn] = kind
+    tn += 1
+end
+
+// The next statement. All of a line are joined.
+proc chain()
+    if chained != 0
+        out(s_joined)
+    end
+    chained = 1
+end
+
+proc argument(n: byte)
+    byte_number(n)
+    out(t_argument)
+end
+
+// The next byte of what the segment before has written
+proc ready(): byte
+    byte token = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+    end
+    return token
+end
+
+// Two tokens may stand as one.
+proc unpack_settled()
+    if t == s_last
+        t = t_argument
+        packed = t_plain_call
+    else if t >= s_first and t < t_arrays
+        packed = begins[byte(t - s_first)]
+        t = t_line
+    end
+end
