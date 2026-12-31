@@ -1478,6 +1478,19 @@ proc statement()
 end
 
 proc main()
+    if phase != ph_record
+        // READER has not seen more than this yet.
+        zones = to_zone
+        fraction_page = to_page
+        fraction_at = to_at
+    end
+    if apart != 0
+        // No source is in the way of the new program.
+        zones = 0
+    end
+    fractional = all_fractional
+    paged = all_paged
+    first_own = all_own
     if wide != 0
         // Fractions would need the same numbers, and a number with a point is no LONG.
         if fractional == 3 or fractional == 1 and (wide and 6) == 0

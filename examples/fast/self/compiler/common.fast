@@ -270,6 +270,9 @@ byte pool[3072]
 const rows = 128
 // This page of them tells which variables are words, and a small limit of FOR has this kind.
 const p_widths = 9
+// From this one on they have a bit for each variable, which is 1 for a word: 32 bytes for the
+// common part, and then for each segment.
+const p_kept = 10
 const k_small = 2
 // The later segments keep their tokens from here on. They take the rest of RAM, but its end
 // has the names. Each name has its length, its letters, its token and a value. Then comes the
@@ -290,8 +293,6 @@ byte size = 0
 byte row = 0
 byte line = 1
 byte hundreds = 0
-// The size of the source.
-word zones = 0
 // 1 if there may be no zone. Then it seems to be that of a program.
 byte missing = 0
 // The page behind the free ones, and the one behind all RAM.
@@ -301,34 +302,65 @@ page ram_end = tokens
 byte first_own = t_arrays
 // How many pages stand before the arrays. The array of the library has the last of them.
 byte paged = 0
-// 1 if there is an OUTPUT
-byte printing = 0
-// Which types the program has that need TYPES: a bit of S_LONG, S_FIXED and S_DECIMAL
-byte wide = 0
 // 1 if all registers and the first cells belong to the library
 byte crowded = 0
 // 1 if there is a number with a point, and 3 if something is a fraction. TYPES
-// leaves 1 for a program with fractions, and 2 for one with the other types. Fractions have
-// the first pages. This is the last of these, and the first byte in it that is free.
+// leaves 1 for a program with fractions, and 2 for one with the other types.
 byte fractional = 0
-byte fraction_page = 1
-byte fraction_at = 0
 // A program that needs more RAM than there is takes several rounds, each with some of its
-// segments. This one begins with FIRST_PART and ends with LAST_KEPT, and the program has so
-// many PARTS. If RAM does not suffice, it may begin again and end with FEWER, or 0 if there
-// is no way.
-byte last_kept = 0
+// segments. This one begins with FIRST_PART and ends with LAST_KEPT, and UNFINISHED is 1 if
+// others follow. If RAM does not suffice, it may begin again and end with FEWER, or 0 if
+// there is no way.
 byte fewer = 0
-byte parts = 0
-byte most_parts = 0
-// These have no first value, so they keep what the last round has left. NEXT_MOST is 0, or
-// another round begins, which may have segments up to that one. KEY_ told whether there is a
-// new cassette. The two words show that all this is no accident.
+// 1 if the source is on a cassette of its own
+byte apart = 0
+// These have no first value, so they keep what the last round has left. NEXT_MOST is 0, or 255
+// if the next round follows, or the same one begins again with segments up to that one. KEY_
+// told whether there is a new cassette. The two words show that all this is no accident.
 byte first_part
+byte last_kept
+// How many segments a round may have. This only gets smaller, so what did not fit once is not
+// tried again.
+byte at_once
+byte unfinished
 byte next_most
 byte key_
 word note_1
 word note_2
+// One round does everything in the first phase. If it does not suffice, all of them check the
+// program in the next phase, and in the last one they record it.
+byte phase
+const ph_one = 0
+const ph_check = 1
+const ph_record = 2
+// Where the first segment of this round begins, and that of the next one or the end of the
+// source: the zone and the place in it, the line, and the first free byte for fractions
+word from_zone
+byte from_place
+byte from_line
+byte from_hundreds
+byte from_page
+byte from_at
+word to_zone
+byte to_place
+byte to_line
+byte to_hundreds
+byte to_page
+byte to_at
+// What READER has found out about the whole program so far. The size of the source comes first.
+word zones
+// 1 if there is an OUTPUT
+byte printing
+// Which types the program has that need TYPES: a bit of S_LONG, S_FIXED and S_DECIMAL
+byte wide
+// Fractions have the first pages. This is the last of these, and the first byte in it that is
+// free.
+byte fraction_page
+byte fraction_at
+// These have shorter names above, where later segments change them.
+byte all_fractional
+byte all_paged
+byte all_own
 // The first variable that is not common to all segments
 byte common_cell = 0
 

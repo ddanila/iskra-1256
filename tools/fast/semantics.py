@@ -149,21 +149,25 @@ class Semantics:
 
         A register is two to three times faster than page zero. Local
         variables of procedures that do not call each other share registers,
-        so one left to them serves many. A use in a loop counts four times.
+        so one left to them serves many. A use in a loop counts four times, and
+        that of a local variable with the same name not at all.
         """
         freq = Counter()
 
-        def weigh(node, times):
+        def weigh(node, times, own):
             if node and node[0] in ("while", "repeat", "for"):
                 times *= 4
             for x in node:
-                if isinstance(x, str):
+                if isinstance(x, str) and x not in own:
                     freq[x] += times
                 elif isinstance(x, (tuple, list)):
-                    weigh(x, times)
+                    weigh(x, times, own)
 
         for p in procs:
-            weigh(getattr(p, "body", ()), 1)
+            body = getattr(p, "body", ())
+            own = {name for name, _ in getattr(p, "args", ())}
+            own |= {x[1] for x in walk(body) if x and x[0] == "decl"}
+            weigh(body, 1, own)
         cells = 0
         scalars = [s for _, s in globals if s[3] is None and s[2] in TYPES]
         for s in sorted(scalars, key=lambda s: -freq[s[1]]):

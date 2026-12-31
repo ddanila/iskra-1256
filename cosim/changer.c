@@ -26,7 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ZONES=1024*1024, BUDGET=200000000 };
+enum { ZONES=1024*1024, BUDGET=1000000000 };
 static uint8_t image[16384], valid[16384], media[ZONES], firmware[16384];
 static bool written[65536];
 static unsigned ram_size=4096;

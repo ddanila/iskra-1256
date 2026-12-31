@@ -95,11 +95,16 @@ def calls(text):
     return words(text, r"(?=\()")
 
 
+# Constants that follow each other, with the comment before them
+CONSTANTS = re.compile(r"(?m)^((?://.*\n)*)((?:const .*\n)+)")
+
+
 def joined(names, items):
     """The segments with what they need: the shared procedures that they call, and the
-    constants, tables and procedures of the library that they name. Constants that more
-    than one of them names go to the common part. Three segments have parts of the library,
-    each its own under the same names."""
+    constants, tables and procedures of the library that they name. Tables that more than
+    one of them names go to the common part. Constants do not, since their names would fill
+    the RAM while the compiler reads its other segments. Three segments have parts of the
+    library, each its own under the same names."""
     items = dict(items, segments=f"const segments = {len(names) - 1}\n")
     texts, used = [], []
     for name in names:
@@ -113,19 +118,32 @@ def joined(names, items):
         procedures = [part for name, part in shared().items() if name in needed]
         texts.append((text, procedures))
         used.append(words(text + "".join(procedures)))
+    # Those of the common part go to each segment as well, but the comments only once.
+    common_text, procedures = texts[0]
+    groups = [[m[1], m[2].splitlines(True)] for m in CONSTANTS.finditer(common_text)]
+    used[0] = words(CONSTANTS.sub("", common_text) + "".join(procedures))
+    texts[0] = CONSTANTS.sub("", common_text), procedures
     made = []
     for i, (text, procedures) in enumerate(texts):
         first = ""
+        for group in groups:
+            here = used[i] if i == 0 else used[i] - used[0]
+            rows = [row for row in group[1] if row.split()[1] in here]
+            if rows:
+                first += "".join([group[0], *rows])
+                group[0] = ""
         for name, item in items.items():
             common = name in used[0] or sum(name in w for w in used) > 1
             if name == "in_part":
                 common, item = False, item.get(names[i])
+            elif item.startswith("const "):
+                common = name in used[0]
             if common if i == 0 else name in used[i] and not common:
                 rows, proc, rest = item.partition("proc ")
                 first += rows
                 procedures = [proc + rest, *procedures] if proc else procedures
         if first:
-            first = f"// From the library\n{first}\n"
+            first = f"// Constants, and what comes from the library\n{first}\n"
         # Each stands before the first procedure and its comment, or behind the last one that
         # it calls. A call further on would cost the last segment another round.
         begin = re.search(r"(?m)^(?://.*\n)*proc ", text).start()
@@ -799,11 +817,12 @@ def stored(data, first):
 
 
 class Error(ValueError):
-    """What the compiler on the Iskra shows about a wrong program."""
+    """What the compiler on the Iskra shows about a wrong program, and what it recorded"""
 
-    def __init__(self, shown):
+    def __init__(self, shown, recorded):
         super().__init__(shown)
         self.code, self.line = map(int, shown[1:].split())
+        self.recorded = recorded
 
 
 def compile_and_run(text, seed=1, execute=True, by=1, kib=KIB):
@@ -819,9 +838,8 @@ def compile_and_run(text, seed=1, execute=True, by=1, kib=KIB):
         tape.write_bytes(input_tape(text, by))
         iskra(f"kib={kib}", f"insert={tape}", f"power={seed}")
         runs = iskra.attend(dict(compiler=tape, program=made))
-        # With several rounds the parts before a wrong one have been recorded.
         if runs[-1].shown.strip().startswith("?"):
-            raise Error(runs[-1].shown.strip())
+            raise Error(runs[-1].shown.strip(), sum(run.recorded for run in runs))
         if runs[-1].why != "stop" or runs[-1].shown != "OK":
             raise ValueError(f"the compiler stopped: {runs[-1]}")
         stops = [runs[0], runs[-1]]

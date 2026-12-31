@@ -59,5 +59,12 @@ proc main()
         end
         out(t_library)
     until uses == last
+    // Several rounds first check the program and then record it.
+    if unfinished != 0 and phase == ph_one
+        phase = ph_check
+    end
+    if unfinished != 0 or phase == ph_check
+        next_most = 255
+    end
     restart
 end

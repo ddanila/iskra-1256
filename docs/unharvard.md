@@ -101,7 +101,8 @@ one in 64 KiB. The programs that it makes run with 4 KiB unless their arrays nee
 than the card, so it consists of [segments](fast.md#segments). Each has a [file of its
 own](../examples/fast/self/compiler), and the [build tool](../tools/fast/selfhost.py) joins
 them with the library to the text on the tape. It gives each segment only those of the
-[shared procedures](../examples/fast/self/compiler/shared.fast) that it calls.
+[shared procedures](../examples/fast/self/compiler/shared.fast) that it calls and of the
+constants that it names. In the common part their names would take RAM all the time.
 
 1. The Iskra starts cold with a cassette that holds the
    [compiler](../examples/fast/self/compiler). The source is behind it or on a
@@ -131,8 +132,9 @@ them with the library to the text on the tape. It gives each segment only those 
 9. [`writer`](../examples/fast/self/compiler/writer.fast) makes the code. It repeats each
    procedure until its [addresses stay](#what-it-takes), and the program until its calls do.
    This needs no tape, so a wrong program is found before anything is recorded. Of a program
-   with segments it makes and records one after the other. All errors but too much code (`?2`,
-   `?4` and `?18`) are still found before the first of them.
+   with segments it makes and records one after the other. So what only the code shows comes
+   when the segments before it are recorded: `?2`, `?4`, `?6`, `?18` and `?19`. All other
+   errors come before the first one.
 10. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
     blank one and press any key but `N`. Another round records the program, rewinds and
     shows `OK`. СБРОС starts the monitor, which loads the new program.
@@ -143,25 +145,27 @@ them with the library to the text on the tape. It gives each segment only those 
 ### A program that needs more RAM
 
 All segments of a program are in RAM as tokens at the same time, and only the common part
-has to be. So if RAM does not hold them all, the compiler takes several rounds. Each reads
-the whole source and checks it, but keeps the tokens of the next few segments only. It
-records those behind the ones of the rounds before. The cassette comes out the same, byte by
-byte, whatever the RAM.
+has to be. So if RAM does not hold them all, the compiler takes several rounds, each with
+the tokens of the next few segments. `reader` stops at the first segment that does not fit
+and notes where it begins. The next round reads the common part once more and winds on to
+that place. The cassette comes out the same, byte by byte, whatever the RAM.
+
+The rounds go over the program **twice**. First they do everything but record, so every
+[error](#errors) shows while the new cassette is still blank. Then they do it again, and
+each records its segments behind those of the ones before.
 
 * With one cassette nothing changes but the time. The compiler asks its question once and
   winds the tape itself.
-* With separate cassettes it asks for them again in each round, by name: `COMPILER TAPE`,
-  `SOURCE TAPE`, and `PROGRAM TAPE` for the one that has the first segments already.
+* With separate cassettes it asks for them again in each round, by name: `SOURCE TAPE` and
+  `COMPILER TAPE`. `NEW TAPE Y/N` comes in the first round that records, and the later ones
+  ask for `PROGRAM TAPE`, which has the first segments already.
 * The largest segment and the common part have to fit. For the compiler that is 24 KiB.
-* `reader` finds the errors in names, statements and brackets of all segments in the first
-  round. An error in types or arguments shows in the round of its segment, when the ones
-  before it are on the cassette. Compile again from the start then.
-* A word that is common to all segments stays a word, as no round sees [all of its
-  values](#words-that-need-only-a-byte).
+* `reader` also collects what the whole program needs of the library, such as whether it has
+  fractions. The rounds that record know that from the first segment on.
 
 `reader` guesses how many segments fit from the length of their tokens, which may grow later.
 If RAM runs out before the round has recorded anything, it begins again with fewer
-segments. The numbers for the next round stay in variables without a first value, which the
+segments, and the rounds after it take no more than that. The numbers for the next round stay in variables without a first value, which the
 [first segment leaves alone](fast.md#segments). A round has up to 14 segments, and a program up to 254.
 
 ### From the keyboard to a program
@@ -413,6 +417,11 @@ for:
 | `n + 1` where `n` is the same variable | Grows in each round, so `n` stays a word |
 | `a - b`, anything with a sign, `input`, a word from an array or a procedure | No limit |
 
+`ranges` does this for one segment after the other, since the next one uses the same cells
+again. It leaves `settler` a bit for each of them. A variable of the common part stays a word
+in a program with segments, because other [rounds](#a-program-that-needs-more-ram) may give it
+more.
+
 A parameter keeps its width, and so does a variable that has the same cell as one in another
 procedure, unless a byte is enough for both. A counter that a condition keeps small also
 stays a word, since the segment does not follow conditions.
@@ -471,8 +480,9 @@ A zero byte ends the source on tape, and more zeros fill the zone.
 While the source is read, tokens fill RAM from one end and names from the other. An argument,
 the end of its call and the end of the line often follow each other, and most lines begin
 with one of five tokens. So such neighbours share a byte until the next segment. When the
-compiler reads itself in 64 KiB, tokens and names nearly meet. If its source grows, it takes
-two rounds and about 100 s more. Its own tables for the library are packed in the same way.
+compiler reads itself in 64 KiB, there is room for about 150 more short statements. If its
+source grows beyond that, it takes [two rounds](#a-program-that-needs-more-ram) and about
+twice as long. Its own tables for the library are packed in the same way.
 
 The first 13 global variables have cells from the first one up, most of them registers. The
 next cells belong to the procedures. Two procedures share them if neither runs while the
@@ -493,13 +503,13 @@ the call of `g` comes between the arguments of `f`. If `g` may lead to `f` again
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 335.6 KB |
-| Segments by the Python compiler | 1,423, 8,068, 7,830, 7,876, 7,761, 3,558, 7,636, 4,126, 4,622, 4,413 and 7,995 bytes |
-| Segments by the Iskra | 1,840, 7,879, 7,837, 7,342, 7,826, 3,636, 7,609, 4,813, 5,035, 4,854 and 7,840 bytes |
-| Data RAM written | 65,065 bytes |
+| Source | 348.3 KB |
+| Segments by the Python compiler | 1,461, 8,073, 7,834, 7,696, 7,761, 3,420, 7,782, 4,126, 4,622, 4,443 and 7,891 bytes |
+| Segments by the Iskra | 1,883, 7,792, 7,719, 7,341, 7,825, 3,674, 7,683, 4,767, 5,030, 4,894 and 7,800 bytes |
+| Data RAM written | 65,083 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 298 s of processor time |
-| Zones read and recorded | 1,869 and 275 |
+| From power-on to `OK` | 304 s of processor time |
+| Zones read and recorded | 1,915 and 277 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
@@ -510,8 +520,8 @@ language, with two generations of the compiler and with the Python compiler. The
 segments, rounds, the errors, the limits, incomplete tapes, the tokens of the library and the ways with
 one cassette and with a source on another one. RAM holds random bytes at power-on.
 
-`make fast-self` also lets the compiler compile itself in 32 KiB, which takes three rounds and
-500 s, and expects the same cassette. The [circuit model](circuit-boot.md) repeats the way
+`make fast-self` also lets the compiler compile itself in 32 KiB, which takes three rounds
+to check and three to record, 719 s in all, and expects the same cassette. The [circuit model](circuit-boot.md) repeats the way
 with one cassette for GCD, from
 power-on to its result. It reads, compiles, takes the key, records, rewinds and starts the
 program, and agrees with the functional processor at every instruction and in the RAM and

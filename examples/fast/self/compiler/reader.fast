@@ -91,17 +91,17 @@ byte common_variable = 0
 byte common_arrays = 0
 byte common_procs = 0
 byte common_tables = 0
-// Where the tokens of this segment of the program begin, or those of the first one that does
-// not belong to this round
+// The segment that is read, and where its tokens begin
+byte parts = 1
 page cut_p = 0
 byte cut_i = 0
-// 1 if its tokens are dropped. It is still checked.
+// 1 if it does not fit, so that its tokens are dropped. It is still checked to its end.
 byte dropped = 0
-// 1 if the source is on a cassette of its own
-byte apart = 0
-// The line of the first segment
-byte first_line = 0
-byte first_hundreds = 0
+// How many zones of the source have been read
+word seen = 0
+// The page of the last fraction, and the first byte in it that is free
+byte page_ = 1
+byte at_ = 0
 
 // Rows of the stack: operators, their ranks and the places in the tokens behind them.
 const row_rank = 32
@@ -112,8 +112,14 @@ const row_digits = 128
 const row_value = 152
 
 table questions = "SOURCE TAPE", 13, 10, 0, "COMPILER TAPE", 13, 10, 0
+// Where each of them begins
+const q_source = 0
+const q_compiler = 14
+// The next passes need 16 more pages than this one, and some for tokens that become longer.
+// If those are more, the round begins again.
+const margin = 20
 
-// Forget the tokens of what does not belong to this round.
+// Forget the tokens of a segment that has to wait.
 proc drop()
     tp = cut_p
     ti = cut_i
@@ -138,7 +144,7 @@ proc full()
     // The names of a segment need RAM even if it waits.
     may_wait()
     if fewer != 0 and apart != 0
-        ask(14)
+        ask(q_compiler)
     end
     fail(4)
 end
@@ -156,7 +162,7 @@ end
 
 proc next_zone()
     load_zone()
-    zones += 1
+    seen += 1
 end
 
 // Go to the next character.
@@ -188,6 +194,11 @@ proc skip()
         end
         advance()
     end
+end
+
+proc skip_on()
+    advance()
+    skip()
 end
 
 // A comma has been read. A line that ends with one goes on in the next line.
@@ -359,6 +370,7 @@ proc number_()
     end
     byte many = 0
     byte count = 0
+    word n = 0
     while true
         byte d = c - 48
         if d > 9
@@ -373,23 +385,17 @@ proc number_()
         end
         stack[row_digits + count] = d
         count += 1
-        if high == 0 and low < 25
-            byte twice = low + low
-            low = (twice shl 2) + twice + d
-        else
-            word n = (high shl 8) + low
-            if n > 6553 or n == 6553 and d > 5
-                many = 1
-            end
-            n = n * 10 + d
-            low = n
-            high = n shr 8
+        if n > 6553 or n == 6553 and d > 5
+            many = 1
         end
+        n = n * 10 + d
         advance()
     end
+    low = n
+    high = n shr 8
     if c == 46 or count != 0 and (c or 32) == 101
         pointed(count)
-        fractional = fractional or 1
+        all_fractional = all_fractional or 1
     else if count == 0
         fail(1)
     else if many != 0
@@ -414,13 +420,19 @@ proc numeral()
     small_number()
 end
 
+// The number of elements in its brackets
+proc extent_()
+    skip_on()
+    numeral()
+    wanted(93)
+end
+
 // Read a number that may have a minus.
 proc signed_number()
     skip()
     byte minus = 0
     if c == 45
-        advance()
-        skip()
+        skip_on()
         minus = 1
     end
     number_()
@@ -619,6 +631,13 @@ proc literal()
     end
 end
 
+proc small_literal(n: byte)
+    low = n
+    high = 0
+    negative = 0
+    literal()
+end
+
 // One of BEGINS for the first token of a line. The end of the line before goes with it.
 proc first(which: byte): byte
     byte op = begins[which]
@@ -641,6 +660,12 @@ proc push_operator(op: byte, rank: byte)
     stack[on + row_p] = tp
     stack[on + row_i] = ti
     on += 1
+end
+
+// Its operand stands in brackets.
+proc open_bracket(op: byte)
+    wanted(40)
+    push_operator(op, 0)
 end
 
 // Give all operators their operands back to the last open bracket.
@@ -703,8 +728,8 @@ proc new_procedure()
     if procs < p_own
         fail(13)
     end
-    if procs < first_own
-        first_own = procs
+    if procs < all_own
+        all_own = procs
     end
     keep(t_procedure, procs)
 end
@@ -832,10 +857,7 @@ proc name_(): byte
         return 1
     end
     if name == t_constant
-        low = kind
-        high = 0
-        negative = 0
-        literal()
+        small_literal(kind)
         return 1
     end
     if name == t_wide_constant
@@ -845,9 +867,8 @@ proc name_(): byte
         if kind == 0
             fail(1)
         end
-        wanted(40)
-        fractional = 3
-        push_operator(kind, 0)
+        all_fractional = 3
+        open_bracket(kind)
         return 0
     end
     if name == t_not
@@ -868,15 +889,13 @@ proc name_(): byte
     end
     byte type_ = type_word()
     if type_ != 0
-        wanted(40)
         out2(s_convert, type_)
-        push_operator(s_convert, 0)
+        open_bracket(s_convert)
         return 0
     end
     if name == t_value
-        wanted(40)
         out(s_number)
-        push_operator(s_number, 0)
+        open_bracket(s_number)
         return 0
     end
     if name == t_extra
@@ -922,7 +941,7 @@ proc close(): byte
     advance()
     on -= 1
     byte op = stack[on]
-    if op == s_index or op == s_fractions
+    if op == s_index or op == s_fractions or op == s_part_end
         if end_ == 58 and op == s_index
             // These are several elements. Their number follows.
             page p = stack[on + row_p]
@@ -938,16 +957,13 @@ proc close(): byte
         if end_ != 93
             fail(1)
         end
-        out(s_index_end)
         last = 0
-        return 1
-    end
-    if op == s_part_end
-        if end_ != 93
-            fail(1)
+        if op == s_part_end
+            last = op
+        else
+            op = s_index_end
         end
         out(op)
-        last = s_part_end
         return 1
     end
     if op == s_number and last != s_part_end
@@ -1010,13 +1026,11 @@ proc expression(known_: byte)
             out(t_text)
             if letters(34) == 1 and compared == 0
                 // One character is a number. It stands behind its length.
-                tp -= ti == 0
-                low = tp[byte(ti - 1)]
-                high = 0
-                negative = 0
+                step_back()
+                byte letter_ = tp[ti]
                 tp = text_p
                 ti = text_i
-                literal()
+                small_literal(letter_)
             end
             last = 0
         else
@@ -1162,13 +1176,10 @@ proc new_variable(type_: byte)
     new_name()
     if c == 91
         // Arrays have elements of the other types only.
-        if type_ == t_page or type_ == t_bool or type_ == t_sbyte or type_ == s_long or type_ == s_fixed
+        if type_ == t_page or byte(type_ - t_bool) < 2 or byte(type_ - s_long) < 2
             fail(1)
         end
-        advance()
-        skip()
-        numeral()
-        wanted(93)
+        extent_()
         out2(t_array, type_)
         out2(low, high)
         if arrays == t_tables
@@ -1276,18 +1287,22 @@ proc begin_line()
     end
 end
 
+proc blank()
+    skipped += 1
+    if skipped == 255
+        begin_line()
+    end
+end
+
 // A fraction gets a place, or an array of them does. None crosses the end of a page.
 proc new_fraction()
     byte extent = 5
     byte elements = 0
-    fractional = 3
+    all_fractional = 3
     new_name()
     if c == 91
         outside()
-        advance()
-        skip()
-        numeral()
-        wanted(93)
+        extent_()
         if high != 0 or low == 0 or low > 50
             fail(3)
         end
@@ -1296,32 +1311,30 @@ proc new_fraction()
         skip()
         if c == 61
             // They are 0 anyway.
-            advance()
-            skip()
+            skip_on()
             numeral()
             if high != 0 or low != 0
                 fail(3)
             end
         end
     end
-    byte at_ = fraction_at
-    fraction_at += extent
-    if fraction_at < at_
-        fraction_page += 1
-        at_ = 0
-        fraction_at = extent
+    byte own_at = at_
+    at_ += extent
+    if at_ < own_at
+        page_ += 1
+        own_at = 0
+        at_ = extent
     end
     if elements != 0
-        keep_wide(at_, fraction_page, 3)
+        keep_wide(own_at, page_, 3)
         words[wides] = elements
         wides += 1
         return
     end
-    keep_wide(at_, fraction_page, 2)
+    keep_wide(own_at, page_, 2)
     skip()
     if c == 61
-        advance()
-        skip()
+        skip_on()
         if common_np == 0 and inside == 0
             if c == 48 and ahead == 10
                 // It is 0 when the program begins.
@@ -1330,8 +1343,8 @@ proc new_fraction()
             end
         end
         begin_line()
-        out2(s_set_fraction, at_)
-        out(fraction_page)
+        out2(s_set_fraction, own_at)
+        out(page_)
         expression(0)
     end
 end
@@ -1460,8 +1473,7 @@ proc procedure()
     gi = ni
     skip()
     if c == 40
-        advance()
-        skip()
+        skip_on()
         while c != 41
             new_name()
             declare()
@@ -1482,8 +1494,7 @@ proc procedure()
                 end
             end
         end
-        advance()
-        skip()
+        skip_on()
     end
     out(0)
     if c == 58
@@ -1492,21 +1503,46 @@ proc procedure()
     end
 end
 
-// A segment of the program ends. The next passes need 16 more pages than this one, and some
-// for tokens that become longer. If those are more than here, the round begins again.
+// A segment of the program ends. It stays if the next passes seem to have enough RAM.
 proc end_segment()
-    if parts > first_part and byte(ram_end - tp) < 24
+    if parts > first_part and byte(ram_end - tp) < margin
         dropped = 1
     end
-    if dropped != 0
-        drop()
-    else
+    unfinished = dropped
+    if unfinished == 0
         last_kept = parts
     end
 end
 
-// Bring back what stood before the first segment.
+// Go on where the last round has stopped. The lines up to there count as empty.
+proc resume()
+    while seen != from_zone
+        next_zone()
+    end
+    next_c = from_place
+    ahead = zone[byte(next_c - 1)]
+    page_ = from_page
+    at_ = from_at
+    while line != from_line or hundreds != from_hundreds
+        next_line()
+        blank()
+    end
+    begin_line()
+end
+
+// The next round may go on from here.
+proc stop_here()
+    to_zone = seen
+    to_place = next_c
+    to_line = line
+    to_hundreds = hundreds
+    to_page = page_
+    to_at = at_
+end
+
+// A segment begins. Bring back what stood before the first one.
 proc segment_()
+    ending()
     leave_names()
     if common_np == 0
         if ended != 0
@@ -1518,8 +1554,10 @@ proc segment_()
         common_arrays = arrays
         common_procs = procs
         common_tables = tables
-        first_line = line
-        first_hundreds = hundreds
+        parts = first_part
+        if parts != 1
+            resume()
+        end
     else
         if ended == 0
             fail(6)
@@ -1529,29 +1567,22 @@ proc segment_()
         arrays = common_arrays
         procs = common_procs
         tables = common_tables
+        end_segment()
+        parts += 1
     end
-    end_segment()
+    if unfinished == 0
+        stop_here()
+        cut_p = tp
+        cut_i = ti
+        unfinished = byte(parts - first_part) >= at_once
+    end
     inside = 0
-    ended = 0
-    parts += 1
-    cut_p = tp
-    cut_i = ti
-    if parts == first_part
-        // The round begins here. Count the lines that it leaves out.
-        dropped = 0
-        skipped = line - first_line
-        if line < first_line
-            skipped += 100
-            first_hundreds += 1
-        end
-        while first_hundreds != hundreds
-            out2(t_skip, 100)
-            first_hundreds += 1
-        end
-        begin_line()
-    else if parts < first_part or parts > most_parts
-        dropped = 1
+    if unfinished != 0
+        // The next round reads on from here.
+        c = 0
+        return
     end
+    ended = 0
     out(t_segment)
 end
 
@@ -1581,7 +1612,7 @@ proc say(what: byte)
     if what == 11
         printing = 1
     else if what >= 8
-        paged = 1
+        all_paged = 1
     end
     if what == 12
         // RANGES reads the assembly.
@@ -1789,13 +1820,6 @@ proc statement()
 end
 
 // A line that leaves no tokens
-proc blank()
-    skipped += 1
-    if skipped == 255
-        begin_line()
-    end
-end
-
 proc read_line()
     if dropped != 0
         drop()
@@ -1862,11 +1886,11 @@ proc main()
     missing = 0
     if zone[4] == 1
         apart = 1
-        ask(0)
+        ask(q_source)
         rewind_()
         load_zone()
     end
-    zones = 1
+    seen = 1
     begin_file()
     while c != 0
         read_line()
@@ -1877,13 +1901,18 @@ proc main()
     if ended == 0
         fail(6)
     end
-    end_segment()
+    if unfinished == 0
+        end_segment()
+    end
+    if unfinished != 0
+        drop()
+    else
+        stop_here()
+    end
     may_wait()
     out(0)
     if apart != 0
-        // No source is in the way of the new program.
-        zones = 0
-        ask(14)
+        ask(q_compiler)
     end
     // Start the next segment.
     rewind_()

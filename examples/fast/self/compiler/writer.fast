@@ -2,6 +2,12 @@
 // This segment goes over the tokens and records the program.
 
 table questions = "NEW TAPE Y/N", 0, 13, 10, "COMPILER TAPE", 0, 13, 10, "PROGRAM TAPE", 0
+// Where each of them begins
+const q_new = 0
+const q_compiler = 13
+const q_program = 29
+// The contact of N
+const key_no = 177
 table magic = "FAST", 1, 0, 32, 0, 32
 
 // The current token and the place of the next one.
@@ -1933,6 +1939,13 @@ proc go_over()
     end_zone()
 end
 
+proc skip_programs(n: byte)
+    while n != 0
+        skip_program()
+        n -= 1
+    end
+end
+
 proc skip_source()
     word n = zones
     while n != 0
@@ -1946,22 +1959,21 @@ proc new_tape()
     // From here on the round cannot begin again.
     fewer = 0
     if first_part == 1
-        key_ = ask(0)
-    else if key_ != 177
-        ask(29)
+        key_ = ask(q_new)
+    else if key_ != key_no
+        ask(q_program)
         rewind_()
     end
-    if key_ == 177
+    if key_ == key_no
         skip_source()
     end
-    for i = 2 to first_part
-        skip_program()
-    end
+    skip_programs(first_part - 1)
     xchg(8)
     io(0)
 end
 
-// Each segment is repeated until all its addresses are known, and then it goes to tape.
+// Each segment is repeated until all its addresses are known, and then it goes to tape, unless
+// this round only checks it.
 proc compile()
     facts[next_] = 0
     jump_from(library)
@@ -1974,12 +1986,14 @@ proc compile()
             go_over()
             clearing = 0
         until changed == 0
-        if which == 0
-            new_tape()
+        if phase != ph_check
+            if which == 0
+                new_tape()
+            end
+            recording = 1
+            go_over()
+            recording = 0
         end
-        recording = 1
-        go_over()
-        recording = 0
         which += 1
         for i = next_ to next_line_ + 1
             facts[i] = facts[after + i]
@@ -1990,22 +2004,16 @@ end
 proc main()
     mark(library)
     compile()
-    if last_kept != parts
-        // Another round follows.
-        first_part = last_kept + 1
-        next_most = 255
-        if key_ != 177
-            ask(13)
-        end
-        rewind_()
-        restart
+    if unfinished != 0 and phase == ph_record and key_ != key_no
+        ask(q_compiler)
     end
     rewind_()
-    if key_ == 177
+    if next_most != 0
+        restart
+    end
+    if key_ == key_no
         // Go behind the compiler and the source on the same cassette, and start.
-        for i = 1 to segments
-            skip_program()
-        end
+        skip_programs(segments)
         skip_source()
         restart
     end

@@ -2384,9 +2384,13 @@ class Compiler(unittest.TestCase):
         self.assertLess(keys[0], len(found) - 1)
 
     def test_errors_in_rounds(self):
-        """Lines count from the start of the source, whatever a round leaves out."""
+        """Every error shows before anything is recorded, with its line in the source."""
         text = selfhost.long_program(6, 100)
         lines = text.split("\n")
+        # The last segment gets too long, or a procedure of it may not return a value.
+        long = "\n".join(f"total = total * {n} + own" for n in range(2, 300))
+        missing = "proc none(): byte\nif n == 1\nreturn 1\nend\nend\n"
+        last = lines.index("byte own = 6")
         for at, wrong, code in (
             (lines.index("return byte(total + small)"), "return byte(total + smal)", 7),
             (len(lines) - 5, "add(1, 2)", 20),
@@ -2399,14 +2403,51 @@ class Compiler(unittest.TestCase):
                         selfhost.compile_and_run(changed, kib=kib)
                     error = found.exception
                     self.assertEqual((error.code, error.line), (code, at + 1), kib)
+                    self.assertEqual(error.recorded, 0)
+        for more, code in ((missing, 19), (f"proc none()\n{long}\nend\n", 18)):
+            changed = "\n".join([*lines[: last + 1], more, *lines[last + 1 :]])
+            with self.subTest(code), self.assertRaises(selfhost.Error) as found:
+                selfhost.compile_and_run(changed, kib=16)
+            error = found.exception
+            self.assertEqual((error.code, error.recorded), (code, 0))
+
+    def test_late_features(self):
+        """What only the last segment needs is known to the rounds before it."""
+        text = selfhost.long_program(6)
+        at = text.rindex("return byte(total + small)")
+        for lines in (
+            "fraction f = total / 7.0\ntotal = integer(f)\n",
+            "long l = long(total) * 100000\ntotal = word(l / 65536)\n",
+            "decimal d = decimal(total) / 3\ntotal = word(d)\n",
+            "print total\n",
+            "word most = 0\nfor i = 1 to total\nmost = i\nend\ntotal = most * 3\n",
+        ):
+            with self.subTest(lines):
+                late = text[:at] + lines + text[at:]
+                found = [selfhost.compile_and_run(late, kib=kib) for kib in (64, 12)]
+                self.assertEqual([f["result"] for f in found], 2 * [on_host(late)])
+                self.assertEqual([f["rounds"] > 1 for f in found], [False, True])
+                self.assertEqual(found[0]["tape"], found[1]["tape"])
 
     def test_common_words(self):
-        """A round that keeps few segments may not judge a word that others use too."""
+        """A round that keeps few segments may not judge a word that others use too.
+
+        The next segment has a word where this one has a small number.
+        """
         text = selfhost.long_program()
         text = text.replace("small += 3\n", "small = small * 200\n")
         text = text.replace("byte(total + small)", "byte(total + small / 256)")
-        found = [selfhost.compile_and_run(text, kib=kib)["result"] for kib in (64, 8)]
-        self.assertEqual(found, 2 * [on_host(text)])
+        first, last = (
+            "word small_ = 3\nn += small_\n",
+            "word large = total * 7\nn += large\n",
+        )
+        parts = text.split("total += own\n")
+        text = (
+            parts[0] + first + parts[1] + last + "total += own\n".join(["", *parts[2:]])
+        )
+        found = [selfhost.compile_and_run(text, kib=kib) for kib in (64, 8)]
+        self.assertEqual([f["result"] for f in found], 2 * [on_host(text)])
+        self.assertEqual(found[0]["tape"], found[1]["tape"])
 
     def shown(self, tape, *more):
         """What the Iskra shows with this cassette, or at last after more actions."""

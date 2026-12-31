@@ -1,6 +1,7 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 // This segment finds the words that a byte is enough for. It works out the greatest value that
-// each variable gets anywhere in the program. The tokens move to the end of RAM first.
+// each variable gets anywhere in its segment. Words of the common part stay words, since another
+// round may need all of them. The tokens move to the end of RAM first.
 
 // What the first tokens of a line are that share one with the end of the line before
 table begins = 53, 23, 5, 3
@@ -33,11 +34,14 @@ page lows = 0
 page highs = 0
 // How many values waited when a call began.
 page opens = 0
+// The place for the bits of the next segment
+page kept = 0
+byte kept_i = 0
 // The places in the tokens that give words a value, up to the last page for them
 page places = 0
 byte place = 0
 page places_end = 0
-const place_pages = 6
+const place_pages = 5
 // From this round on a value that still grows counts as one without a limit.
 const last_round = 4
 // The character of assembly that is read, or 1 for the sign between two instructions, and how
@@ -632,30 +636,19 @@ proc go_round()
     round += 1
 end
 
-proc main()
-    places = pool
-    places_end = pool + place_pages
-    lows = pool + 6
-    highs = pool + 7
-    most = pool + 8
-    widths = pool + p_widths
-    opens = pool + 10
+// A segment ends here. Put its tokens right, and leave the widths of its variables to SETTLER:
+// the next one uses their numbers again.
+proc end_part()
+    page from_ = from
+    byte fi_ = fi
+    byte t_ = t
     for i = 0 to 255
-        widths[i] = w_word
-        most[i] = 0
-    end
-    move_up()
-    from = bound
-    next()
-    while t != 0
-        find()
-    end
-    if first_part != 1 or last_kept != parts
-        // Other rounds may need all of a word that is common to all segments.
-        for i = t_variables to common_cell - 1
-            widths[i] = widths[i] or w_word
+        if i < common_cell
+            widths[i] = w_always
         end
     end
+    round = 0
+    settled = 0
     if places != places_end
         repeat
             grown = 0
@@ -665,13 +658,53 @@ proc main()
         go_round()
     else
         for i = 0 to 255
-            widths[i] = w_word
+            widths[i] = w_always
         end
     end
+    byte bits = 0
     for i = 0 to 255
-        if widths[i] != 0
-            widths[i] = 1
+        bits += bits + (widths[i] != 0)
+        if (i and 7) == 7
+            kept[kept_i] = bits
+            kept_i += 1
+            if kept_i == 0
+                kept += 1
+            end
+        end
+        if i >= common_cell
+            widths[i] = w_word
+            most[i] = 0
         end
     end
+    places = pool
+    place = 0
+    from = from_
+    fi = fi_
+    t = t_
+end
+
+proc main()
+    places = pool
+    places_end = pool + place_pages
+    lows = pool + 6
+    highs = pool + 7
+    most = pool + 8
+    widths = pool + p_widths
+    opens = pool + place_pages
+    kept = pool + p_kept
+    for i = 0 to 255
+        widths[i] = w_word
+        most[i] = 0
+    end
+    move_up()
+    from = bound
+    next()
+    while t != 0
+        if t == t_segment
+            end_part()
+        end
+        find()
+    end
+    end_part()
     restart
 end
