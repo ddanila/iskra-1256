@@ -1085,6 +1085,7 @@ class Compiler(unittest.TestCase):
         """What one program does with words, products, shifts, bits and strings"""
         start = "byte a = 200\nbyte b = 9\nword w = 50000\nword v = 77\n"
         head = "word list[128]\nbyte long[1024]\nstring text[4]\n"
+        head += "table steps = 4, 5, 7, 11\n"
         head += "proc wide(n: word, m: byte): word\nreturn n * m\nend\n"
         cases = {
             # Arithmetic has 16 bits, and a place keeps what fits.
@@ -1109,6 +1110,12 @@ class Compiler(unittest.TestCase):
             "return (a and b) + (a or b) - (a xor b)": 16,
             "w = w and 4095 or v xor 1\nreturn byte(w)": 92,
             "return (a > b) + (w >= 50000) + (v < b)": 2,
+            # An element goes to the variable that had its index.
+            "b = 2\nb = steps[b]\nreturn b": 7,
+            "b = 2\nb = steps[b] + 1\nreturn b": 8,
+            "b = 1\nb = steps[b + 1] - steps[b]\nreturn b": 2,
+            "v = 3\nv = steps[v]\nreturn v": 11,
+            "b = 5\nlong[5] = 6\nb = long[b]\nreturn b": 6,
             # A counter holds any limit.
             "v = 0\nfor i = 1 to 300\nv += i\nend\nreturn v / 256": 176,
             "v = 0\nfor i = w downto w - 9\nv += i mod 7\nend\nreturn v": 36,

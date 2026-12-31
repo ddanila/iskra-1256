@@ -7002,6 +7002,8 @@ proc bring(i: byte)
     add_half(i, lower)
     drop(i)
     nest[i] = k_acc
+    // It is not in the cell of a variable any more.
+    nest[i + lower] = 0
     nest[i + upper] = 0
     held = i + 1
 end
