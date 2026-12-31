@@ -14,6 +14,11 @@ class Aggregates:
     def aggregate(self, name, t, params):
         if t == "record":
             size = sum(width(kind) for field, kind in params)
+            if len(dict(params)) < len(params):
+                raise ValueError("duplicate field in " + name)
+            # A global record of the same name is hidden with all its fields.
+            for key in [k for k in self.env if k.startswith(name + ".")]:
+                del self.env[key]
             for base in range(48, 257 - size):
                 cells = tuple(map(cell, range(base, base + size)))
                 if not all(c in self.free for c in cells):
@@ -23,8 +28,6 @@ class Aggregates:
                 self.env[name] = t, cells
                 for field, kind in params:
                     key = name + "." + field
-                    if key in self.env:
-                        raise ValueError("duplicate field " + key)
                     self.env[key] = kind, cells[: width(kind)]
                     cells = cells[width(kind) :]
                 return

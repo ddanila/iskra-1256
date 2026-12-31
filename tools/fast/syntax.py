@@ -75,7 +75,7 @@ def expr(text):
             if tokens and tokens[-1] == ".":
                 pop()
                 x += "." + pop()
-            elif tokens and tokens[-1] == "(":
+            if tokens and tokens[-1] == "(":
                 pop()
                 args = []
                 if tokens and tokens[-1] != ")":
@@ -87,7 +87,7 @@ def expr(text):
                 x = ("call", op, *args)
             elif tokens and tokens[-1] == "[":
                 pop()
-                x = ("index", op, read())
+                x = ("index", x, read())
                 while tokens and tokens[-1] == ",":
                     pop()
                     x += (read(),)
@@ -330,7 +330,7 @@ def parse(source):
                 if not end.startswith("until "):
                     raise ValueError("expected until")
                 item = ("repeat", expr(end[6:]), body, [])
-            elif m := re.fullmatch(r"for (\w+)\s*=\s*(.+?) (to|downto) (.+)", s):
+            elif m := re.fullmatch(r"for (\w+(?:\.\w+)?)\s*=\s*(.+?) (to|downto) (.+)", s):
                 name, a, d, b = m.groups()
                 a, b = expr(a), expr(b)
                 body, end = block()
@@ -342,7 +342,7 @@ def parse(source):
             elif s == "return" or s.startswith("return "):
                 item = ("return", expr(s[7:]) if s != "return" else None)
             elif m := re.fullmatch(
-                r"(\w+(?:\.\w+|\[.+?\])?)\s*([+\-*/]?)=(?!=)\s*(.+)", s
+                r"(\w+(?:\.\w+)?(?:\[.+?\])?)\s*([+\-*/]?)=(?!=)\s*(.+)", s
             ):
                 lhs, op, rhs = m.groups()
                 lhs = expr(lhs)

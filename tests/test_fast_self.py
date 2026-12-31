@@ -113,6 +113,7 @@ class Program:
         self.scope, self.kept, self.names, self.loops = "", [], 0, []
         self.shared, self.fresh, self.last, self.starts = self.variables, {}, True, []
         self.fresh_lists, self.rows = {}, 0
+        self.records, self.fields = set(), []
         self.heading()
         self.procedures()
         if self.chance(0.3):
@@ -138,7 +139,7 @@ class Program:
         self.pages, self.procs = list(self.pages), list(self.procs)
         self.write(0, "segment", f"def start{len(self.starts)}():")
         if self.starts:
-            self.fresh, self.fresh_lists = {}, {}
+            self.fresh, self.fresh_lists, self.fields = {}, {}, []
         self.python.append("    pass")
         self.starts.append(f"start{len(self.starts)}")
         self.rows = 0
@@ -263,6 +264,8 @@ class Program:
             self.write(0, f"{self.TYPES[kind]} {name} = {self.show(tree)}")
             self.python.append(f"{'    ' * depth}V['{key}'] = {tree[1]}")
             self.variables[kind].append((name, key))
+        if self.chance(0.4):
+            self.record(prefix)
         for kind in (2, 4):
             if self.chance(0.3):
                 name, size = self.name(), self.random.choice((32, 100, 128))
@@ -282,6 +285,19 @@ class Program:
         if not depth:
             self.shared_sum = self.variables[1][0]
         self.shared = list(map(list, self.variables))
+
+    def record(self, prefix):
+        """A record, whose fields are variables like others"""
+        name, count = self.name(), self.random.randint(1, 4)
+        kinds = [self.random.randrange(5) for _ in range(count)]
+        fields = [f"{self.random.choice(self.WORDS)}{i}" for i in range(count)]
+        rows = (f"{x}: {self.TYPES[k]}" for x, k in zip(fields, kinds))
+        self.write(0, f"record {name}({self.comma().join(rows)})")
+        self.records.add(name)
+        for field, kind in zip(fields, kinds):
+            whole = f"{name}.{field}", f"{prefix}{name}.{field}"
+            self.variables[kind].append(whole)
+            self.fields.append((*whole, kind))
 
     def whole(self):
         """The arrays that any index suits."""
@@ -612,7 +628,7 @@ class Program:
 
     def taken(self, name):
         shared = sum(self.shared, []) + self.pages + self.procs
-        names = {x[0] for x in shared} | self.own
+        names = {x[0] for x in shared} | self.own | self.records
         others = self.arrays, self.tables, self.consts, self.lists, self.strings
         return name in names.union(*others)
 
@@ -857,7 +873,8 @@ class Program:
         for p, k in zip(parameters, kinds):
             self.python.append(f"    V['{key + p}'] = {p}")
             self.variables[k].append((p, key + p))
-        own_row = self.rows < 3 and self.chance(0.2) and self.row()
+        many = len(self.arrays) + len(self.lists) + len(self.strings) + self.rows
+        own_row = many < (9 if self.starts else 6) and self.chance(0.2) and self.row()
         self.block(1, self.random.randint(1, 4))
         if self.gives is not None:
             self.leave(1)
@@ -887,6 +904,9 @@ class Program:
         self.write(0, f"proc main(){result}", f"def main_{start}():")
         # RAM holds anything at first.
         name, key = self.declare(1, ("0", "0"))
+        for field, other, kind in self.fields:
+            tree = self.number(kind)
+            self.write(1, f"{field} = {self.show(tree)}", f"V['{other}'] = {tree[1]}")
         self.write(1, "while true", "for i in range(256):")
         for array, (at, size) in self.fresh.items():
             for page in range((size + 255) // 256):
@@ -1134,10 +1154,12 @@ class Compiler(unittest.TestCase):
         head = "word list[128]\nbyte long[1024]\nstring text[4]\n"
         head += "table steps = 4, 5, 7, 11\n"
         head += "table below: sbyte = -128, 127, -1, 0b11,\n -0x10\n"
+        head += "record spot(x: byte, // across\n y: word)\n"
         head += "proc rows(n: byte): byte\nbyte row[4] = 2\nword sums[3]\n"
         head += (
             "row[n] += n\nsums[1] = 300 + row[n]\nreturn row[n] + sums[1] / 100\nend\n"
         )
+        head += "proc place(n: byte): byte\nrecord spot(x: byte)\nspot.x = n + 2\nreturn spot.x\nend\n"
         head += "proc wide(n: word, m: byte): word\nreturn n * m\nend\n"
         cases = {
             # Arithmetic has 16 bits, and a place keeps what fits.
@@ -1193,6 +1215,11 @@ class Compiler(unittest.TestCase):
             "return byte(min(w, 40000) shr 8) + max(-b, -20)": 147,
             "return min(-1, w mod 255)": 255,
             "return isqrt(w) + isqrt(65535) - isqrt(b)": 219,
+            # The fields of a record are variables.
+            "spot.x = 7\nspot.y = 1000\nspot.y += spot.x\nreturn spot.y - 990 + place(1)": 20,
+            "spot.x = 2\nfor spot.y = 1 to 3\nspot.x *= spot.x\nend\nreturn spot.x - spot.y": 253,
+            "record spot(z: sbyte)\nbyte x = 4\nspot.z = -1\nreturn spot.z + x": 3,
+            "record one(p: page)\none.p = long\none.p[7] = 5\nreturn long[7]": 5,
             # The names of the library may have another use.
             "byte min = 4\nbyte peek = min\nreturn peek": 4,
             "poke(0x0FF0, a)\nw = 0x0FF0\nreturn peek(w) + peek(0x0FF0)": 144,
@@ -1495,6 +1522,15 @@ class Compiler(unittest.TestCase):
             "word w = 0b1_0000_0000_0000_0000": 3,
             "a = min(1)": 6,
             "a = max(1, 2, 3)": 6,
+            "record pair(x: byte)\na = pair": (7, 15),
+            "record pair(x: byte)\na = pair.z": (7, 15),
+            "record pair(x: byte)\npair = 1": (1, 15),
+            "a = g.x": 1,
+            "record pair(x: byte, x: byte)": 12,
+            "record other(x)": 1,
+            "record other(x: string)": 1,
+            "record other()": 1,
+            "record other(x: byte": 1,
             "a = isqrt()": 6,
             "peek = 1": 1,
             "a = poke(1, 2)": 7,

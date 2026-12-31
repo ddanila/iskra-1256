@@ -180,6 +180,8 @@ machine code. Each shows the same screens as the program that was typed.
   keeps its values between calls, unless it begins with one. `table` stands before the
   procedures and has up to 224 numbers and characters, or numbers with a sign as in
   `table steps: sbyte = -1, 1`. A `const` is one number. All elements of an array may begin with one number, as in `byte data[256] = 32`.
+* `record point(x: byte, y: word)` declares two variables, `point.x` and `point.y`. The name
+  of a field has up to 14 letters.
 * A `string` with `append`, `length` and `clear_string`. `text[0]` is one of its characters.
 * Procedures take and return any of these types, but return no page. A parameter without a
   type is a word. One that gives a result has to stand before its calls. One that gives none
@@ -207,7 +209,7 @@ machine code. Each shows the same screens as the program that was typed.
 * `segment` splits a program that is longer than the card.
 * `io(command)`, `xchg(output)` and `poll()` drive the devices.
 
-These are missing: `long`, `fixed` and `decimal` with `mulwide`, records, imports and
+These are missing: `long`, `fixed` and `decimal` with `mulwide`, imports and
 assembly.
 
 The processor has no instruction for a product, a shift or the bits of two variables, and

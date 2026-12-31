@@ -112,6 +112,7 @@ const t_true = 56
 const t_procedure = 58
 // A procedure of the library whose name a program may use for something else
 const t_extra = 1
+const t_record = 2
 // What the second segment writes is not yet what the others read. Its operators stand behind
 // their operands already, but all variables and elements look alike, and in front of each
 // bracket a token tells what it belongs to. Only the next three segments know these.
@@ -409,7 +410,7 @@ segment
 // for the screen or the keyboard, or of the procedure, which is 0 for FRACTION.
 table known = 2, "IF", 3, 4, "ELSE", 4, 3, "END", 5, 5, "WHILE", 6, 3, "FOR", 7, 2, "TO", 8, 6, "DOWNTO", 9, 6, "REPEAT", 10, 5, "UNTIL", 11, 6, "RETURN", 12, 5, "BREAK", 13, 8, "CONTINUE", 14, 7, "RESTART", 15, 4, "PROC", 16, 5, "TABLE", 17, 5, "CONST", 18, 7, "SEGMENT", 19, 4, "MAIN", 20, 4, "BYTE", 27, 4, "WORD", 28, 4, "PAGE", 51, 6, "STRING", 52, 4, "BOOL", 53, 5, "SBYTE", 54, 7, "INTEGER", 55, 4, "TRUE", 56, 5, "FALSE", 57, 0
 table known_too = 3, "SLT", 31, 2, "OR", 32, 3, "XOR", 33, 3, "AND", 34, 4, "NORM", 41, 3, "SHL", 42, 3, "SHR", 43, 4, "QMUL", 46, 3, "MOD", 49, 3, "NOT", 59, 6, "APPEND", 22, 12, "CLEAR", 127, "STRING", 21, 6, "LENGTH", 60, 2, "IO", 61, 4, "XCHG", 62, 4, "POLL", 63, 3, "ASM", 30, 6, "EXTERN", 30, 0
-table known_last = 5, "PRINT", 29, 0, 5, "WRITE", 29, 1, 3, "PUT", 29, 2, 2, "AT", 29, 3, 4, "WAIT", 29, 4, 5, "INPUT", 29, 5, 3, "KEY", 29, 6, 6, "NUMBER", 25, 4, "SAVE", 29, 8, 4, "LOAD", 29, 9, 6, "REWIND", 29, 10, 6, "OUTPUT", 29, 11, 0
+table known_last = 5, "PRINT", 29, 0, 5, "WRITE", 29, 1, 3, "PUT", 29, 2, 2, "AT", 29, 3, 4, "WAIT", 29, 4, 5, "INPUT", 29, 5, 3, "KEY", 29, 6, 6, "NUMBER", 25, 4, "SAVE", 29, 8, 4, "LOAD", 29, 9, 6, "REWIND", 29, 10, 6, "OUTPUT", 29, 11, 6, "RECORD", 2, 0
 
 table known_fractions = 8, "FRACTION", 26, 0, 4, "SQRT", 26, 128, 2, "LN", 26, 129, 3, "EXP", 26, 130, 3, "SIN", 26, 131, 3, "COS", 26, 132, 3, "TAN", 26, 133, 4, "ATAN", 26, 134, 0
 table known_calls = 6, "RANDOM", 58, 39, 3, "ABS", 58, 56, 6, "DEVICE", 58, 70, 3, "MIN", 1, 57, 3, "MAX", 1, 58, 5, "ISQRT", 1, 59, 4, "PEEK", 1, 60, 4, "POKE", 1, 61, 0
@@ -560,6 +561,7 @@ byte arrays = t_arrays
 byte procs = t_arrays
 byte tables = t_tables
 byte wides = 0
+byte records = 127
 byte local_wide = 0
 // 1 if the last number had a point or an exponent
 byte real = 0
@@ -897,13 +899,19 @@ proc same(): byte
 end
 
 // Read a word and find it. It is written behind the last name, and only keep makes it stay.
-// The search begins with the last name, so those of this procedure come first.
-proc read_word()
+// The search begins with the last name, so those of this procedure come first. The name of a
+// field begins with the number of its record.
+proc read_name(record_: byte)
     if letter() == 0
         fail(1)
     end
     size = 0
     row = 0
+    if record_ != 0
+        size = 1
+        np[ni + 1] = record_
+        row = record_
+    end
     while true
         byte small = c - 48
         if small > 74
@@ -947,6 +955,23 @@ proc read_word()
     ei += size
     found = fp[ei + 1]
     kind = fp[ei + 2]
+    if found == t_record and c == 40
+        // It is a procedure further down.
+        found = t_extra
+    end
+end
+
+proc read_word()
+    read_name(0)
+    if found == t_wide_constant and c == 46
+        if words[kind + 2] == 5
+            advance()
+            read_name(words[kind])
+            if fresh != 0
+                fail(7)
+            end
+        end
+    end
 end
 
 proc new_name()
@@ -956,7 +981,7 @@ proc new_name()
         // What has the same name elsewhere is hidden, if it is no word that FAST Interactive
         // knows as well. Outside the procedures only a word can be hidden, and is forgotten.
         byte word_ = 0
-        if found == t_clear or found == t_append or found == t_length or found == t_extra
+        if found == t_clear or found == t_append or found == t_length or found <= t_record
             word_ = 1
         else if inside == 0 or found < t_constant or found == t_not
             fail(12)
@@ -1118,8 +1143,8 @@ proc out_words(i: byte, count: byte)
 end
 
 // A name with facts in WORDS: a number that is no byte with 0 or 1 behind it, the place
-// and the page of a fraction with 2, the same of an array with 3 and its size, or a constant
-// fraction, whose other bytes follow 4.
+// and the page of a fraction with 2, the same of an array with 3 and its size, a constant
+// fraction, whose other bytes follow 4, or the number of a record with 5.
 proc wide_name(): byte
     byte type_ = words[kind + 2]
     if type_ < 2
@@ -1134,6 +1159,9 @@ proc wide_name(): byte
         out_words(kind, 2)
         out_words(kind + 3, 3)
         return 1
+    end
+    if type_ == 5
+        fail(7)
     end
     out(s_fraction + type_ - 2)
     out_words(kind, 2)
@@ -1534,6 +1562,35 @@ proc constant()
     end
 end
 
+// Each field is a variable, and all of them are declared in one line.
+proc new_record()
+    new_name()
+    // No letter has such a number.
+    records += 1
+    if records == 0
+        fail(13)
+    end
+    keep_wide(records, 0, 5)
+    wanted(40)
+    while true
+        skip()
+        read_name(records)
+        if fresh == 0
+            fail(12)
+        end
+        declare()
+        wanted(58)
+        out(s_declare)
+        type_name()
+        skip()
+        if c == 41
+            advance()
+            return
+        end
+        wanted(44)
+    end
+end
+
 // A fraction gets a place, or an array of them does. None crosses the end of a page.
 proc new_fraction()
     byte extent = 5
@@ -1877,6 +1934,10 @@ proc statement()
             fail(1)
         end
         new_fraction()
+        return
+    end
+    if name == t_record
+        new_record()
         return
     end
     if inside == 0
@@ -3149,6 +3210,9 @@ proc statement()
         go(2)
     else if op == s_declare
         copy(1)
+        while t == s_declare
+            copy(2)
+        end
         if t != t_line
             go(2)
         end
@@ -3348,6 +3412,7 @@ byte common_variable = 0
 byte common_arrays = 0
 byte common_own = 0
 byte common_tables = 0
+byte common_params = 0
 
 // The token and the kind of each variable
 page places = pool
@@ -4251,6 +4316,12 @@ end
 proc new_variable()
     declare(kind_of(t))
     next()
+    while t == s_declare
+        // Another field of a record
+        next()
+        declare(kind_of(t))
+        next()
+    end
     if t != t_line
         set_variable(variable_ - 1)
     end
@@ -4488,6 +4559,7 @@ proc segment_()
         common_variable = variable_
         common_arrays = arrays
         common_tables = tables
+        common_params = parameters
         common_own = first_own
         while common_own != t_arrays and called[common_own] == 255
             common_own += 1
@@ -4499,6 +4571,7 @@ proc segment_()
         variable_ = common_variable
         arrays = common_arrays
         tables = common_tables
+        parameters = common_params
     end
     out(t_segment)
 end

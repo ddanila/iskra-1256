@@ -197,6 +197,8 @@ class Meaning:
             kind = v.kind if v else self.wide(x)
             constant = v.low if v and v.constant else x if not v else None
         elif kind == "record":
+            for key in [k for k in self.names if k.startswith(name + ".")]:
+                del self.names[key]
             for field, type_ in size:
                 self.names[f"{name}.{field}"] = Name(type_)
         elif kind in TABLES:
@@ -736,7 +738,9 @@ class Meaning:
         # an importing file cannot disturb a library.
         counters = {}
         for x in nodes:
-            if len(x) == 6 and x[0] == "for" and x[1] not in self.own | near:
+            if len(x) != 6 or x[0] != "for" or "." in x[1]:
+                continue
+            if x[1] not in self.own | near:
                 kind = self.counter(x[2], x[4])
                 if counters.get(x[1]) != "word":
                     counters[x[1]] = kind
