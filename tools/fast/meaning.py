@@ -6,7 +6,8 @@ pass puts it right: it adds the conversions that keep every bit that matters, an
 leaves an operation on bytes where the result is the same. For that it follows the least
 and the greatest value that each part can have.
 
-LONG, FIXED and DECIMAL keep the rules of their operands.
+An operand or a place that is LONG, FIXED or DECIMAL makes every step of the expression one
+of that type.
 """
 
 from typing import NamedTuple
@@ -26,6 +27,7 @@ RANGE = {
 WIDE = ("long", "fixed", "decimal")
 SIGNED = ("sbyte", "integer")
 SMALL = ("bool", "byte", "page")
+STEPS = ("+", "-", "*", "/", "mod", "and", "or", "xor", "shl", "shr", "neg", "own")
 COMPARISONS = ("=", "<>", "<", ">", "<=", ">=")
 # The low byte of the result depends on nothing but the low bytes of the operands.
 LOW = ("+", "-", "*", "and", "or", "xor", "shl")
@@ -424,7 +426,8 @@ class Meaning:
 
     def compare(self, op, x, y, sign):
         if self.wide(x) or self.wide(y):
-            return Value((op, self.kept(x), self.kept(y)), "bool", 0, 1)
+            kind = self.wide(x) or self.wide(y)
+            return Value((op, self.kept(x, kind), self.kept(y, kind)), "bool", 0, 1)
         a, b = self.value(x, sign), self.value(y, sign)
         if a.constant and b.constant:
             truth = ORDER[op](a.low, b.low)
@@ -488,7 +491,7 @@ class Meaning:
             # Numbers alone take the type of the place.
             return e
         if kind in WIDE or self.wide(e):
-            return self.kept(e)
+            return self.kept(e, kind if kind in WIDE else None)
         if kind in ("byte", "page"):
             return self.low(e)
         v = self.exact(e, self.signed(e))
@@ -512,20 +515,28 @@ class Meaning:
                 return self.low(e)
         return self.value(e, sign).e
 
-    def kept(self, e):
-        """Settle the parts of an expression that has its own rules."""
-        if not isinstance(e, tuple) or e[0] == "fraction":
+    def kept(self, e, kind=None):
+        """Settle the parts of an expression whose steps are LONG, FIXED or DECIMAL."""
+        if isinstance(e, int) or isinstance(e, tuple) and e[0] == "fraction":
             return e
-        if not self.wide(e):
-            return self.value(e).e
-        op, *parts = e
+        own = self.wide(e)
+        kind = own or kind
+        op, *parts = e if isinstance(e, tuple) else (None,)
+        if not own and (not kind or op not in STEPS):
+            v = self.value(e)
+            # Every whole number fits into a LONG.
+            return ("call", kind, v.e) if kind == "long" and not v.constant else v.e
+        if isinstance(e, str):
+            return e
         if op == "own":
-            return self.kept(parts[0])
+            return self.kept(parts[0], kind)
+        if op in ("shl", "shr"):
+            return op, self.kept(parts[0], kind), self.value(parts[1]).e
         if op == "call":
             return self.call(e).e
         if op == "index":
             return self.index(e)
-        return op, *map(self.kept, parts)
+        return op, *(self.kept(x, kind) for x in parts)
 
     def call(self, e):
         _, name, *args = e
@@ -544,6 +555,9 @@ class Meaning:
             return self.extreme(name, *args)
         elif name in ("abs", "isqrt") and len(args) == 1 and not self.wide(e):
             return self.single(name, args[0])
+        elif name == "decimal" and len(args) == 1 and not self.wide(args[0]):
+            if not isinstance(args[0], int):
+                args = [self.value(args[0]).e]
         elif name in ("io", "xchg"):
             args = [self.low(a) for a in args]
         elif name == "poke" and len(args) == 2:
@@ -553,7 +567,8 @@ class Meaning:
         elif name == "append" and len(args) == 2:
             args = [args[0], self.low(args[1])]
         elif name not in ("length", "clear_string"):
-            args = [self.kept(a) for a in args]
+            kind = dict(q12="long", mulwide="fixed").get(name) or self.wide(e)
+            args = [self.kept(a, kind) for a in args]
         kind = self.result(e)
         return Value(("call", name, *args), kind, *RANGE.get(kind, (0, 0)))
 
@@ -687,7 +702,7 @@ class Meaning:
         kind = self.look(target[1]).kind
         at = self.index(target)
         if kind == "decimal_array":
-            return "set", at, self.kept(x)
+            return "set", at, self.kept(x, "decimal")
         return "set", at, self.into(x, self.element(kind))
 
     def loop(self, name, first, way, last, body):

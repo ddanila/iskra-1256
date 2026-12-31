@@ -22,6 +22,37 @@ class DecimalOps:
     def bcd(self, minus=False, bank=8):
         self.emit(f"ADDI {bank}", "BCDSUB" if minus else "BCDADD")
 
+    def digit(self, x, index):
+        """One digit, the last one for index 0."""
+        value, d = self.preserve(self.decimal_operand(x), index), self.scratch()
+        if isinstance(index, int):
+            if not 0 <= index < 16:
+                raise ValueError("digit index must be in 0..15")
+            half = "ADD.H A7" if index % 2 else "ADD.L A7"
+            self.emit(*self.load(value[index // 2]), "ST A7", half, "ST " + d[0])
+            return d
+        n, odd, found = self.value(index)[1], self.scratch(), self.label()
+        self.range_trap = True
+        self.compare(">=", n, literal(16, len(n)), "range_trap")
+        for i, pair in enumerate(value):
+            above = self.label()
+            if i < 7:
+                self.compare(">=", n[:1], (2 * i + 2,), above)
+            self.emit(*self.load(pair), "ST " + d[0])
+            if i < 7:
+                self.emit("JMP " + found)
+            self.mark(above)
+        self.mark(found)
+        self.emit(*self.load(n[0]), "ANDI 1", "ST " + odd[0])
+        low, done = self.label(), self.label()
+        self.compare("=", odd, (0,), low)
+        self.emit("ADD " + d[0], "ST A7", "ADD.H A7", "ST " + d[0])
+        self.emit("JMP " + done)
+        self.mark(low)
+        self.emit("ADD " + d[0], "ST A7", "ADD.L A7", "ST " + d[0])
+        self.mark(done)
+        return d
+
     def decimal_flag(self, minus, x, y):
         a, b = self.decimal_pair(x, y)
         d = self.scratch()

@@ -211,6 +211,8 @@ class Statements:
                 self.mark(start)
                 if op != "repeat":
                     self.branch(s[1], end, False)
+                    # Nothing needs what the condition was worked out with.
+                    self.temp = base
                 again = start
                 if op == "repeat" and leaves(s[2], "continue"):
                     again = self.label()

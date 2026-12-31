@@ -10,10 +10,11 @@ import json
 import re
 import subprocess
 import tempfile
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
-from itertools import pairwise
+from itertools import chain, pairwise
 from os import cpu_count
 from pathlib import Path
 
@@ -260,14 +261,14 @@ def assembly(path):
 @lru_cache
 def routines():
     """What drives the tape and the devices and works with fractions, for native programs
-    as well, and what brings them the parameters."""
+    as well, what brings them the parameters, and what LONG and DECIMAL need."""
     found = {}
     registers = dict(word=WORD_REGISTERS)
     for file in ("lib/device.asm", "lib/tape.asm"):
         for name, body in assembly(file):
             found[name] = Routine(name, body, registers)
     names = "self/fraction", "lib/fraction", "lib/functions", "lib/fractext"
-    for file in (*names, "lib/fractcall"):
+    for file in (*names, "lib/fractcall", "self/wide"):
         for name, body in assembly(file + ".asm"):
             found[name] = Routine(name, body)
     for routine in found.values():
@@ -294,6 +295,17 @@ FRACTIONS = """fbegin fload fload_ fsecond fsecond_ fkeep fkeep_ fmove fvalue fo
 fcut fcompare fshow show_fraction finput read_fraction fwrite element settle fr_part
 fr_negate fr_abs fr_not fr_or fr_and fr_add fr_sub fr_mul fr_div fr_pow fr_sqrt fr_ln fr_exp
 fr_sin fr_cos fr_tan fr_atan fr_tenths""".split()
+# What the tokens of a program with LONG, FIXED or DECIMAL call. They have the same numbers,
+# so a program has either these types or fractions.
+WIDE = """w_begin w_push w_pop l_from l_low l_add l_negate l_abs l_times l_product l_ratio
+l_shift l_logic l_compare l_pick l_root l_cut f_ratio f_whole d_add d_carry d_compare d_pick
+d_times d_ratio d_from d_word d_digit d_load
+d_fetch d_store""".split()
+# The words of the language for some of them. The last one is D_CARRY too.
+WIDE_WORDS = dict(
+    mulwide="l_product", q12="l_cut", digit="d_digit", add_carry="d_carry"
+)
+BORROW = "sub_borrow"
 # The tokens never call this one of library.fast, so its number is behind theirs.
 INNER = "sign_of"
 # The compiler calls these by other names than P_ and their own.
@@ -308,7 +320,7 @@ OTHER_NAMES = dict(
 )
 # What else a source can call: IO, XCHG and POLL, and from the library RANDOM, ABS and
 # DEVICE. Each has its kind and those of its parameters.
-KINDS = dict(byte=0, word=1, page=4)
+KINDS = dict(byte=0, word=1, bool=2, page=4, integer=17)
 CALLABLE = {21: (0, 0), 22: (0, 0), 23: (2,)}
 CALLABLE |= dict(random_=(1, 1), abs_=(17, 1), device_=(1, 0, 0, 0))
 # The compiler adds whether an argument has a sign to these three.
@@ -317,9 +329,9 @@ CALLABLE |= dict(peek_=(0, 1), poke_=(4, 1, 0))
 
 
 @lru_cache
-def numbered():
+def numbered(wide=False):
     """The source of the library, the number of each procedure in it, and how many of them
-    do not serve fractions.
+    every program can call. The others are those for fractions, or for LONG, FIXED and DECIMAL.
 
     What only the library calls gets the last numbers of its group, and the order gives the
     others.
@@ -330,9 +342,9 @@ def numbered():
     head, tape = re.split(
         r"(?m)^(?=// A fault)", (HERE / "lib/tape.fast").read_text(), maxsplit=1
     )
-    fractions = (HERE / "lib/fractions.fast").read_text()
-    fractions += (HERE / "self/fractions.fast").read_text()
-    code = own[start:end] + tape + fractions
+    files = ("self/wide",) if wide else ("lib/fractions", "self/fractions")
+    others = "".join((HERE / f"{file}.fast").read_text() for file in files)
+    code = own[start:end] + tape + others
     called = {n for n in routines() if re.search(rf"\b{n}\(", code)}
     text = own[:start] + head
     text += "".join(routines()[n].declaration() for n in sorted(called))
@@ -347,21 +359,25 @@ def numbered():
     machine += [name for name, _ in assembly("lib/tape.asm")]
     order = [*first, *machine, *procedures(tape)]
     common = len(dict.fromkeys(order))
-    order += [*FRACTIONS, *procedures(fractions), *routines()]
+    order += [*(WIDE if wide else FRACTIONS), *procedures(others)]
+    alone = {name for name, _ in assembly("self/wide.asm")}
+    needed = called if wide else set(routines()) - alone
+    order += [name for name in routines() if name in needed]
     numbers = {name: FIRST + i for i, name in enumerate(dict.fromkeys(order))}
     return text, numbers, common
 
 
-def library():
-    """The tables of compiler.fast with library.fast, tape.fast, both files for fractions and
-    the machine code, and some of the numbers."""
-    text, numbers, common = numbered()
+def made(wide=False):
+    """The tokens of each procedure of the library, and the calls that are worth knowing."""
+    text, numbers, common = numbered(wide)
     found, calls = compiled(text, numbers)
-    rare, last = numbers["refuse"], FIRST + common
+    last = FIRST + common
     for name, routine in routines().items():
+        if name not in numbers:
+            continue
         n = numbers[name]
         found[n] = routine.tokens(numbers)
-        if n < last or routine.params and not routine.inner:
+        if n < last or wide or routine.params and not routine.inner:
             # The compiler adds these to the others.
             found[n] = routine.heading(n) + bytes([CODE, *found[n], 0, END])
         calls |= {(n, numbers[callee]) for callee in routine.calls}
@@ -369,10 +385,36 @@ def library():
     send = numbers["send"]
     found[send] = bytes([PROC, numbers["put_"]]) + found[send][2:]
     # Nothing calls what only native programs need.
-    used = {callee for _, callee in calls} | {numbers[n] for n in FRACTIONS}
+    entries = {numbers[n] for n in (WIDE if wide else FRACTIONS)}
+    used = {callee for _, callee in calls} | entries
     parts = {n: b"" if n >= last and n not in used else found[n] for n in found}
+    return parts, [pair for pair in calls if parts[pair[0]]]
 
-    def joined(numbers):
+
+def signatures(text, numbers, names):
+    """The number of each procedure, the kind of its result and those of its parameters."""
+    rows, count = [], 0
+    for name in names:
+        params, result = signature(text, name)
+        rows += [numbers[name], result, len(params), *params]
+        count += len(params)
+    return rows, count
+
+
+def library():
+    """The tables of compiler.fast with library.fast, tape.fast, the files for fractions and
+    for LONG, FIXED and DECIMAL and the machine code, and some of the numbers."""
+    text, numbers, common = numbered()
+    wide_text, wide_numbers, _ = numbered(wide=True)
+    rare, last = numbers["refuse"], FIRST + common
+    (parts, pairs), (wide_parts, wide_pairs) = made(), made(wide=True)
+    end = FIRST + len(wide_numbers)
+    if end >= last + len(FRACTIONS):
+        raise ValueError(
+            "LONG, FIXED and DECIMAL need more numbers than fractions have"
+        )
+
+    def joined(parts, numbers):
         """Each part behind its length. 255 stands for so many bytes and more to come."""
         rows = b""
         for n in numbers:
@@ -383,50 +425,65 @@ def library():
             rows += bytes([len(data)]) + data
         return rows
 
-    if max(len(parts[n]) for n in range(FIRST, last)) > 254:
+    # The parts for LONG, FIXED and DECIMAL follow those that every program can have.
+    small = joined(parts, range(FIRST, rare)) + joined(wide_parts, range(last, end))
+    others = [parts[n] for n in range(FIRST, last)] + [*wide_parts.values()]
+    if max(map(len, others)) > 254:
         raise ValueError("only the parts for fractions may have more than 254 bytes")
-    pairs = [pair for pair in calls if parts[pair[0]]]
     pairs = [
         *callers_first([pair for pair in pairs if pair[0] >= last]),
         *callers_first([pair for pair in pairs if pair[0] < last]),
     ]
+    wide_pairs = callers_first([pair for pair in wide_pairs if pair[0] >= last])
     # A table has 224 numbers at most.
     many = sum(caller >= last for caller, _ in pairs)
-    half = many // 2
-    signatures, count = [], 0
+    half, wide_half = many // 2, len(wide_pairs) // 2
+    rows, own_parameter = [], 0
     for name, kinds in CALLABLE.items():
-        signatures += [numbers.get(name, name), kinds[0], len(kinds) - 1, *kinds[1:]]
-        count += len(kinds) - 1
-    own_parameter = count
-    for name in FRACTIONS:
-        params, result = signature(text, name)
-        signatures += [numbers[name], result, len(params), *params]
-        count += len(params)
+        rows += [numbers.get(name, name), kinds[0], len(kinds) - 1, *kinds[1:]]
+        own_parameter += len(kinds) - 1
+    others, count = signatures(text, numbers, FRACTIONS)
+    wide_rows, wide_count = signatures(wide_text, wide_numbers, WIDE)
+    if wide_count > count:
+        raise ValueError("LONG, FIXED and DECIMAL have more parameters than fractions")
     words = [("fraction", 0), *((f, numbers["fr_" + f]) for f in FUNCTIONS)]
     known = (f'{len(w)}, "{w.upper()}", {FRACTION_WORD}, {n}' for w, n in words)
-    named = {w: CALL_WORD for w in ("random", "abs", "device")}
-    named |= {w: EXTRA_WORD for w in ("min", "max", "isqrt", "peek", "poke")}
-    called = (
-        f'{len(w)}, "{w.upper()}", {t}, {numbers[w + "_"]}' for w, t in named.items()
-    )
+    named = {w: (CALL_WORD, numbers[w + "_"]) for w in ("random", "abs", "device")}
+    named |= {
+        w: (EXTRA_WORD, numbers[w + "_"])
+        for w in ("min", "max", "isqrt", "peek", "poke")
+    }
+    named |= {w: (EXTRA_WORD, wide_numbers[n]) for w, n in WIDE_WORDS.items()}
+    named[BORROW] = EXTRA_WORD, end
+    called = (f"{spelled(w)}, {t}, {n}" for w, (t, n) in named.items())
     return [
-        listed("signatures", [*signatures, 0]),
+        listed("signatures", [*rows, *others, 0]),
+        listed("wide_signatures", [*wide_rows, 0]),
         f"table known_fractions = {', '.join(known)}, 0\n",
         f"table known_calls = {', '.join(called)}, 0\n",
         listed("calls", sum(pairs[many:], ()) + (0,)),
         listed("last_calls", sum(pairs[half:many], ()) + (0,)),
         listed("first_calls", sum(pairs[:half], ()) + (0,)),
+        listed("wide_calls", sum(wide_pairs[:wide_half], ()) + (0,)),
+        listed("more_wide_calls", sum(wide_pairs[wide_half:], ()) + (0,)),
         f"const p_rare = {rare}\n",
         f"const p_fractions = {last}\n",
         f"const p_own_fractions = {last + len(FRACTIONS)}\n",
         f"const p_end = {FIRST + len(numbers)}\n",
+        f"const p_borrow = {end}\n",
         f"const own_parameter = {own_parameter}\n",
-        f"const first_parameter = {count}\n",
-        *constants(numbers),
-        stored("rare", joined(range(rare, last))),
-        stored("library", joined(range(FIRST, rare))),
-        stored("fraction", joined(range(last, FIRST + len(numbers)))),
+        f"const first_parameter = {own_parameter + count}\n",
+        *constants(numbers | {name: wide_numbers[name] for name in WIDE}),
+        stored("rare", joined(parts, range(rare, last))),
+        stored("library", small, 136),
+        stored("fraction", joined(parts, range(last, FIRST + len(numbers))), 208),
     ]
+
+
+def spelled(word):
+    """A word with its length for a table, where an underscore has no place in a text."""
+    letters = ", 127, ".join(f'"{part.upper()}"' for part in word.split("_") if part)
+    return f"{len(word)}, {letters}"
 
 
 def constants(numbers):
@@ -506,13 +563,50 @@ def compiled(text, numbers):
     return {n: row for n, row in found.items() if n >= FIRST}, calls
 
 
-def stored(name, data):
-    """Tables with this data, and a procedure that reads them."""
+def shortened(data, first):
+    """The data with one number for two that often follow each other, and these pairs.
+
+    The numbers from FIRST on stand for pairs, whose own numbers may do so too. Behind 255
+    a number stands for itself.
+    """
+    rows = [(255, n) if n >= first else (n,) for n in data]
+    pairs = []
+    while first + len(pairs) < 255:
+        count, last = Counter(), None
+        for pair in pairwise(rows):
+            # Three equal numbers have the pair only once.
+            last = None if pair == last or 2 in map(len, pair) else pair
+            if last:
+                count[pair] += 1
+        ((a,), (b,)), times = count.most_common(1)[0]
+        if times < 4:
+            break
+        new = []
+        for row in rows:
+            if row == (b,) and new and new[-1] == (a,):
+                new[-1] = (first + len(pairs),)
+            else:
+                new.append(row)
+        rows = new
+        pairs.append((a, b))
+    return bytes(chain.from_iterable(rows)), pairs
+
+
+def stored(name, data, first=None):
+    """Tables with this data, and a procedure that reads them. With FIRST the data is
+    shorter, and two more tables have the pairs."""
+    pairs = []
+    if first:
+        data, pairs = shortened(data, first)
     parts = [data[i : i + 224] for i in range(0, len(data), 224)]
     rows = [
         f"table {name}_{i} = {', '.join(map(str, part))}\n"
         for i, part in enumerate(parts, 1)
     ]
+    for side, numbers in zip(("left", "right"), zip(*pairs)):
+        rows.append(f"table {name}_{side} = {', '.join(map(str, numbers))}\n")
+    if first:
+        rows.append(f"const {name}_pair = {first}\n")
     reads = [f"return {name}_{i}[spot]\n" for i in range(1, len(parts) + 1)]
     chosen = [
         f"    if part == {i}\n        {read}    end\n"
@@ -533,7 +627,8 @@ def renew():
             end = f"proc in_{name[:-2]}"
             old = rf"(?s){old[:-4]}.*?\n{end}\(\): byte\n.*?\nend\n"
         text, found = re.subn(old, lambda _: new, text)  # noqa: B023
-        if found != 1:
+        # More than one segment may know a constant.
+        if not found:
             raise ValueError(f"compiler.fast has no place for {name}")
     path.write_text(text)
 
@@ -567,6 +662,9 @@ def compile_and_run(text, seed=1, execute=True, by=1, kib=KIB):
         if execute:
             actions += ["reset", "run", f"ram={ram}", f"program={program}"]
         stops = machine(*actions)
+        if stops[1].shown.startswith("?"):
+            # A later segment is wrong, and the ones before it have been recorded.
+            raise Error(stops[1].shown)
         if stops[1].why != "stop" or stops[1].shown != "OK":
             raise ValueError(f"the compiler stopped: {stops[1]}")
         result = dict(stops=stops, tape=made.read_bytes(), left=left.read_bytes())

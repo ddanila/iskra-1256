@@ -996,6 +996,171 @@ def chain(size):
     return [first] + [f"proc p{i}(a)\np{i - 1}(a)\nend\n" for i in range(1, size)]
 
 
+class Wide:
+    """A random program with LONG, FIXED and DECIMAL, for the Python compiler to check.
+
+    An expression keeps to one type. Conversions and comparisons lead to the others.
+    """
+
+    TYPES = "long", "fixed", "decimal", "word", "integer", "byte"
+
+    # What the last lines return about a value of each type
+    SUMS = {
+        "long": "word({0}) + word({0} shr 16) * 7",
+        "fixed": "word(mulwide({0}, 1.0) shr 12)",
+        "decimal": "word({0} mod 65521) + digit({0}, 13)",
+        "word": "{0}",
+        "integer": "word({0})",
+        "byte": "word({0})",
+    }
+
+    def __init__(self, seed):
+        self.random = random.Random(seed)
+        self.lines, self.count, self.procs, self.scope = [], 0, [], []
+        pick = self.random.choice
+        self.arrays = ["decimal rows[10]"] * (self.random.random() < 0.4)
+        self.lines += self.arrays
+        for kind in self.TYPES:
+            self.declare(self.number, kind)
+        self.shared = list(self.scope)
+        for _ in range(self.random.randint(0, 2)):
+            name = self.name("p")
+            kinds = [pick(self.TYPES) for _ in range(self.random.randint(1, 3))]
+            gives = pick(self.TYPES)
+            own = [(self.name(), kind) for kind in kinds]
+            row = ", ".join(f"{x}: {kind}" for x, kind in own)
+            self.lines.append(f"proc {name}({row}): {gives}")
+            self.scope = self.shared + own
+            self.block(self.random.randint(1, 3))
+            self.lines += [f"return {self.value(gives)}", "end"]
+            self.procs.append((name, kinds, gives))
+        self.scope = list(self.shared)
+        self.lines.append("proc main(): byte")
+        if self.arrays:
+            self.lines += ["for k = 0 to 9", "rows[k] = decimal(k) * 98765", "end"]
+        self.block(self.random.randint(2, 5))
+        self.lines.append("word sum = 0")
+        for name, kind in self.scope:
+            self.lines.append(f"sum = sum * 3 + {self.SUMS[kind].format(name)}")
+        self.lines += ["return byte(sum) + byte(sum shr 8)", "end", ""]
+        self.text = "\n".join(self.lines)
+
+    def name(self, letter="v"):
+        self.count += 1
+        return f"{letter}{self.count}"
+
+    def number(self, kind):
+        pick, edge = self.random.choice, self.random.random() < 0.5
+        if kind == "long":
+            wide = self.random.randrange(-(2**31), 2**31)
+            return str(pick((0, 1, -1, 65536, 2**31 - 1, 1 - 2**31)) if edge else wide)
+        if kind == "fixed":
+            some = self.random.randrange(-7999, 8000) / 1000
+            return str(pick((0.5, -1.0, 7.5, 0.0, -7.75)) if edge else some)
+        if kind == "decimal":
+            some = self.random.randrange(10 ** self.random.randint(1, 16))
+            return str(pick((0, 1, 9, 10**15, 10**16 - 1)) if edge else some)
+        low, high = {"word": (0, 65535), "integer": (-32767, 32767), "byte": (0, 255)}[
+            kind
+        ]
+        return str(pick((low, high, 1)) if edge else self.random.randint(low, high))
+
+    def value(self, kind, depth=0):
+        """An expression of a type. The compilers check what only has numbers in it, so
+        there is a variable in each."""
+        pick, share = self.random.choice, self.random.random()
+        if depth > 1 or share < 0.25:
+            return pick([x for x, own in self.scope if own == kind])
+        a = self.value(kind, depth + 1)
+        b = self.number(kind) if pick((0, 1)) else self.value(kind, depth + 1)
+        if share < 0.35:
+            calls = [x for x in self.procs if x[2] == kind]
+            if calls:
+                name, kinds, _ = pick(calls)
+                return f"{name}({', '.join(self.value(x, depth + 1) for x in kinds)})"
+        if share < 0.5:
+            return self.converted(kind, depth + 1)
+        if share < 0.6:
+            return f"{pick(('min', 'max'))}({a}, {b})"
+        if kind == "decimal":
+            if self.arrays and share < 0.7:
+                return f"rows[{self.random.randrange(10)}]"
+            if share < 0.8:
+                return f"({a}) {pick(('/', 'mod'))} {pick((3, 10, 7777, 10**12))}"
+            return f"({a} {pick('+-*')} {b})"
+        if kind == "fixed":
+            if share < 0.7:
+                return f"({a}) / {pick(('0.5', '-3.25', '7.0'))}"
+            if share < 0.8:
+                return pick((f"abs({a})", f"-({a})", f"q12(mulwide({a}, {b}))"))
+            return f"({a} {pick('+-*')} {b})"
+        if share < 0.7:
+            return f"({a}) {pick(('/', 'mod'))} {pick((3, 10, 100, 127))}"
+        if share < 0.8 and kind in ("long", "integer"):
+            return pick((f"abs({a})", f"-({a})"))
+        if share < 0.87:
+            return f"(({a}) {pick(('shl', 'shr'))} {self.random.randrange(12)})"
+        return f"({a} {pick(('+', '-', '*', 'and', 'or', 'xor'))} {b})"
+
+    def converted(self, kind, depth):
+        others = {
+            "long": ("integer", "word", "byte", "fixed"),
+            "fixed": ("integer", "byte", "long"),
+            "decimal": ("word", "byte"),
+            "word": ("long", "byte", "decimal"),
+            "integer": ("long", "fixed", "byte"),
+            "byte": ("word", "long", "decimal"),
+        }
+        if kind == "byte" and self.random.random() < 0.3:
+            return f"digit({self.value('decimal', depth)}, {self.random.randrange(16)})"
+        if kind == "long" and self.random.random() < 0.2:
+            pair = (self.value("fixed", depth) for _ in "ab")
+            return f"mulwide({', '.join(pair)})"
+        return f"{kind}({self.value(self.random.choice(others[kind]), depth)})"
+
+    def condition(self):
+        kind = self.random.choice(self.TYPES)
+        sign = self.random.choice(("==", "!=", "<", "<=", ">", ">="))
+        one = f"{self.value(kind, 1)} {sign} {self.value(kind, 1)}"
+        if self.random.random() < 0.25:
+            one += f" {self.random.choice(('and', 'or'))} {self.condition()}"
+        return one
+
+    def declare(self, how, kind=None):
+        kind = kind or self.random.choice(self.TYPES)
+        value, name = how(kind), self.name()
+        self.lines.append(f"{kind} {name} = {value}")
+        self.scope.append((name, kind))
+
+    def block(self, size, depth=0):
+        for _ in range(size):
+            share, known = self.random.random(), len(self.scope)
+            if share < 0.2 and depth < 2:
+                self.lines.append(f"if {self.condition()}")
+                self.block(self.random.randint(1, 2), depth + 1)
+                del self.scope[known:]
+                if self.random.random() < 0.4:
+                    self.lines.append("else")
+                    self.block(1, depth + 1)
+                    del self.scope[known:]
+                self.lines.append("end")
+            elif share < 0.3 and depth < 2:
+                self.lines.append(f"for {self.name('i')} = 1 to 3")
+                self.block(self.random.randint(1, 2), depth + 1)
+                del self.scope[known:]
+                self.lines.append("end")
+            elif share < 0.45 and depth == 0:
+                self.declare(self.value)
+            elif share < 0.55 and self.arrays:
+                at = self.random.randrange(10)
+                sign = self.random.choice(("=", "+=", "*="))
+                self.lines.append(f"rows[{at}] {sign} {self.value('decimal')}")
+            elif self.scope:
+                name, kind = self.random.choice(self.scope)
+                sign = self.random.choice(("=", "=", "+=", "-=", "*="))
+                self.lines.append(f"{name} {sign} {self.value(kind)}")
+
+
 class Compiler(unittest.TestCase):
     def test_gcd(self):
         made = selfhost.compile_and_run(GCD)
@@ -1220,6 +1385,13 @@ class Compiler(unittest.TestCase):
             "spot.x = 2\nfor spot.y = 1 to 3\nspot.x *= spot.x\nend\nreturn spot.x - spot.y": 253,
             "record spot(z: sbyte)\nbyte x = 4\nspot.z = -1\nreturn spot.z + x": 3,
             "record one(p: page)\none.p = long\none.p[7] = 5\nreturn long[7]": 5,
+            # What a later argument has given waits while a word goes to its parameter.
+            "return wide(3, byte(wide(2, 5))) + wide(b, steps[byte(wide(1, 1))])": 75,
+            # The index of a large array may be a word, and the next line counts too.
+            "v = 1\nlong[v] = 9\nw = 0\nv = 700\nreturn v shr 8": 2,
+            # Numbers move by any number of places.
+            "w = 256 shl 4\nreturn w shr 8": 16,
+            "w = 0xEEE2 shr 4\nreturn byte(w)": 238,
             # The names of the library may have another use.
             "byte min = 4\nbyte peek = min\nreturn peek": 4,
             "poke(0x0FF0, a)\nw = 0x0FF0\nreturn peek(w) + peek(0x0FF0)": 144,
@@ -1382,6 +1554,101 @@ class Compiler(unittest.TestCase):
             for body, *results in pool.map(check, cases.items()):
                 with self.subTest(body):
                     self.assertEqual(results, results[:1] * 3)
+
+    def test_wide(self):
+        """What programs do with LONG, FIXED and DECIMAL"""
+        start = "long x = 70000\nlong y = -3\nfixed f = 1.5\nfixed g = -2.25\n"
+        start += "decimal d = 1234567890123456\ndecimal c = 7\n"
+        start += "byte b = 200\nword w = 50000\ninteger i = -300\n"
+        head = "decimal rows[10]\nlong total = 5\n"
+        head += "proc add(p: long, q: long): long\nreturn p + q\nend\n"
+        head += "proc half(p: fixed): fixed\nreturn p / 2.0\nend\n"
+        head += "proc sum(p: decimal, n: integer): decimal\nreturn p + 1\nend\n"
+        head += "proc last(n: byte, p: decimal): byte\nreturn digit(p, n)\nend\n"
+        cases = {
+            # A LONG has 32 bits and a sign.
+            "x = x * y\nreturn byte(x / -1000)": 210,
+            "x = x + b * w / 1000\nreturn byte(x - 69990)": 10010 & 255,
+            "return byte(x shr 10)": 68,
+            "x = y shl 20\nreturn byte(x shr 19) + 10": 4,
+            "return byte(x) + byte(x shr 16)": 113,
+            "x = i\nreturn byte(x / 100) + 10": 7,
+            "return byte(isqrt(x) + abs(y))": 264 + 3 - 256,
+            "return byte(add(x, add(y, 3)) / 1000)": 70,
+            "total += x\ntotal -= add(total, -5)\nreturn byte(total)": 5,
+            "return byte(max(y, 5) - min(y, -9))": 14,
+            "if x > w and y < 0\nreturn 1\nend\nreturn 2": 1,
+            "x = 2147483647\nx += 1\nreturn x < 0": 1,
+            "return byte(x mod 1000 + -y)": 3,
+            # A FIXED counts in units of 1/4096.
+            "return integer(f * 4.0) + integer(-g * 2.0)": 10,
+            "return integer(f / 0.25) + integer(g)": 4,
+            "return integer(half(f + half(g)) * 7.0)": 1,
+            "f = -(f / g) * 3.0\nreturn integer(f * 4.0)": 7,
+            "f = -0.5 - g\nreturn integer(f * 4.0)": 7,
+            "x = mulwide(f, g)\nreturn integer(q12(x) * -2.0)": 6,
+            "return f > g and abs(g) == 2.25": 1,
+            "return byte(long(fixed(b - 196))) + integer(f)": 5,
+            # A DECIMAL has 16 digits.
+            "return digit(d, 0) * 10 + digit(d, b - 185)": 61,
+            "d = d * 9 + 9\nreturn digit(d, 0) + digit(d, 15) * 10": 13,
+            "d = 9999999999999999\nd += 1\nreturn d == 0": 1,
+            "c = c - 8\nreturn digit(c, 15)": 9,
+            "return add_carry(d, d) + sub_borrow(c, d) * 2": 2,
+            "return byte(d mod 100) + byte(d / 100000000000000)": 56 + 12,
+            "return last(0, decimal(b shl 7)) + last(3, max(c, 3456))": 3,
+            "rows[c == 7] = d\nrows[3] = rows[1] / 10\nrows[3] += 7\n"
+            "return digit(rows[3], 0)": 2,
+            # What waits in RAM belongs to the call, whatever stands around it.
+            "b -= byte(sum(sum(c, 2), 3))\nreturn b": 191,
+            "return byte(max(sum(decimal(b), 1), 9)) + last(b - 200, d)": 207,
+            "return byte(add(byte(c), long(byte(d mod 100)) * 2))": 119,
+        }
+        self.check_results(head, start, cases)
+
+    def test_random_wide(self):
+        """Programs with LONG, FIXED and DECIMAL do the same with the Python compiler."""
+
+        def check(seed):
+            text = Wide(seed).text
+            try:
+                wanted = on_host(text)
+            except ValueError as error:
+                # Its code or its variables may be too many, and some overflow.
+                self.assertRegex(
+                    str(error), "exceeds 16|zero exh|jumps to itself", text
+                )
+                return False
+            try:
+                made = selfhost.compile_and_run(text, seed)
+            except selfhost.Error as error:
+                self.assertEqual(error.code, 2, text)
+                return False
+            self.assertEqual(made["result"], wanted, text)
+            return True
+
+        selfhost.generation(1)
+        with ThreadPoolExecutor(6) as pool:
+            done = list(pool.map(check, range(150)))
+        self.assertGreater(sum(done), 90)
+
+    def test_wide_examples(self):
+        """The examples with these types, which MAIN calls here with some numbers"""
+        folder = selfhost.HERE / "projects"
+        grid = "byte s = 0\nfor i = 0 to 255\ns = s * 3 + top[i] + bottom[i] * 5\nend\n"
+        ends = {
+            "signed": "return byte(run(-32768, 32767) shr 8)\n",
+            "fixed": "return byte(integer(run(-1.25, 0.5) * 4.0))\n",
+            "decimal": "return digit(run(9007199254740993, 7), 3)\n",
+            "mandelbrot": f"run()\n{grid}return s\n",
+        }
+        for name, end in ends.items():
+            with self.subTest(name):
+                text = (folder / f"{name}.fast").read_text()
+                text = text.replace("proc main(", "proc run(")
+                text = f"{text}{START}{end}end\n"
+                made = selfhost.compile_and_run(text)
+                self.assertEqual(made["result"], on_host(text))
 
     def test_signs(self):
         """What programs do with BOOL, SBYTE, INTEGER and numbers below 0"""
@@ -1591,6 +1858,17 @@ class Compiler(unittest.TestCase):
             "bool d = true\nd += 1": (7, 15),
             "bool d[4]": 1,
             "sbyte d[4]": 1,
+            "long l = 5000000000": 3,
+            "long l[4]": 1,
+            "fixed x = 8.5": 3,
+            "fixed x = a": 7,
+            "decimal d = 12345678901234567": 3,
+            "decimal d = a": 7,
+            "decimal d = 5\nd = -d": (7, 15),
+            "decimal d = 5\nd = d and 3": (7, 15),
+            "decimal d = 5\nlong l = d": (7, 15),
+            "fixed x = 1.5\nx = x or 1": (7, 15),
+            "fixed x = 1.5\nlong l = x": (7, 15),
         }
         larger = {
             "byte while = 2": 12,
@@ -1713,7 +1991,7 @@ class Compiler(unittest.TestCase):
             selfhost.compile_and_run(text.format(1000 * "a80 -= a81\n"), execute=False)
         with self.assertRaisesRegex(selfhost.Error, "4 "):
             selfhost.compile_and_run(
-                START + "byte a = 1\n" + 3000 * "a = 1\n", execute=False, kib=16
+                START + "byte a = 1\n" + 5000 * "a = 1\n", execute=False, kib=16
             )
 
     def test_text_places(self):

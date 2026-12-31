@@ -455,18 +455,7 @@ class Expressions:
         ):
             return self.string_op(name, args)
         if name == "digit" and len(args) == 2:
-            index = args[1]
-            if not isinstance(index, int) or not 0 <= index < 16:
-                raise ValueError("digit index must be a constant in 0..15")
-            value = self.decimal_operand(args[0])[index // 2]
-            d = self.scratch()
-            self.emit(
-                *self.load(value),
-                "ST A7",
-                ("ADD.H" if index % 2 else "ADD.L") + " A7",
-                "ST " + d[0],
-            )
-            return "byte", d
+            return "byte", self.digit(*args)
         if name == "q12" and len(args) == 1:
             t, v = self.value(args[0])
             if t != "long":

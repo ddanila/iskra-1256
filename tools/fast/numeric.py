@@ -7,6 +7,7 @@ SIGNED = ("sbyte", "integer", "long", "fixed")
 CASTS = SIGNED + ("byte", "word")
 BUILTINS = ("abs", "min", "max", "isqrt", "mulwide")
 SCALE = 4096
+STEPS = ("+", "-", "*", "/", "mod", "and", "or", "xor", "shl", "shr", "neg")
 
 
 def encode(t, n):
@@ -103,6 +104,8 @@ class Numeric:
             if name == "mulwide":
                 return "long"
             if name in ("min", "max") and len(e) == 4:
+                if "decimal" in map(self.hint, e[2:]):
+                    return "decimal"
                 return self.numeric_type(e[2:]) or self.hint(e[2])
             if name in BUILTINS and len(e) > 2:
                 return self.hint(e[2])
@@ -122,6 +125,8 @@ class Numeric:
 
     def numeric_type(self, e, context=None):
         hints = [self.hint(x) for x in e]
+        if "decimal" in hints:
+            return None
         signed = [t for t in hints if t in SIGNED]
         if context in SIGNED:
             signed.append(context)
@@ -186,6 +191,10 @@ class Numeric:
         n = self.constant(e)
         if n is not None:
             return literal(encode(t, n), width(t))
+        if t in ("long", "fixed") and e[0] in STEPS and self.hint(e) != t:
+            # Numbers alone take the type of what they belong to.
+            d = self.scratch(width(t))
+            return self.value(e, (t, d))[1]
         src, v = self.value(e)
         return self.convert(src, v, t)
 
@@ -367,6 +376,8 @@ class Numeric:
             t = self.numeric_type(args)
             if t:
                 a, b = self.pair(*args, t)
+            elif "decimal" in map(self.hint, args):
+                t, (a, b) = "decimal", self.decimal_pair(*args)
             else:
                 t, a = self.value(args[0])
                 a = self.preserve(a, args[1])

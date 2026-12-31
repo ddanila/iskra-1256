@@ -96,7 +96,7 @@ build the first copy. `make fast-self` repeats the whole chain in simulation and
 compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
 Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 64. The
-compiler has ten [segments](fast.md#segments), as it is longer than the card. The
+compiler has twelve [segments](fast.md#segments), as it is longer than the card. The
 programs that it makes run with 4 KiB unless their arrays need more.
 
 1. The Iskra starts cold with a cassette that holds the
@@ -109,19 +109,24 @@ programs that it makes run with 4 KiB unless their arrays need more.
    of an expression behind their operands. Then it winds the tape to the third segment, and
    the monitor loads that one.
 4. The third segment moves the tokens to the end of RAM and writes them from the beginning
-   again, as the fourth and the sixth do. It [turns all work with fractions into
+   again, as the next three and the eighth do. It [turns all work with fractions into
    calls](#how-fractions-become-calls). A program without them passes unchanged.
-5. The fourth segment checks types and arguments, gives the variables their cells and turns
+5. The fourth segment finds the type of each value in a program with `long`, `fixed` or
+   `decimal`, and the fifth one [turns their work into calls](#how-long-and-decimal-wait).
+   Other programs skip both.
+6. The sixth segment checks types and arguments, gives the variables their cells and turns
    statements for the screen into calls of the library.
-6. The fifth segment finds the [words that need only a byte](#words-that-need-only-a-byte).
-7. The sixth segment [settles each expression](#how-an-expression-is-settled). A `for` loop
+7. The seventh segment finds the [words that need only a byte](#words-that-need-only-a-byte),
+   and the eighth one [settles each expression](#how-an-expression-is-settled). A `for` loop
    becomes an `if` and a `repeat`.
-8. The seventh segment follows the calls. It refuses a program that nests more than 16 of
-   them and notes what each segment of the program uses of the library. The eighth one adds
-   the procedures for fractions and the ninth one the others.
-9. The tenth segment makes the code. It repeats each procedure until its
+8. The ninth segment follows the calls. It refuses a program that nests more than 16 of
+   them and notes what each segment of the program uses of the library. The tenth one adds
+   the procedures for fractions and the eleventh one the others.
+9. The twelfth segment makes the code. It repeats each procedure until its
    [addresses stay](#what-it-takes), and the program until its calls do. This needs no tape,
-   so a wrong program is found before anything is recorded.
+   so a wrong program is found before anything is recorded. Of a program with segments it
+   makes and records one after the other. All errors but too much code (`?2` and `?4`) are
+   still found before the first of them.
 10. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
     blank one and press any key but `N`. Another round records the program, rewinds and
     shows `OK`. СБРОС starts the monitor, which loads the new program.
@@ -182,9 +187,12 @@ machine code. Each shows the same screens as the program that was typed.
   `table steps: sbyte = -1, 1`. A `const` is one number. All elements of an array may begin with one number, as in `byte data[256] = 32`.
 * `record point(x: byte, y: word)` declares two variables, `point.x` and `point.y`. The name
   of a field has up to 14 letters.
+* [`long`, `fixed` and `decimal`](fast.md#signed-and-fixed-point-arithmetic) with `mulwide`,
+  `q12`, `digit`, `add_carry` and `sub_borrow`, and `decimal data[32]`. A program has either these types or fractions.
 * A `string` with `append`, `length` and `clear_string`. `text[0]` is one of its characters.
 * Procedures take and return any of these types, but return no page. A parameter without a
-  type is a word. One that gives a result has to stand before its calls. One that gives none
+  type is a word. One that gives a result, or takes a `long`, `fixed` or `decimal`, has to
+  stand before its calls. One that gives none
   may come later, and then its parameters are words. `main` comes last and has no parameters.
 * `print`, `write`, `put`, `at`, `input`, `key`, `poll` and `wait` do
   [what they do in FAST Interactive](interactive.md), and so does `random(n)`.
@@ -209,8 +217,7 @@ machine code. Each shows the same screens as the program that was typed.
 * `segment` splits a program that is longer than the card.
 * `io(command)`, `xchg(output)` and `poll()` drive the devices.
 
-These are missing: `long`, `fixed` and `decimal` with `mulwide`, imports and
-assembly.
+These are missing: imports and assembly.
 
 The processor has no instruction for a product, a shift or the bits of two variables, and
 the screen and the keyboard need several each. Procedures of a
@@ -249,14 +256,16 @@ letters count as small ones. The global variables and those of one procedure may
 together, where a word counts twice. A segment has room for 151 procedures, 12 arrays and 19
 tables, and a program for 83 fractions outside arrays. A name takes its length and 5 bytes
 more at the end of RAM. Blocks may be 16 deep, where a `for` counts twice and each `else if`
-once more. With 8 KiB of data RAM the source may have about 350 short statements like `a +=
+once more. With 8 KiB of data RAM the source may have about 420 short statements like `a +=
 1`.
 
 An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and the
-line. Code 2 stands for a statement with more than 253 bytes of code, 4 also for a program
-that is too long, 6 also for a missing `return` or a wrong number of arguments, 8 also for
+line. Code 2 stands for a statement with more than 253 bytes of code. A step with a `long`
+or `decimal` is a call or two, so a long line with them gets there first. Two lines are the
+way out. Code 4 stands also for a program that is too long, 6 also for a missing `return` or a wrong number of arguments, 8 also for
 more than 16 nested calls, 12 also for a name that is a word of the language, and 16 for a
-tape without a source or one that ends before the source does. An index that turns out to be
+tape without a source or one that ends before the source does. A program with a `decimal`
+and a fraction, or with too many variables of four and eight bytes, gives 13. An index that turns out to be
 outside a string or an array of several pages stops the program, and so does a division by
 zero.
 
@@ -284,10 +293,34 @@ code, unless it belongs to a segment behind the first one or to a procedure.
 A [wrong operation](fast.md#fractions) such as a division by zero leaves a mark in page zero,
 and the program stops when the value is about to leave F.
 
+### How LONG and DECIMAL wait
+
+A `fixed` is a word with a sign, so sums and comparisons of them need nothing new. A `long`
+takes four bytes and a `decimal` eight. Their values wait in one page of RAM, the last one on
+top, two bytes for each step of the way. The fifth segment writes calls that put a value
+there and calls that replace the last two by a result:
+
+| FAST | Calls |
+|---|---|
+| `x = y + 1` with `long` | Put `y` there and 1, add, take the sum to `x` |
+| `n = byte(x * y)` | Put both there, multiply, and one more call takes the result and gives its lower word |
+| `f(x, n)` | `x` goes there and so does `n`. The procedure takes them to its parameters when it begins |
+
+The [procedures](../examples/fast/self/wide.fast) are FAST with a little
+[machine code](../examples/fast/self/wide.asm) for the decimal instructions, and a program
+gets those that it uses. They are shorter and slower than what the [Python
+compiler](fast.md#signed-and-fixed-point-arithmetic) writes into each line:
+
+| One step | Time |
+|---|---:|
+| `long`: `x + y`, `x * y`, `x / y` | 0.8, 10 and 24 ms |
+| `fixed`: `x * y`, `x / y` | 5 and 4 ms |
+| `decimal`: `x + y`, `x * y`, `x / y` | 2, 50 and 28 ms |
+
 ### Words that need only a byte
 
 FAST Interactive has only words, and most of them never pass 255. The processor needs two or
-three times as many instructions for a word, so the fifth segment looks for those that a
+three times as many instructions for a word, so the seventh segment looks for those that a
 byte is enough for:
 
 1. It goes over the program once and notes the place of each assignment and each `for` loop
@@ -312,7 +345,7 @@ stays a word, since the segment does not follow conditions.
 
 ### How an expression is settled
 
-The sixth segment gives each token of an expression a row of facts, and works on the rows
+The eighth segment gives each token of an expression a row of facts, and works on the rows
 in three steps.
 
 1. From the front it works out the greatest value of each part and whether it may be below 0.
@@ -353,9 +386,10 @@ which round differently.
 A zero byte ends the source on tape, and more zeros fill the zone.
 
 While the source is read, tokens fill RAM from one end and names from the other. An argument,
-the end of its call and the end of the line often follow each other, so they share one byte
-until the next segment. When the compiler reads itself, 6 KB stay free between tokens and
-names.
+the end of its call and the end of the line often follow each other, and most lines begin
+with one of five tokens. So such neighbours share a byte until the next segment. When the
+compiler reads itself, 1.4 KB stay free between tokens and names. Its own tables for the
+library are packed in the same way.
 
 The first 13 global variables have cells from the first one up, most of them registers. The
 next cells belong to the procedures. Two procedures share them if neither runs while the
@@ -364,25 +398,26 @@ those that segments share come to the same place in each. A jump takes two bytes
 page and three to another one. At first all jumps count as short ones. When a jump leaves
 its page or a statement runs over the end of one, the compiler notes that and repeats the
 procedure from its beginning. The library comes first, so most calls know their address the
-first time, and two passes over a program are the rule. The letters of a name give one of 64
+first time. One pass settles a procedure unless it calls one further on or an address has
+moved, and one more records the program. Only one segment has its labels in RAM at a time. The letters of a name give one of 64
 numbers. The last name with each number is known, and leads to the one before. The last argument of a call
 goes over in ACC, so that the procedure stores it once for all its callers. In `f(a, g(b))`
 the call of `g` comes between the arguments of `f`. If `g` may lead to `f` again, which the
-seventh segment knows, `a` waits in a cell of the caller until `g` is done.
+ninth segment knows, `a` waits in a cell of the caller until `g` is done.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 250.6 KB |
-| Segments by the Python compiler | 1,551, 7,588, 6,414, 7,123, 2,306, 7,661, 4,234, 4,750, 3,471 and 8,087 bytes |
-| Segments by the Iskra | 2,072, 7,369, 5,564, 7,162, 2,779, 7,786, 5,083, 5,430, 4,151 and 8,133 bytes |
-| Data RAM written | 65,300 bytes |
+| Source | 320.6 KB |
+| Segments by the Python compiler | 1,644, 8,063, 6,892, 7,870, 7,302, 7,461, 2,434, 7,775, 4,346, 4,430, 4,375 and 8,068 bytes |
+| Segments by the Iskra | 2,340, 7,719, 5,881, 6,790, 6,897, 7,412, 2,907, 8,056, 5,309, 5,322, 5,324 and 8,154 bytes |
+| Data RAM written | 65,303 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 267 s of processor time |
-| Zones read and recorded | 1,433 and 231 |
+| From power-on to `OK` | 347 s of processor time |
+| Zones read and recorded | 1,855 and 298 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
-35 minutes.
+47 minutes.
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
 language, with two generations of the compiler and with the Python compiler. They check
