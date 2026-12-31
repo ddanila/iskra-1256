@@ -23,31 +23,27 @@ To test a development core, set `CORE` to the directory containing `p6.c`.
 
 ## Continuous integration
 
-The [workflows](../.github/workflows/) select checks by changed path.
-A Markdown change runs the documentation checks. Executable ISA sources
-also trigger the ISA audit. Other changes run lint and `make test-fast`.
-The [routing checks](../.github/check_routes.py) exercise representative
-push and pull request paths with PyYAML.
+On pushes to main and pull requests, Markdown changes run
+`make docs-check research-check`. Changes to other files run lint,
+the [workflow routing check](../.github/check_routes.py) and
+`make -j6 test-fast research-proof`. A mixed change runs both jobs.
+A newer push to the same ref cancels the previous automatic run.
 
-| When | Checks to reproduce locally |
+Use **Actions → Run workflow** for deeper checks. There are no scheduled
+runs. Choose the [workflow](../.github/workflows/) for the claim you
+want to verify before publishing.
+
+| Manual workflow | What to run locally |
 |---|---|
-| Trainer inputs or tools | `make trainer-diff-smoke firmware-cassette-smoke` |
-| Tape or display | `make p12-fidelity-test bosgi-timing-test factory-scan-test` |
-| CPU and proof inputs | `make equivalence-ci quorum-ci rtl-formal-ci` with the [prebuilt tools](../formal/equivalence/README.md#reproduce) |
-| ISA | `make isa isa-audit-report` |
-| Nightly | `make test`, `make test-sanitize`, `make trainer-diff firmware-cassette-verify`, `make bosgi-timing-report cassette-physical-test` and the full standalone equivalence report |
+| Documentation | `make docs-test` for executable examples and manual tests |
+| Native and HDL regression | `make test` and `make test-sanitize`, plus display, tape and control flow checks. Select **compiler** for [self-compilation on RTL](unharvard.md#what-it-takes). |
+| Trainer verification | `make trainer-diff-smoke firmware-cassette-smoke`. Select **extended** for cassette replay, corpus search and timing checks. |
+| Iskra peripheral checks | `make p12-fidelity-test bosgi-timing-test factory-scan-test`. Select **extended** for synthetic tape replay or **archive** for recorded WAVs. |
+| Iskra equivalence, three-way verification and RTL assertions | `make equivalence-ci quorum-ci rtl-formal-ci` with the [prebuilt tools](../formal/equivalence/README.md#reproduce). Equivalence and RTL assertions offer **extended** proofs. |
+| Iskra ISA | `make isa isa-audit-report` or select **exhaustive** for `make isa-audit-all`. |
 
-On Saturdays the regression also checks selectors and control flow.
-On Mondays the trainer searches an additional corpus, checks it with
-the fixed deck and exercises timing. Manual trainer verification includes
-this search. Manual peripheral verification uses synthetic tapes unless
-you select **archive** to download and check the WAV transfers.
-
-The trainer smoke reports are `build/trainer-coverage/smoke.json` and
-`build/firmware-cassette/p12-smoke.json`. Full comparisons keep their
-own filenames. Job summaries identify skipped steps and failed proof
-cases. Download the evidence within seven days. Only push and pull
-request runs supersede earlier runs for the same workflow and ref.
+Job summaries identify skipped steps and failed proof cases. Download
+the evidence within seven days.
 
 ## Strict circuit experiments
 

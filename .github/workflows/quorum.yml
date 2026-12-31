@@ -1,39 +1,9 @@
 name: Iskra three-way verification
 on:
-  push:
-    branches: [main]
-    paths: &inputs
-      - '.github/summary.py'
-      - '.github/workflows/quorum.yml'
-      - 'Makefile'
-      - 'mk/formal.mk'
-      - 'mk/media.mk'
-      - 'mk/native.mk'
-      - 'formal/quorum/**'
-      - 'formal/rattle/**'
-      - 'cosim/quorum*'
-      - 'cosim/equivalence_flow.c'
-      - 'cosim/rattle.c'
-      - 'tools/quorum*.py'
-      - 'tools/equivalence*.py'
-      - 'tools/rattle.py'
-      - 'tools/cpu_diff.py'
-      - 'tests/test_quorum.py'
-      - 'third_party/dac-emulation'
-      - 'rtl/**'
-      - '!rtl/p12.sv'
-      - '!rtl/scanout.sv'
-      - '!rtl/bosgi.sv'
-      - '!**.md'
-  pull_request:
-    paths: *inputs
   workflow_dispatch:
 
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   quorum:
     runs-on: ubuntu-24.04

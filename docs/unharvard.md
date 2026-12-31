@@ -397,8 +397,8 @@ divides the way. The functional processor writes out the data RAM and the casset
 and the RTL CPU goes from every start to the next, all of them side by side. Each stretch
 must take the same instructions and leave the same RAM, cassette and place of the tape as
 the next one begins with. Nothing passes the registers on, so this also shows that no
-segment depends on them. This takes a quarter of an hour, and the [weekly
-checks](../.github/workflows/regression.yml) repeat it.
+segment depends on them. To repeat this on GitHub, select **compiler** when starting
+the [regression workflow](../.github/workflows/regression.yml).
 
 ## Monitor protocol
 

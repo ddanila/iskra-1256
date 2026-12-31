@@ -7,14 +7,16 @@ on:
   pull_request:
     paths-ignore: *prose
   workflow_dispatch:
-  schedule:
-    - cron: '25 1 * * 0-5'
-    - cron: '25 1 * * 6'
+    inputs:
+      compiler:
+        description: Also compile the compiler on the Verilog model
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   regression:
@@ -32,8 +34,8 @@ jobs:
           node-version: 24
       - id: fast_checks
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y iverilog yosys python3-yaml
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends iverilog yosys python3-yaml
           pipx install ruff==0.17.7
           /usr/bin/python3 .github/check_routes.py
           make doctor lint
@@ -41,13 +43,13 @@ jobs:
           yosys -V
           make -j"$(nproc)" -Otarget test-fast research-proof
       - id: full_regression
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           python3 -m pip install chess==2.1.0
           make -j"$(nproc)" -Otarget test bosgi-timing-report SCAN_FULL=1 TRAINER_SIM=iverilog CIRCUIT_JOBS=2
           make cassette-physical-test CIRCUIT_JOBS=2
-      - id: weekly_research
-        if: github.event.schedule == '25 1 * * 6' || github.event_name == 'workflow_dispatch'
+      - id: extended_research
+        if: github.event_name == 'workflow_dispatch'
         run: make research-selectors trainer-symbolic-smoke branch-controls-verify trainer-relocation-verify trainer-control-flow-verify CIRCUIT_JOBS=2
       - name: Summarize checks
         if: always() && env.CI_STARTED != ''
@@ -56,7 +58,7 @@ jobs:
           CI_RESULT: ${{ job.status }}
         run: python3 .github/summary.py
   sanitizers:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -73,8 +75,8 @@ jobs:
           node-version: 24
       - id: sanitizers
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y iverilog yosys
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends iverilog yosys
           yosys -V
           python3 -m pip install chess==2.1.0
           make -j"$(nproc)" -Otarget test-sanitize TRAINER_SIM=iverilog CIRCUIT_JOBS=2
@@ -86,7 +88,7 @@ jobs:
         run: python3 .github/summary.py
   compiler:
     # The compiler on the Iskra compiles itself on the Verilog model.
-    if: github.event.schedule == '25 1 * * 6' || github.event_name == 'workflow_dispatch'
+    if: inputs.compiler
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -101,8 +103,8 @@ jobs:
           node-version: 24
       - id: compiler_on_rtl
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y verilator
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends verilator
           make fast-self-rtl
       - name: Summarize checks
         if: always() && env.CI_STARTED != ''

@@ -23,3 +23,10 @@ book-export: book
 	$(PYTHON) -m tools.book edition "$(BOOK_DEST)"
 	mkdir -p "$(BOOK_DEST)"
 	cp build/book/iskra-p7-ru.html build/book/iskra-p7-ru.pdf build/book/iskra-p7-card-ru.pdf "$(BOOK_DEST)/"
+
+# The layout lessons compare the reference machine and the circuit.
+.PHONY: docs-test
+docs-test: functional trainer asm-test book-check book-test book-translation circuit-library-tools
+	set -e; for suite in book docs_check research_status behavior isa_manual; do \
+		$(PYTHON) -m unittest discover -s tests -p "test_$$suite.py"; \
+	done

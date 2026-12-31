@@ -3,24 +3,15 @@ on:
   push:
     branches: [main]
     paths: &inputs
-      - '.github/summary.py'
       - '**.md'
       - '.github/workflows/docs.yml'
-      - 'book/**'
-      - 'isa/templates/**'
-      - 'mk/book.mk'
-      - 'tools/book*.py'
-      - 'tools/print_html.py'
-      - 'tests/test_book.py'
-      - 'tools/docs_check.py'
-      - 'tests/test_docs_check.py'
   pull_request:
     paths: *inputs
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   docs:
@@ -32,20 +23,16 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           node-version: 24
       - id: sources
         run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
       - id: documentation
         run: make docs-check research-check
-      # The assembly guide, checklist and ISA front pages are test inputs.
       - id: examples
-        run: make functional trainer asm-test book-check book-test book-translation
-      - id: manual_tests
-        run: |
-          for test in book docs_check research_status behavior isa_manual; do
-            python3 -m unittest discover -s tests -p "test_$test.py"
-          done
+        if: github.event_name == 'workflow_dispatch'
+        run: make -j2 docs-test
       - name: Summarize checks
         if: always() && env.CI_STARTED != ''
         env:

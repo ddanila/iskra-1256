@@ -1,55 +1,13 @@
 name: Trainer verification
 on:
-  push:
-    branches: [main]
-    paths: &inputs
-      - '.github/summary.py'
-      - '.github/workflows/trainer.yml'
-      - 'Makefile'
-      - 'mk/assembly.mk'
-      - 'mk/trainer.mk'
-      - 'mk/firmware.mk'
-      - 'mk/machine.mk'
-      - 'mk/native.mk'
-      - 'mk/formal.mk'
-      - 'third_party/dac-emulation'
-      - 'third_party/hardware'
-      - 'firmware/**'
-      - 'examples/trainer/**'
-      - 'tools/rom.py'
-      - 'tools/workloads.py'
-      - 'tools/p7.py'
-      - 'tools/native_build.py'
-      - 'tools/trainer*.py'
-      - 'tools/firmware*.py'
-      - 'tools/circuit*.py'
-      - 'tools/reading*.py'
-      - 'tools/dictionary.py'
-      - 'tools/console.py'
-      - 'tools/functional.py'
-      - 'tools/assembler.py'
-      - 'tools/isa_profile.py'
-      - 'tools/recovery*.py'
-      - 'cosim/*.h'
-      - 'cosim/terminal.c'
-      - 'cosim/library.c'
-      - 'cosim/trainer*'
-      - 'cosim/dictionary.c'
-      - 'tests/test_trainer*.py'
-      - 'tests/test_firmware*.py'
-      - 'tests/test_w2.py'
-      - '!**.md'
-  pull_request:
-    paths: *inputs
   workflow_dispatch:
-  schedule:
-    - cron: '17 3 * * 0,2-6'
-    - cron: '17 3 * * 1'
+    inputs:
+      extended:
+        type: boolean
+        description: Run cassette replay, corpus search and timing checks
+        default: false
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   trainer:
     runs-on: ubuntu-24.04
@@ -78,23 +36,19 @@ jobs:
         run: python3 -m unittest discover -s tests -p test_w2.py
       - id: smoke
         name: Trainer and cassette witnesses
-        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        if: ${{ !inputs.extended }}
         run: make trainer-diff-smoke firmware-cassette-smoke CIRCUIT_JOBS=2
-      # Weekly diff below includes the fixed deck and the new corpus.
-      - id: fixed_deck
-        if: github.event.schedule == '17 3 * * 0,2-6'
-        run: make trainer-diff CIRCUIT_JOBS=2
       - id: cassette_replay
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: inputs.extended
         run: make firmware-cassette-verify CIRCUIT_JOBS=2
-      - id: weekly_search
-        if: github.event.schedule == '17 3 * * 1' || github.event_name == 'workflow_dispatch'
+      - id: extended_search
+        if: inputs.extended
         run: |
           make trainer-manual-diff CIRCUIT_JOBS=2
           make trainer-search CIRCUIT_JOBS=2 TRAINER_SEED=${{ github.run_number }} TRAINER_COUNT=2000
           make trainer-diff CIRCUIT_JOBS=2 TRAINER_CORPUS=build/trainer-coverage/search.json
-      - id: weekly_timing
-        if: github.event.schedule == '17 3 * * 1' || github.event_name == 'workflow_dispatch'
+      - id: extended_timing
+        if: inputs.extended
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y iverilog

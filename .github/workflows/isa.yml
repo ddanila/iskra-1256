@@ -1,35 +1,5 @@
 name: Iskra ISA
 on:
-  push:
-    branches: [main]
-    paths: &inputs
-      - '.github/summary.py'
-      - '.github/workflows/isa.yml'
-      - 'Makefile'
-      - 'mk/isa.mk'
-      - 'mk/formal.mk'
-      - 'mk/rtl.mk'
-      - 'mk/native.mk'
-      - 'isa/**'
-      - 'tools/isa_*.py'
-      - 'tools/print_html.py'
-      - 'tools/assembler.py'
-      - 'tools/logic_manual.py'
-      - 'cosim/isa*'
-      - 'cosim/quorum_flow.sv'
-      - 'cosim/correction_check.sv'
-      - 'cosim/logic_flags.*'
-      - 'cosim/flag_timing.sv'
-      - 'rtl/**'
-      - '!rtl/p12.sv'
-      - '!rtl/scanout.sv'
-      - '!rtl/bosgi.sv'
-      - 'tools/quorum_flow.py'
-      - 'third_party/schematics'
-      - 'tests/test_isa_manual.py'
-      - 'third_party/dac-emulation'
-  pull_request:
-    paths: *inputs
   workflow_dispatch:
     inputs:
       exhaustive:
@@ -39,9 +9,6 @@ on:
 
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   manual:
     runs-on: ubuntu-24.04

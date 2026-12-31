@@ -1,38 +1,14 @@
 name: Iskra RTL assertions and equivalence
 on:
-  push:
-    branches: [main]
-    paths: &inputs
-      - '.github/summary.py'
-      - '.github/workflows/rtl-formal.yml'
-      - '.github/actions/z3/**'
-      - 'Makefile'
-      - 'mk/rtl.mk'
-      - 'mk/formal.mk'
-      - 'mk/native.mk'
-      - 'third_party/dac-emulation'
-      - 'rtl/**'
-      - '!rtl/p12.sv'
-      - '!rtl/scanout.sv'
-      - '!rtl/bosgi.sv'
-      - 'formal/rtl/**'
-      - 'tools/rtl_formal.py'
-      - 'tools/ram_proof.py'
-      - 'tests/test_rtl_formal.py'
-      - 'cosim/flag_timing.sv'
-      - 'cosim/decimal*.sv'
-      - 'cosim/expansion_check.sv'
-      - '!formal/rtl/peripheral.sv'
-      - '!**.md'
-  pull_request:
-    paths: *inputs
   workflow_dispatch:
+    inputs:
+      extended:
+        type: boolean
+        description: Run the full proof suite
+        default: false
 
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   rtl-formal:
     runs-on: ubuntu-24.04
@@ -53,7 +29,7 @@ jobs:
         name: Check RTL
         run: |
           python3 -m unittest discover -s tests -p test_rtl_formal.py
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+          if [[ "${{ inputs.extended }}" == true ]]; then
             make rtl-formal
           else
             make rtl-formal-ci

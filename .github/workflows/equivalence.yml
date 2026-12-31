@@ -1,55 +1,14 @@
 name: Iskra equivalence
 on:
-  push:
-    branches: [main]
-    paths: &inputs
-      - '.github/summary.py'
-      - '.github/workflows/equivalence.yml'
-      - '.github/actions/z3/**'
-      - 'Makefile'
-      - 'mk/formal.mk'
-      - 'mk/rtl.mk'
-      - 'mk/native.mk'
-      - 'formal/equivalence/**'
-      - 'formal/rtl/flow.sv'
-      - 'formal/rtl/lookup.sv'
-      - 'tools/rtl_formal.py'
-      - 'formal/rattle/**'
-      - 'cosim/equivalence*'
-      - 'cosim/rattle.c'
-      - 'cosim/logic_flags.*'
-      - 'cosim/flag_timing.sv'
-      - 'tools/equivalence*.py'
-      - 'tools/rattle.py'
-      - 'tests/test_equivalence.py'
-      - 'third_party/dac-emulation'
-      - 'rtl/alu.sv'
-      - 'rtl/control.sv'
-      - 'rtl/datapath.sv'
-      - 'rtl/decimal.sv'
-      - 'cosim/decimal_physical.sv'
-      - 'cosim/decimal_check.sv'
-      - 'cosim/decimal_timing_sat.sv'
-      - 'rtl/flags.sv'
-      - 'rtl/p6.sv'
-      - 'rtl/timing.sv'
-      - 'rtl/machine.sv'
-      - 'rtl/memory.sv'
-      - 'rtl/ram.sv'
-      - 'tools/isa_profile.py'
-      - 'tools/logic_manual.py'
-      - '!**.md'
-  pull_request:
-    paths: *inputs
-  schedule:
-    - cron: '10 2 * * *'
   workflow_dispatch:
+    inputs:
+      extended:
+        type: boolean
+        description: Include standalone mutation checks
+        default: false
 
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   equivalence:
     runs-on: ubuntu-24.04
@@ -98,7 +57,7 @@ jobs:
         working-directory: iskra
         run: |
           python3 -m unittest discover -s tests -p test_equivalence.py
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == schedule ]]; then
+          if [[ "${{ inputs.extended }}" == true ]]; then
             python3 -m tools.equivalence report --standalone --jobs 3
           else
             make equivalence-ci

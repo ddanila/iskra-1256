@@ -1,52 +1,17 @@
 name: Iskra peripheral checks
 on:
-  push:
-    branches: [main]
-    paths: &inputs
-      - '.github/summary.py'
-      - '.github/workflows/peripherals.yml'
-      - 'Makefile'
-      - 'mk/media.mk'
-      - 'mk/machine.mk'
-      - 'mk/native.mk'
-      - 'third_party/dac-emulation'
-      - 'third_party/hardware'
-      - 'rtl/p12.sv'
-      - 'rtl/bosgi.sv'
-      - 'rtl/scanout.sv'
-      - 'formal/rtl/peripheral.sv'
-      - 'cosim/p12*'
-      - 'cosim/physical.h'
-      - 'cosim/bosgi*'
-      - 'cosim/scanout*'
-      - 'cosim/terminal.c'
-      - 'tools/physical*.py'
-      - 'tools/scanout.py'
-      - 'tools/night.py'
-      - 'tools/console.py'
-      - 'tools/functional.py'
-      - 'tools/p7.py'
-      - 'tools/native_build.py'
-      - 'tools/assembler.py'
-      - 'cosim/realtime.c'
-      - 'tools/realtime.py'
-      - 'tools/compatibility.py'
-      - 'software/night.txt'
-      - 'software/factory-06.txt'
-      - 'firmware/p7.asm'
-  pull_request:
-    paths: *inputs
   workflow_dispatch:
     inputs:
+      extended:
+        type: boolean
+        description: Run extended display and cassette replay
+        default: false
       archive:
         type: boolean
         description: Fetch 909 MB of WAVs and replay the recorded tapes
         default: false
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   peripherals:
     runs-on: ubuntu-24.04
@@ -64,11 +29,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends iverilog yosys
       - id: tape_and_display
         name: Check both tape fills and display sweeps
-        if: github.event_name != 'workflow_dispatch'
+        if: ${{ !inputs.extended && !inputs.archive }}
         run: make -j2 p12-fidelity-test bosgi-timing-test factory-scan-test
       - id: extended_replay
         name: Extended display and cassette replay
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.extended || inputs.archive
         run: |
           if [[ "${{ inputs.archive }}" == true ]]; then
             (cd captures/cassettes && sha256sum -c SHA256SUMS)
