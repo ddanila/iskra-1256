@@ -158,6 +158,12 @@ const s_join = 25
 const s_sign = 26
 const s_joined = 28
 const s_takes = 27
+// Numbers that only variables of the library have stand here for tokens that often follow
+// each other: an argument and the end of its call, the end of a call and of the line, and
+// all three. An END and the end of its line are one anyway.
+const s_last = 216
+const s_done = 217
+const s_last_done = 218
 // The word of a type, or one that stands for no token
 const t_slt = 31
 const t_page = 51
@@ -535,7 +541,8 @@ byte negative = 0
 byte skipped = 0
 byte inside = 0
 byte ended = 0
-// The last token of an expression, if it is a call. The word behind it.
+// The last token of an expression, if it is a call or a part of an array, or T_END. The word
+// behind it.
 byte last = 0
 byte ender = 0
 // Conditions may jump at AND and OR.
@@ -1177,6 +1184,7 @@ proc close(): byte
             fail(1)
         end
         out(s_index_end)
+        last = 0
         return 1
     end
     if op == s_part_end
@@ -1191,12 +1199,12 @@ proc close(): byte
         fail(1)
     end
     if op == t_call
-        out(t_argument)
         if end_ == 44
+            out(t_argument)
             on += 1
             return 0
         end
-        out(t_call)
+        out(s_last)
         last = t_call
     end
     if end_ != 41
@@ -1328,7 +1336,7 @@ proc condition()
     conditional = 0
 end
 
-// Write the sign of an assignment, or 0 for = alone.
+// Write the sign of an assignment, or nothing for = alone.
 proc assignment()
     byte op = 0
     skip()
@@ -1344,13 +1352,9 @@ proc assignment()
         end
     end
     advance()
-    out(op)
-end
-
-proc set_variable(name: byte)
-    out2(t_set, name)
-    assignment()
-    expression(0)
+    if op != 0
+        out(op)
+    end
 end
 
 // The place of an element ends with a line of its own.
@@ -1411,7 +1415,8 @@ proc new_variable(type_: byte)
     out2(s_declare, type_)
     skip()
     if c == 61
-        set_variable(variable_ - 1)
+        advance()
+        expression(0)
     end
 end
 
@@ -1499,7 +1504,7 @@ proc new_fraction()
             end
         end
         out2(s_set_fraction, at_)
-        out2(fraction_page, 0)
+        out(fraction_page)
         expression(0)
     end
 end
@@ -1721,6 +1726,7 @@ proc say(what: byte)
         if c == 34
             out(t_text)
             letters()
+            last = 0
         else
             expression(0)
         end
@@ -1788,7 +1794,9 @@ proc statement()
             if name >= t_arrays
                 fail(7)
             end
-            set_variable(name)
+            out2(t_set, name)
+            assignment()
+            expression(0)
         end
     else if name == t_wide_constant
         byte type_ = words[kind + 2]
@@ -1836,6 +1844,8 @@ proc statement()
             if over() == 0
                 expression(0)
             end
+        else if name == t_end
+            last = t_end
         else if name < t_if or name > t_restart
             fail(1)
         end
@@ -1849,6 +1859,7 @@ proc read_line()
         end
         page from_p = tp
         byte from_i = ti
+        last = 0
         statement()
         ending()
         if tp == from_p and ti == from_i
@@ -1862,7 +1873,16 @@ proc read_line()
             skipped += 1
         else
             skipped = 0
-            out(t_line)
+            byte end_ = t_line
+            if last == t_call
+                // The end of a call goes with that of the line.
+                tp -= ti == 0
+                ti -= 1
+                end_ = s_done + (tp[ti] == s_last)
+            end
+            if last != t_end
+                out(end_)
+            end
         end
     else if c != 0
         skipped += 1
@@ -1958,6 +1978,8 @@ const p_fr_tenths = 130
 byte t = 0
 byte fi = 0
 page from = 0
+// What belongs to the last token as well, or 0
+byte packed = 0
 // The place of a token further on
 byte li = 0
 page lp = 0
@@ -2015,7 +2037,27 @@ const e_whole = 1
 const e_part = 2
 const e_parts = 3
 
+// Two tokens may stand as one.
+proc unpack()
+    if t == s_last
+        t = t_argument
+        packed = t_call
+    else if t == s_done
+        t = t_call
+        packed = t_line
+    else if t == s_last_done
+        t = t_argument
+        packed = s_done
+    end
+end
+
 proc next()
+    if packed != 0
+        t = packed
+        packed = 0
+        unpack()
+        return
+    end
     t = from[fi]
     fi += 1
     if fi == 0
@@ -2032,6 +2074,16 @@ proc copy(n: byte)
         next()
         n -= 1
     end
+end
+
+// The operator of an assignment, or 0 for = alone
+proc sign(): byte
+    byte op = 0
+    if t >= t_plus and t <= t_power
+        op = t
+        next()
+    end
+    return op
 end
 
 // Write a number of one byte.
@@ -2089,10 +2141,25 @@ end
 proc look(open_: byte)
     byte depth = open_
     byte marks = 0
+    byte more = 0
     found = 0
     dirty = 0
     while true
-        byte token = peek()
+        byte token = more
+        more = 0
+        if token == 0
+            token = peek()
+        end
+        if token == s_last
+            token = t_argument
+            more = t_call
+        else if token == s_done
+            token = t_call
+            more = t_line
+        else if token == s_last_done
+            token = t_argument
+            more = s_done
+        end
         if token < t_variables
             if token == t_line or token == s_comma
                 return
@@ -2473,6 +2540,7 @@ proc whole_operand()
         return
     end
     copy(2)
+    unpack()
     if op == s_length
         end_whole()
     else if op == t_open and t == t_call
@@ -2592,6 +2660,7 @@ proc whole_token()
         return
     end
     copy(1 + extent(op))
+    unpack()
     if op == t_open and t == t_call
         copy(1)
     else if op == t_open or op == s_index or op == s_part or op == s_convert
@@ -2654,6 +2723,7 @@ proc go(kind: byte)
         fail(7)
     end
     while true
+        unpack()
         byte op = t
         if op == t_line or op == s_comma or op == s_colon and level == 0
             end_value()
@@ -2678,8 +2748,7 @@ proc set_fraction()
     next()
     byte page_ = t
     next()
-    byte op = t
-    next()
+    byte op = sign()
     go(1)
     if op != 0
         act(p_fr_part)
@@ -2726,7 +2795,12 @@ proc set_element()
         look(0)
     end
     byte apart = dirty
-    byte op = peek()
+    byte op = lp[li]
+    if op < t_plus or op > t_power
+        op = 0
+    else
+        peek()
+    end
     page value_p = lp
     byte value_i = li
     look(0)
@@ -2734,7 +2808,8 @@ proc set_element()
         chain()
         out(t_store)
         go(0)
-        copy(2)
+        copy(1)
+        copy(t >= t_plus and t <= t_power)
         go(2)
         return
     end
@@ -2958,12 +3033,12 @@ proc statement()
             go(2)
         end
     else if op == t_set
-        copy(2)
+        copy(1)
+        copy(t >= t_plus and t <= t_power)
         go(2)
     else if op == s_declare
         copy(1)
-        if t == t_set
-            copy(3)
+        if t != t_line
             go(2)
         end
     else if op == t_for
@@ -3049,11 +3124,14 @@ proc main()
                 out2(1, t_argument)
                 out(t_call)
             end
+            byte ended = t == t_end
             statement()
-            if t != t_line
-                fail(1)
+            if ended == 0
+                if t != t_line
+                    fail(1)
+                end
+                copy(1)
             end
-            copy(1)
             next_line()
         end
     end
@@ -3109,6 +3187,8 @@ const p_rewind = 72
 // The current token and the place of the next one
 byte t = 0
 byte fi = 0
+// What belongs to the last token as well, or 0
+byte packed = 0
 // How many operands and how many brackets wait.
 byte tn = 0
 byte cn = 0
@@ -3174,7 +3254,27 @@ const row_reader = 160
 const row_printer = 184
 const row_known = 48
 
+// Two tokens may stand as one.
+proc unpack()
+    if t == s_last
+        t = t_argument
+        packed = t_call
+    else if t == s_done
+        t = t_call
+        packed = t_line
+    else if t == s_last_done
+        t = t_argument
+        packed = s_done
+    end
+end
+
 proc next()
+    if packed != 0
+        t = packed
+        packed = 0
+        unpack()
+        return
+    end
     t = from[fi]
     fi += 1
     if fi == 0
@@ -3762,6 +3862,16 @@ proc single(op: byte)
     end
 end
 
+// The operator of an assignment, or 0 for = alone
+proc sign(): byte
+    byte op = 0
+    if t >= t_plus and t <= t_power
+        op = t
+        next()
+    end
+    return op
+end
+
 proc begin()
     tn = 0
     cn = 0
@@ -3773,6 +3883,7 @@ end
 // or a colon. The place of an element that gets a value ends with its bracket.
 proc go()
     while true
+        unpack()
         byte op = t
         if op >= t_variables
             next()
@@ -3872,11 +3983,8 @@ proc right_side(op: byte, aim: byte)
     fits(aim)
 end
 
-proc set_variable()
-    byte name = t
-    next()
-    byte op = t
-    next()
+proc set_variable(name: byte)
+    byte op = sign()
     byte type_ = types[name]
     out2(t_set + (type_ and 1), places[name])
     begin()
@@ -3913,7 +4021,9 @@ end
 proc tell()
     take_part(p_tell)
     wanted(t_line)
-    wanted(0)
+    if sign() != 0
+        fail(1)
+    end
     begin()
     go()
     byte kind = pop_kind()
@@ -3960,8 +4070,7 @@ proc set_element()
         fail(2)
     end
     wanted(t_line)
-    byte op = t
-    next()
+    byte op = sign()
     if op == 0 and t == t_text and (type_ and 1) == 0
         // It is a call that finds the place, and then one for each character. T_WHOLE has no
         // meaning there and only fills the place.
@@ -4020,9 +4129,8 @@ end
 proc new_variable()
     declare(kind_of(t))
     next()
-    if t == t_set
-        next()
-        set_variable()
+    if t != t_line
+        set_variable(variable_ - 1)
     end
 end
 
@@ -4452,7 +4560,9 @@ proc statement()
     end
     next()
     if op == t_set
-        set_variable()
+        op = t
+        next()
+        set_variable(op)
         return
     end
     if op == t_store
@@ -4495,7 +4605,7 @@ proc statement()
     else
         out(op)
         if op == t_end
-            closed = 1
+            closed = t_end
         else if op == t_else and t == t_if
             next()
             out(t_if)
@@ -4558,7 +4668,9 @@ proc read_line()
     else if closed == 0
         out(t_line)
     end
-    wanted(t_line)
+    if closed != t_end
+        wanted(t_line)
+    end
     next_line()
 end
 

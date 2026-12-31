@@ -1126,6 +1126,10 @@ class Compiler(unittest.TestCase):
             "list[b] = w\nlist[b] += 1\nreturn byte(list[b] / 256) + byte(list[b])": 20,
             "w = 700\nlong[w] = 5\nlong[w] *= 3\nreturn long[700]": 15,
             "w = wide(wide(2, 1) + 298, 3)\nreturn byte(w / 10)": 90,
+            # A call ends an index, a first value, an argument or a line.
+            "long[wide(2, 1)] = 5\nreturn long[wide(1, 2)]": 5,
+            "word n = wide(b, 3) + steps[byte(wide(1, 2))]\nreturn n": 34,
+            "wide(1, 2)\nword n = wide(wide(b, 2), 3)\nreturn n": 54,
             "clear_string(text)\nappend(text, a)\nappend(text, b)\n"
             "text[0] = text[1] + 1\nreturn text[0] * 10 + length(text)": 102,
         }
