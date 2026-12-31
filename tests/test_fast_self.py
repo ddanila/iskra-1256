@@ -1509,6 +1509,25 @@ class Compiler(unittest.TestCase):
                 START + "byte a = 1\n" + 3000 * "a = 1\n", execute=False, kib=16
             )
 
+    def test_text_places(self):
+        """Texts in expressions, one of which begins at each place of a page"""
+
+        def check(more):
+            # These take 4 and 5 bytes in the tokens.
+            fours = next(n for n in range(5) if (more - 4 * n) % 5 == 0)
+            fill = ["b = 1"] * fours + ["b = 9"] * ((more - 4 * fours) // 5)
+            # The passes align the tokens to either end.
+            lines = [*fill, *['n += a[0 : 1] == "B"'] * 20, *fill]
+            head = "byte a[4]\nbyte b = 0\nbyte n = 0\n"
+            text = "\n".join(
+                [head + START + 'a[0] = "B"', *lines, "return n", "end", ""]
+            )
+            return selfhost.compile_and_run(text)["result"]
+
+        selfhost.generation(1)
+        with ThreadPoolExecutor(6) as pool:
+            self.assertEqual(set(pool.map(check, range(16, 48))), {20})
+
     def test_long_names(self):
         """Names of 15 letters, which begin at each place of a page in one of the programs"""
 

@@ -4740,12 +4740,12 @@ proc add(signed: byte, whole: byte)
         name = t
     else if op == t_text
         // Its place is enough. It has a byte more than its length says.
-        next()
-        name = from
-        kind = fi - 1
         if first_text == 0
             first_text = from
         end
+        name = from
+        kind = fi
+        next()
         next()
         for i = 1 to t
             next()
