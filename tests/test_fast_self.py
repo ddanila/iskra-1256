@@ -1509,6 +1509,27 @@ class Compiler(unittest.TestCase):
                 START + "byte a = 1\n" + 3000 * "a = 1\n", execute=False, kib=16
             )
 
+    def test_long_names(self):
+        """Names of 15 letters, which begin at each place of a page in one of the programs"""
+
+        def check(more):
+            first = [
+                f"const {'a' * (more // 2 + 1)} = 1",
+                f"const {'b' * (more - more // 2)} = 1",
+            ]
+            names = [f"name_number_{i:03}" for i in range(40)]
+            text = "\n".join(
+                [*first, *(f"byte {n} = {i}" for i, n in enumerate(names))]
+            )
+            total = " + ".join(names[::13])
+            return selfhost.compile_and_run(f"{text}\n{START}return {total}\nend\n")[
+                "result"
+            ]
+
+        selfhost.generation(1)
+        with ThreadPoolExecutor(6) as pool:
+            self.assertEqual(set(pool.map(check, range(1, 21))), {13 + 26 + 39})
+
     def test_memory(self):
         """A source that is too long for 8 KiB of data RAM compiles with 16 KiB."""
         text = START + "byte a = 1\n" + 700 * "a += 1\n" + "return a\nend\n"

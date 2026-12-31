@@ -380,7 +380,8 @@ proc keep(new_token: byte, new_value: byte)
     pool[row] = np
     pool[row + rows] = begin_
     ni += 5
-    if ni > 236
+    // The longest entry has 20 bytes, and even behind it a 0 has to fit.
+    if ni > 235
         np[ni] = 0
         np -= 1
         ni = 0
