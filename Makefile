@@ -36,8 +36,14 @@ manual:
 rom-analysis:
 	$(PYTHON) tools/rom.py
 
+# Each file with unit tests is a target, such as unit-fast_self. What they need is built first.
+UNITS := $(patsubst tests/test_%.py,unit-%,$(wildcard tests/test_*.py))
+.PHONY: $(UNITS)
+$(UNITS):
+	$(PYTHON) -m unittest discover -s tests -p 'test_$(@:unit-%=%).py'
+
 test: keyprobe boot-progress cosim fetch trace-nested boot-diff instruction-map branch-report alu ram datapath memory sweep
-	$(PYTHON) -m unittest discover -s tests -v
+	+$(MAKE) $(UNITS)
 
 .PHONY: sweep
 sweep: trace-diff

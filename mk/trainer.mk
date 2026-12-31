@@ -18,6 +18,7 @@ test: trainer-arithmetic-smoke
 
 # Local trainer evidence. The reviewed reader archive is a separate, expensive prerequisite.
 TRAINER_ROM = build/trainer-rom
+TRAINER_FUZZ = build/trainer-fuzz
 $(TRAINER_ROM)/probe: cosim/trainer_rom.c cosim/trainer.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
 	mkdir -p $(TRAINER_ROM)
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
@@ -57,7 +58,8 @@ TRAINER_ROM_COUNT ?= 4096
 TRAINER_ROM_SEED ?= 1256
 TRAINER_ROM_KIB ?= 4
 .PHONY: trainer-rom-explore trainer-rom-targets trainer-rom-prove trainer-rom-closure trainer-rom-smoke trainer-rom-export
-trainer-rom-smoke: $(TRAINER_ROM)/context-check $(TRAINER_ROM)/media-search $(TRAINER_ROM)/explorer $(TRAINER_ROM)/certificate
+TRAINER_ENGINES = $(TRAINER_ROM)/context-check $(TRAINER_ROM)/media-search $(TRAINER_ROM)/explorer $(TRAINER_ROM)/certificate $(TRAINER_FUZZ)/probe
+trainer-rom-smoke: $(TRAINER_ENGINES)
 	$(PYTHON) -m unittest discover -s tests -p test_trainer_closure.py
 trainer-rom-explore: $(TRAINER_ROM)/explorer terminal circuit-library-tools
 	$(PYTHON) -m tools.trainer_explore explore --jobs $(CIRCUIT_JOBS) --ram $(TRAINER_ROM_KIB) --count $(TRAINER_ROM_COUNT) --seed $(TRAINER_ROM_SEED)
@@ -101,7 +103,7 @@ $(TRAINER_SYMBOLIC)/probe: cosim/trainer_symbolic.c cosim/trainer.h cosim/contac
 	$(native_build) $(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
 
 # These build the engines that the trainer unit tests otherwise skip.
-test: trainer-rom-smoke trainer-symbolic-smoke
+test: $(TRAINER_ENGINES) trainer-symbolic-smoke
 
 TRAINER_SYMBOLIC_COMMANDS = smoke baseline trace solve search verify pilot report
 .PHONY: $(addprefix trainer-symbolic-,$(TRAINER_SYMBOLIC_COMMANDS))
@@ -136,7 +138,6 @@ trainer-padding-audit: trainer-entry-proof
 trainer-closure-report: trainer-selector-proof trainer-padding-audit
 	$(PYTHON) -m tools.trainer_entry report
 
-TRAINER_FUZZ = build/trainer-fuzz
 $(TRAINER_FUZZ)/probe: cosim/trainer_fuzz.c cosim/trainer.h cosim/contact_schedule.h cosim/daro.h cosim/p12_trial.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
 	mkdir -p $(TRAINER_FUZZ)
 	$(native_build) $(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
@@ -144,4 +145,3 @@ $(TRAINER_FUZZ)/probe: cosim/trainer_fuzz.c cosim/trainer.h cosim/contact_schedu
 .PHONY: trainer-fuzz
 trainer-fuzz: $(TRAINER_FUZZ)/probe terminal circuit-library-tools
 	$(PYTHON) -m tools.trainer_fuzz --jobs $(CIRCUIT_JOBS) --seed $(TRAINER_ROM_SEED) --count $(TRAINER_ROM_COUNT) $(TRAINER_FUZZ_ARGS)
-trainer-rom-smoke: $(TRAINER_FUZZ)/probe

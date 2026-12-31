@@ -3,7 +3,8 @@
 Run `make doctor` to see which tools and generated inputs are available.
 Use `make test-fast` for edit cycles and `make test` before publishing. The
 latter includes the longer startup and device comparisons. Both can run in
-parallel, for example `make -j6 test`.
+parallel, for example `make -j6 test`. Each file of unit tests is a target of its own, such
+as `make unit-fast_self`. Build what it needs with `make test` or the target of its subject.
 
 Both suites require Yosys and Icarus Verilog.
 After changing C code here or in the core, run `make -j6 test-sanitize`. It

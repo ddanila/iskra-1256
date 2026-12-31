@@ -479,7 +479,7 @@ video-codec-test:
 	$(PYTHON) -m unittest discover -s tests -p test_video_v2.py
 video-native-test: build/native-video/run assembler
 	$(PYTHON) -c 'from tools.native_checks import probe; probe(4)'
-test-fast test: video-codec-test
+test-fast: video-codec-test
 test: video-native-test
 
 video-native-demo: build/native-video/run assembler
@@ -501,7 +501,6 @@ video-native-export: video-native-browser
 .PHONY: video-compression-bench video-dictionary-bench video-orbit video-full-bench video-rom-hybrid video-stream-bench video-sound-probe video-cinema-report video-cinema-export video-cinema-test video-cinema-browser video-cinema-preview
 video-cinema-test: build/native-video/run assembler
 	$(PYTHON) -m unittest discover -s tests -p test_cinema.py
-test: video-cinema-test
 build/cinema/orbit.gray: tools/orbit.py
 	$(VIDEO_PYTHON) -m tools.cinema_bench source
 video-compression-bench video-dictionary-bench video-full-bench: build/cinema/orbit.gray build/native-video/run assembler
@@ -520,7 +519,6 @@ video-cinema-export: video-cinema-browser
 	$(PYTHON) -c 'from tools.native_export import export; export("orbit")'
 
 .PHONY: video-icv4-test video-capacity-bench video-icv4-browser video-bbc-analysis video-silhouette-bench video-prediction-bench video-compression-matrix video-feasibility-report
-test: video-icv4-test
 video-icv4-test: build/native-video/run assembler
 	$(PYTHON) -m unittest discover -s tests -p test_icv4.py
 video-capacity-bench: build/cinema/orbit.gray build/native-video/run assembler circuit-library-tools
@@ -565,7 +563,7 @@ build/fast/runner: cosim/fast.c $(CORE)/functional.c $(CORE)/keyboard.c
 build/fast/changer: cosim/changer.c $(CORE)/functional.c $(CORE)/keyboard.c
 	mkdir -p $(@D)
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
-test: fast-test interpreter-tools
+test: interpreter-tools circuit-library-tools
 fast-test: interpreter-tools circuit-library-tools
 	$(PYTHON) -m unittest discover -s tests -p 'test_fast*.py'
 .PHONY: fast-self fast-self-rtl
