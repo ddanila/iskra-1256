@@ -1,0 +1,28 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// A ball falls from a height of 1000 and loses a quarter of its speed on the ground. The
+// result is how often it touches the ground before it lies still.
+record ball(height: integer, speed: integer, touches: byte)
+record world(pull: byte, ground: integer)
+
+proc move(): bool
+    ball.speed -= world.pull
+    ball.height += ball.speed
+    if ball.height > world.ground
+        return true
+    end
+    ball.height = world.ground
+    ball.speed = -ball.speed * 3 / 4
+    ball.touches += 1
+    return ball.speed > world.pull
+end
+
+proc main(): byte
+    world.pull = 5
+    world.ground = 0
+    ball.height = 1000
+    ball.speed = 0
+    ball.touches = 0
+    while move()
+    end
+    return ball.touches
+end

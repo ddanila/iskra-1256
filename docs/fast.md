@@ -288,7 +288,8 @@ every element a number when the program starts or, inside a procedure, when it g
   `io(command)`, `xchg(output)` and `poll()` expose device status, input
   and request state. Raw memory and assembly can overwrite compiler cells.
   Inspect the map before using them. For example, `asm ADDI 23 | ST B0`
-  writes 23 into B0. A sequence starts and ends with ACC clear. The
+  writes 23 into B0, and [this program](../examples/fast/projects/assembly.fast) adds
+  numbers of 16 digits. A sequence starts and ends with ACC clear. The
   compiler forgets PAGE after inline assembly. Only straight-line arithmetic,
   logic, stores, PAGE, decimal and device instructions are accepted.
 

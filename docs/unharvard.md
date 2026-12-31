@@ -186,7 +186,7 @@ machine code. Each shows the same screens as the program that was typed.
   procedures and has up to 224 numbers and characters, or numbers with a sign as in
   `table steps: sbyte = -1, 1`. A `const` is one number. All elements of an array may begin with one number, as in `byte data[256] = 32`.
 * `record point(x: byte, y: word)` declares two variables, `point.x` and `point.y`. The name
-  of a field has up to 14 letters.
+  of a field has up to 14 letters, as in [this example](../examples/fast/projects/records.fast).
 * [`long`, `fixed` and `decimal`](fast.md#signed-and-fixed-point-arithmetic) with `mulwide`,
   `q12`, `digit`, `add_carry` and `sub_borrow`, and `decimal data[32]`. A program has either these types or fractions.
 * A `string` with `append`, `length` and `clear_string`. `text[0]` is one of its characters.
@@ -216,8 +216,11 @@ machine code. Each shows the same screens as the program that was typed.
 * A line that ends with a comma goes on in the next one.
 * `segment` splits a program that is longer than the card.
 * `io(command)`, `xchg(output)` and `poll()` drive the devices.
+* `asm ADDI 23 | ST BF` puts instructions into a program, [the same
+  ones](fast.md#native-programs) as with the Python compiler. The seventh segment puts their
+  bytes in place of their text.
 
-These are missing: imports and assembly.
+These are missing: imports, and procedures in assembly from other files.
 
 The processor has no instruction for a product, a shift or the bits of two variables, and
 the screen and the keyboard need several each. Procedures of a
@@ -388,7 +391,7 @@ A zero byte ends the source on tape, and more zeros fill the zone.
 While the source is read, tokens fill RAM from one end and names from the other. An argument,
 the end of its call and the end of the line often follow each other, and most lines begin
 with one of five tokens. So such neighbours share a byte until the next segment. When the
-compiler reads itself, 1.4 KB stay free between tokens and names. Its own tables for the
+compiler reads itself, 1.7 KB stay free between tokens and names. Its own tables for the
 library are packed in the same way.
 
 The first 13 global variables have cells from the first one up, most of them registers. The
@@ -407,13 +410,13 @@ ninth segment knows, `a` waits in a cell of the caller until `g` is done.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 320.6 KB |
-| Segments by the Python compiler | 1,644, 8,063, 6,892, 7,870, 7,302, 7,461, 2,434, 7,775, 4,346, 4,430, 4,375 and 8,068 bytes |
-| Segments by the Iskra | 2,340, 7,719, 5,881, 6,790, 6,897, 7,412, 2,907, 8,056, 5,309, 5,322, 5,324 and 8,154 bytes |
-| Data RAM written | 65,303 bytes |
+| Source | 326.4 KB |
+| Segments by the Python compiler | 1,190, 7,540, 6,892, 7,832, 7,293, 7,888, 3,335, 7,799, 4,356, 4,430, 4,375 and 8,095 bytes |
+| Segments by the Iskra | 1,671, 7,417, 5,881, 6,796, 6,845, 7,833, 3,675, 7,865, 5,310, 5,066, 5,068 and 8,154 bytes |
+| Data RAM written | 65,068 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 347 s of processor time |
-| Zones read and recorded | 1,855 and 298 |
+| From power-on to `OK` | 344 s of processor time |
+| Zones read and recorded | 1,880 and 295 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

@@ -106,8 +106,11 @@ class Program:
 
     def __init__(self, seed):
         self.random = random.Random(seed)
+        self.assembler = random.Random(-seed)
         self.fast, self.python = [], []
         self.arrays, self.tables, self.consts = {}, {}, {}
+        # What the pages of all segments may show
+        self.lasting = {}
         self.variables = [[] for _ in self.TYPES]
         self.pages, self.procs, self.lists, self.strings = [], [], {}, {}
         self.scope, self.kept, self.names, self.loops = "", [], 0, []
@@ -143,6 +146,7 @@ class Program:
         self.python.append("    pass")
         self.starts.append(f"start{len(self.starts)}")
         self.rows = 0
+        self.lasting = {key: dict(self.arrays) for _, key in self.pages}
         self.heading(1)
         # Tables stand in the text of the model, too.
         self.procedures()
@@ -715,7 +719,10 @@ class Program:
 
     def turn(self, depth):
         name, key = self.random.choice(self.pages)
-        array, (at, size) = self.random.choice(self.whole())
+        # The next segment has other arrays, which a page that it knows must not show.
+        known = self.lasting.get(key, self.arrays)
+        found = [x for x in self.whole() if x[0] in known]
+        array, (at, size) = self.random.choice(found)
         self.write(depth, f"{name} = {array}", f"V['{key}'] = {at}")
         if size > 256 and self.chance(0.7):
             self.write(depth, f"{name} += 1", f"V['{key}'] += 1")
@@ -827,6 +834,9 @@ class Program:
         visible = list(map(len, self.variables))
         self.python.append("    " * depth + "pass")
         for _ in range(count):
+            if self.assembler.random() < 0.07:
+                # It leaves nothing behind but another PAGE.
+                self.write(depth, assembly(self.assembler, "A7"), "pass")
             kind = self.random.random()
             if kind < 0.15 and self.names < 60:
                 self.declare(depth, kind=self.random.randrange(5))
@@ -946,6 +956,24 @@ class Program:
         self.write(0, "end")
 
 
+def assembly(chance, cell):
+    """One line of instructions, with their result in this cell at the end"""
+    steps = []
+    for _ in range(chance.randint(1, 9)):
+        name = chance.choice("ADDI XORI ANDI ORI ADDK SUBK ADD PAGE ST SUB".split())
+        if name in ("ADDK", "SUBK"):
+            name += f" {chance.randint(1, 4)}"
+        elif name in ("ADD", "SUB", "ST"):
+            # A7 is free between two statements.
+            name += " A7"
+        elif name != "PAGE":
+            n = chance.randrange(256)
+            name += chance.choice((f" {n}", f" ${n:02X}", f"  ${n:x}"))
+        steps.append(chance.choice((name, name.lower())))
+    line = chance.choice((" | ", "|", "  |")).join([*steps, f"ST {cell}"])
+    return f"asm {line}" + chance.choice(("", " // a | b", "   "))
+
+
 def programs(seeds):
     for seed in seeds:
         program = Program(seed)
@@ -1016,6 +1044,7 @@ class Wide:
 
     def __init__(self, seed):
         self.random = random.Random(seed)
+        self.others = random.Random(-seed)
         self.lines, self.count, self.procs, self.scope = [], 0, [], []
         pick = self.random.choice
         self.arrays = ["decimal rows[10]"] * (self.random.random() < 0.4)
@@ -1134,6 +1163,11 @@ class Wide:
 
     def block(self, size, depth=0):
         for _ in range(size):
+            if self.others.random() < 0.15:
+                pick = self.others.choice
+                self.lines.append(
+                    pick(('print "AB"', 'print 5, "C", 7: 3', 'write "Q"', "asm IO"))
+                )
             share, known = self.random.random(), len(self.scope)
             if share < 0.2 and depth < 2:
                 self.lines.append(f"if {self.condition()}")
@@ -1599,12 +1633,35 @@ class Compiler(unittest.TestCase):
             "return last(0, decimal(b shl 7)) + last(3, max(c, 3456))": 3,
             "rows[c == 7] = d\nrows[3] = rows[1] / 10\nrows[3] += 7\n"
             "return digit(rows[3], 0)": 2,
+            # A text stands before a condition.
+            'print "AB"\nif x > w\nreturn 1\nend\nreturn 2': 1,
+            'print w, "AB", b\nx += 1\nreturn x > w': 1,
             # What waits in RAM belongs to the call, whatever stands around it.
             "b -= byte(sum(sum(c, 2), 3))\nreturn b": 191,
             "return byte(max(sum(decimal(b), 1), 9)) + last(b - 200, d)": 207,
             "return byte(add(byte(c), long(byte(d mod 100)) * 2))": 119,
         }
         self.check_results(head, start, cases)
+
+    def test_assembly(self):
+        """Assembly does the same with both compilers, and only simple lines pass."""
+        chance = random.Random(5)
+        lines = ["byte sum = 0"]
+        for _ in range(60):
+            # BF is behind all variables.
+            lines += [assembly(chance, "BF"), "sum = sum * 3 + peek(0x2F)"]
+        lines += [f"asm ADD B{n:X} | ST BF" for n in range(16)]
+        lines += ["for i = 1 to 3", "if i == 2", "asm ADDI 7 | ST BF", "end", "end"]
+        text = START + "\n".join([*lines, "return sum + peek(0x2F)", "end"]) + "\n"
+        want = on_host(text)
+        for by in (1, 2):
+            self.assertEqual(selfhost.compile_and_run(text, by=by)["result"], want)
+        # Fractions and LONG go through other segments.
+        for first in ("fraction x = 1.5", "long x = 70000"):
+            body = "x = x * 2\nasm ADDI 9 | ST BF\nasm ADD BF | ADDI 1 | ST BE\n"
+            body += "byte n = peek(0x2E)\nif x > 2\nreturn n\nend\nreturn 0\nend\n"
+            text = START + f"{first}\n{body}"
+            self.assertEqual(selfhost.compile_and_run(text)["result"], 10, first)
 
     def test_random_wide(self):
         """Programs with LONG, FIXED and DECIMAL do the same with the Python compiler."""
@@ -1649,6 +1706,15 @@ class Compiler(unittest.TestCase):
                 text = f"{text}{START}{end}end\n"
                 made = selfhost.compile_and_run(text)
                 self.assertEqual(made["result"], on_host(text))
+
+    def test_examples(self):
+        """These have no arguments and no other files."""
+        for name, result in {"assembly": 1464, "records": 7}.items():
+            with self.subTest(name):
+                text = (selfhost.HERE / f"projects/{name}.fast").read_text()
+                self.assertEqual(on_host(text), result)
+                made = selfhost.compile_and_run(text)
+                self.assertEqual(made["result"], result & 255)
 
     def test_signs(self):
         """What programs do with BOOL, SBYTE, INTEGER and numbers below 0"""
@@ -1760,6 +1826,19 @@ class Compiler(unittest.TestCase):
         body = HEAD + START + "byte a = 1\n{}\nreturn a\nend\n"
         whole = START + "return 1\nend\n"
         refused = {
+            "asm": 1,
+            "asm ADDI": 1,
+            "asm FOO 1": 1,
+            "asm JMP 5": 1,
+            "asm ADD A8": 1,
+            "asm ADD C1": 1,
+            "asm ST B12": 1,
+            "asm IO 1": 1,
+            "asm ADDI 5 5": 1,
+            "asm ADDI 5 |": 1,
+            "asm ADDI $": 1,
+            "asm ADDI 256": 3,
+            "asm ADDK 5": 3,
             "a = b": 7,
             "a = ": 1,
             "a == 1": 1,

@@ -243,26 +243,28 @@ const v_aim = 223
 const t_glyphs = 255
 
 byte zone[256]
+// The operands, operators and brackets that wait
+byte stack[256]
+// Constants that are no bytes: the lower byte, the upper one and 1 below 0.
+byte words[256]
+// The kind of what a procedure gives, or of an array. While names are read, two rows of this
+// page hold the last name for each number that ROW may have. The tokens begin in the next
+// page, and move before anything else needs their place.
 byte kinds[256]
 byte sizes[256]
 // This row of it tells the last segment how many cells the global variables of each
 // segment take.
 const row_globals = 176
-// The operands, operators and brackets that wait
-byte stack[256]
-// The first segments note what they know of procedures, arrays and tables at their
-// numbers: the first parameter here, and below the result or the kind, and the size.
+// The typer notes what it knows of procedures, arrays and tables at their numbers: the
+// first parameter here, and above the result or the kind, and the size.
 byte firsts[256]
 // The kinds of all parameters.
 byte params[256]
 // 1 more than the arguments of a procedure that has been called and not yet defined. All
 // its parameters are words then, and its facts give the line of the call.
 byte called[256]
-// Constants that are no bytes: the lower byte, the upper one and 1 below 0.
-byte words[256]
-// What the last segments know of nodes, labels and addresses begins here. While names are read
-// two rows of it hold the last name for each number that ROW may have, and the tokens begin
-// in the next page. The last segments keep their pages from FIRSTS on.
+// What the last segments know of nodes, labels and addresses begins here. They keep their
+// pages from FIRSTS on.
 byte pool[3072]
 const rows = 64
 // This page of them tells which variables are words, and a small limit of FOR has this kind.
@@ -275,10 +277,10 @@ const k_small = 2
 byte tokens[256]
 
 // The place of the next token. Later this is the last page of them.
-page tp = pool
+page tp = sizes
 byte ti = 0
 // The page of the first one
-page start = tokens
+page start = sizes
 // The place of the next name, and the size of the last word.
 page np = 0
 byte ni = 0
@@ -446,10 +448,10 @@ proc keep(new_token: byte, new_value: byte)
     ni += size
     np[ni + 1] = new_token
     np[ni + 2] = new_value
-    np[ni + 3] = pool[row]
-    np[ni + 4] = pool[row + rows]
-    pool[row] = np
-    pool[row + rows] = begin_
+    np[ni + 3] = kinds[row]
+    np[ni + 4] = kinds[row + rows]
+    kinds[row] = np
+    kinds[row + rows] = begin_
     ni += 5
     // The longest entry has 20 bytes, and even behind it a 0 has to fit.
     if ni > 235
@@ -470,14 +472,11 @@ segment
 // Python compiler knows. Behind 29, 58, 26 and 1 there is a number as well: of the statement
 // for the screen or the keyboard, or of the procedure, which is 0 for FRACTION.
 table known = 2, "IF", 3, 4, "ELSE", 4, 3, "END", 5, 5, "WHILE", 6, 3, "FOR", 7, 2, "TO", 8, 6, "DOWNTO", 9, 6, "REPEAT", 10, 5, "UNTIL", 11, 6, "RETURN", 12, 5, "BREAK", 13, 8, "CONTINUE", 14, 7, "RESTART", 15, 4, "PROC", 16, 5, "TABLE", 17, 5, "CONST", 18, 7, "SEGMENT", 19, 4, "MAIN", 20, 4, "BYTE", 27, 4, "WORD", 28, 4, "PAGE", 51, 6, "STRING", 52, 4, "BOOL", 53, 5, "SBYTE", 54, 7, "INTEGER", 55, 4, "TRUE", 56, 5, "FALSE", 57, 0
-table known_too = 3, "SLT", 31, 2, "OR", 32, 3, "XOR", 33, 3, "AND", 34, 4, "NORM", 41, 3, "SHL", 42, 3, "SHR", 43, 4, "QMUL", 46, 3, "MOD", 49, 3, "NOT", 59, 6, "APPEND", 22, 12, "CLEAR", 127, "STRING", 21, 6, "LENGTH", 60, 2, "IO", 61, 4, "XCHG", 62, 4, "POLL", 63, 3, "ASM", 30, 6, "EXTERN", 30, 0
+table known_too = 3, "SLT", 31, 2, "OR", 32, 3, "XOR", 33, 3, "AND", 34, 4, "NORM", 41, 3, "SHL", 42, 3, "SHR", 43, 4, "QMUL", 46, 3, "MOD", 49, 3, "NOT", 59, 6, "APPEND", 22, 12, "CLEAR", 127, "STRING", 21, 6, "LENGTH", 60, 2, "IO", 61, 4, "XCHG", 62, 4, "POLL", 63, 3, "ASM", 29, 12, 6, "EXTERN", 30, 0
 table known_last = 5, "PRINT", 29, 0, 5, "WRITE", 29, 1, 3, "PUT", 29, 2, 2, "AT", 29, 3, 4, "WAIT", 29, 4, 5, "INPUT", 29, 5, 3, "KEY", 29, 6, 6, "NUMBER", 25, 4, "SAVE", 29, 8, 4, "LOAD", 29, 9, 6, "REWIND", 29, 10, 6, "OUTPUT", 29, 11, 6, "RECORD", 2, 4, "LONG", 0, 33, 5, "FIXED", 0, 34, 7, "DECIMAL", 0, 36, 0
 
 table known_fractions = 8, "FRACTION", 26, 0, 4, "SQRT", 26, 128, 2, "LN", 26, 129, 3, "EXP", 26, 130, 3, "SIN", 26, 131, 3, "COS", 26, 132, 3, "TAN", 26, 133, 4, "ATAN", 26, 134, 0
 table known_calls = 6, "RANDOM", 58, 39, 3, "ABS", 58, 56, 6, "DEVICE", 58, 70, 3, "MIN", 1, 57, 3, "MAX", 1, 58, 5, "ISQRT", 1, 59, 4, "PEEK", 1, 60, 4, "POKE", 1, 61, 7, "MULWIDE", 1, 106, 3, "Q12", 1, 113, 5, "DIGIT", 1, 124, 9, "ADD", 127, "CARRY", 1, 117, 10, "SUB", 127, "BORROW", 1, 134, 0
-// What the library has for a source, each with its kind, the number of its parameters and
-// their kinds
-table signatures = 21, 0, 1, 0, 22, 0, 1, 0, 23, 2, 0, 39, 1, 1, 1, 56, 17, 1, 1, 70, 1, 3, 0, 0, 0, 57, 1, 2, 1, 1, 58, 1, 2, 1, 1, 59, 0, 1, 1, 60, 0, 1, 1, 61, 4, 2, 1, 0, 97, 4, 1, 0, 98, 4, 1, 0, 99, 4, 2, 0, 0, 100, 4, 1, 0, 101, 4, 2, 0, 0, 102, 4, 1, 0, 103, 4, 2, 0, 0, 104, 4, 4, 0, 0, 0, 0, 105, 4, 5, 0, 0, 0, 0, 0, 106, 4, 5, 0, 0, 0, 0, 0, 107, 4, 2, 1, 0, 108, 1, 0, 109, 4, 1, 0, 110, 4, 4, 0, 0, 0, 0, 111, 4, 2, 0, 0, 112, 4, 0, 113, 4, 3, 1, 0, 4, 114, 4, 5, 1, 0, 4, 0, 0, 115, 0, 3, 0, 0, 1, 116, 4, 0, 117, 4, 0, 118, 4, 0, 119, 4, 0, 120, 4, 0, 121, 4, 0, 122, 4, 0, 123, 4, 0, 124, 4, 0, 125, 4, 0, 126, 4, 0, 127, 4, 0, 128, 4, 0, 129, 4, 0, 130, 4, 0, 131, 4, 0, 132, 4, 0, 133, 4, 0, 134, 4, 0, 135, 0, 0, 0
 
 proc in_words(part: byte, i: byte): byte
     if part == 0
@@ -494,7 +493,7 @@ end
 
 proc learn_known()
     for i = 0 to rows - 1
-        pool[i] = 0
+        kinds[i] = 0
     end
     for part = 0 to 4
         i = 0
@@ -523,25 +522,6 @@ proc learn_known()
             i += 1
         end
     end
-    // What the kinds of the library and its parameters are
-    byte parameter = 0
-    i = 0
-    while signatures[i] != 0
-        byte name = signatures[i]
-        kinds[name] = signatures[byte(i + 1)]
-        byte count = signatures[byte(i + 2)]
-        sizes[name] = count
-        firsts[name] = parameter
-        called[name] = 0
-        i += 3
-        while count != 0
-            params[parameter] = signatures[i]
-            parameter += 1
-            i += 1
-            count -= 1
-        end
-    end
-    called[p_main] = 0
 end
 
 proc main()
@@ -555,8 +535,6 @@ proc main()
     until ram_end == 0
     np = ram_end - 1
     bound = np
-    tp += 1
-    start = tp
     learn_known()
     restart
 end
@@ -760,14 +738,16 @@ proc pointed(count: byte)
     if count == 0 and byte(ahead - 48) > 9
         fail(1)
     end
-    while i < count or digit() != 0 or c == 46 and behind == 0
+    while true
         byte d = 10
         if i < count
             d = stack[row_digits + i]
             i += 1
         else
-            if c != 46
+            if digit() != 0
                 d = c - 48
+            else if c != 46 or behind != 0
+                break
             end
             advance()
         end
@@ -934,12 +914,15 @@ proc signed_number()
     end
     number_()
     if minus != 0
+        negative = low != 0
+        if high != 0
+            negative = 1
+        end
         low = 0 - low
         high = 0 - high
         if low != 0
             high -= 1
         end
-        negative = byte(low or high) != 0
         if real != 0 and stack[row_value + 4] != 0
             stack[row_value] = stack[row_value] + 128
         end
@@ -952,18 +935,18 @@ proc forget(start_p: page, start_i: byte)
     ni = start_i
     bound = np
     for n = 0 to rows - 1
-        page p = pool[n]
+        page p = kinds[n]
         // Newer names stand in lower pages.
         if p <= start_p
-            byte i = pool[n + rows]
+            byte i = kinds[n + rows]
             while p != 0 and p < start_p or p == start_p and i >= start_i
                 i += p[i]
                 byte before = p[i + 3]
                 i = p[i + 4]
                 p = before
             end
-            pool[n] = p
-            pool[n + rows] = i
+            kinds[n] = p
+            kinds[n + rows] = i
         end
     end
 end
@@ -998,24 +981,28 @@ proc read_name(record_: byte)
         add_letter(record_)
     end
     while true
-        byte small = c - 48
-        if small > 74
-            break
-        end
-        small = of_words[small]
-        if small == 0
-            break
+        byte small = c
+        if byte(c - 97) > 25
+            small = c - 48
+            if small > 74
+                break
+            end
+            small = of_words[small]
+            if small == 0
+                break
+            end
+            small = small or 32
         end
         if size == 15
             fail(12)
         end
-        add_letter(small or 32)
+        add_letter(small)
         advance()
     end
     np[ni] = size
     row = row and rows - 1
-    fp = pool[row]
-    ei = pool[row + rows]
+    fp = kinds[row]
+    ei = kinds[row + rows]
     fresh = 0
     while fp != 0
         byte n = fp[ei]
@@ -1208,14 +1195,15 @@ proc new_procedure()
     keep(t_procedure, procs)
 end
 
-// Write what stands up to the next quotation mark, and before it its length.
-proc letters(): byte
+// Write what stands up to the next quotation mark or the end of the line, and before it its
+// length.
+proc letters(last_c: byte): byte
     page count_p = tp
     byte count_i = ti
     out(0)
     byte count = 0
     advance()
-    while c != 34
+    while c != last_c
         if c < 32
             fail(1)
         end
@@ -1226,7 +1214,9 @@ proc letters(): byte
         end
         advance()
     end
-    advance()
+    if last_c == 34
+        advance()
+    end
     count_p[count_i] = count
     return count
 end
@@ -1235,7 +1225,13 @@ end
 // The type that the last word names, or 0
 proc type_word(): byte
     if found == t_exact and fresh == 0
-        wide = wide or kind
+        if kind == s_long
+            wide = wide or 1
+        else if kind == s_fixed
+            wide = wide or 2
+        else
+            wide = wide or 4
+        end
         return kind
     end
     if found >= t_byte and found <= t_word or found >= t_page and found <= t_integer
@@ -1486,7 +1482,7 @@ proc expression(known_: byte)
             page text_p = tp
             byte text_i = ti
             out(t_text)
-            if letters() == 1 and compared == 0
+            if letters(34) == 1 and compared == 0
                 // One character is a number. It stands behind its length.
                 tp -= ti == 0
                 low = tp[byte(ti - 1)]
@@ -1821,7 +1817,7 @@ proc values()
     while true
         skip()
         if c == 34
-            if letters() == 0
+            if letters(34) == 0
                 fail(1)
             end
             count = 224
@@ -2006,10 +2002,21 @@ proc say(what: byte)
     else if what >= 8
         paged = 1
     end
+    if what == 12
+        // The seventh segment reads the assembly.
+        if c != 32
+            fail(1)
+        end
+        out(t_text)
+        letters(10)
+        last = 0
+        valued = 0
+        return
+    end
     while over() == 0
         if c == 34
             out(t_text)
-            letters()
+            letters(34)
             last = 0
             valued = 0
         else
@@ -5137,7 +5144,6 @@ proc operand()
     end
     if op == t_text
         out(op)
-        copy(1)
         copy(t + 1)
         push_kind(k_plain)
         return
@@ -5779,6 +5785,9 @@ segment
 // byte and 4 for nothing. A number has 8 more, and a part of an array has PART.
 // Kinds of arrays: 0, 1 and 17 for their elements, 2 for a string and 4 for more than a
 // page.
+// What the library has for a source, each with its kind, the number of its parameters and
+// their kinds
+table signatures = 21, 0, 1, 0, 22, 0, 1, 0, 23, 2, 0, 39, 1, 1, 1, 56, 17, 1, 1, 70, 1, 3, 0, 0, 0, 57, 1, 2, 1, 1, 58, 1, 2, 1, 1, 59, 0, 1, 1, 60, 0, 1, 1, 61, 4, 2, 1, 0, 97, 4, 1, 0, 98, 4, 1, 0, 99, 4, 2, 0, 0, 100, 4, 1, 0, 101, 4, 2, 0, 0, 102, 4, 1, 0, 103, 4, 2, 0, 0, 104, 4, 4, 0, 0, 0, 0, 105, 4, 5, 0, 0, 0, 0, 0, 106, 4, 5, 0, 0, 0, 0, 0, 107, 4, 2, 1, 0, 108, 1, 0, 109, 4, 1, 0, 110, 4, 4, 0, 0, 0, 0, 111, 4, 2, 0, 0, 112, 4, 0, 113, 4, 3, 1, 0, 4, 114, 4, 5, 1, 0, 4, 0, 0, 115, 0, 3, 0, 0, 1, 116, 4, 0, 117, 4, 0, 118, 4, 0, 119, 4, 0, 120, 4, 0, 121, 4, 0, 122, 4, 0, 123, 4, 0, 124, 4, 0, 125, 4, 0, 126, 4, 0, 127, 4, 0, 128, 4, 0, 129, 4, 0, 130, 4, 0, 131, 4, 0, 132, 4, 0, 133, 4, 0, 134, 4, 0, 135, 0, 0, 0
 // The kinds of the types from PAGE on
 table type_kinds = 4, 2, 2, 16, 17
 const t_section = 3
@@ -7169,6 +7178,13 @@ proc say(what: byte)
         items(what)
         return
     end
+    if what == 12
+        // The next segment assembles it, and may have to show the line.
+        wanted(t_text)
+        letters(0)
+        out2(line, hundreds)
+        return
+    end
     if what < 5
         if what == 3
             open_call(p_at)
@@ -7401,11 +7417,33 @@ proc main()
         lowest = p_own_fractions
         parameters = first_parameter
     end
+    move_up()
+    // What the kinds of the library and its parameters are
+    byte parameter = 0
+    i = 0
+    while signatures[i] != 0
+        byte name = signatures[i]
+        if name >= p_fractions and fractional == 2
+            // The segment before has other procedures there, and knows them.
+            break
+        end
+        kinds[name] = signatures[byte(i + 1)]
+        byte count = signatures[byte(i + 2)]
+        sizes[name] = count
+        firsts[name] = parameter
+        called[name] = 0
+        i += 3
+        while count != 0
+            params[parameter] = signatures[i]
+            parameter += 1
+            i += 1
+            count -= 1
+        end
+    end
     for name = lowest to t_arrays - 1
         called[name] = 255
     end
     called[p_main] = 255
-    move_up()
     from = bound
     next()
     while t != 0
@@ -7426,6 +7464,9 @@ const t_mod = 49
 
 // What the first tokens of a line are that share one with the end of the line before
 table begins = 53, 23, 5, 3
+// The instructions of ASM: the code, what follows, and the name. A number up to 255 is 1, one
+// from 1 to 4 is 2, and a register is 3.
+table mnemonics = 128, 3, 3, "ADD", 64, 3, 3, "SUB", 192, 3, 2, "ST", 35, 1, 4, "ADDI", 32, 1, 4, "XORI", 33, 1, 4, "ANDI", 34, 1, 3, "ORI", 107, 2, 4, "ADDK", 103, 2, 4, "SUBK", 41, 0, 2, "IO", 39, 0, 4, "XCHG", 40, 0, 4, "POLL", 63, 0, 4, "PAGE", 53, 0, 6, "BCDADD", 54, 0, 6, "BCDSUB", 0
 // The current token and the place of the next one
 byte t = 0
 byte fi = 0
@@ -7459,6 +7500,14 @@ page places_end = 0
 const place_pages = 6
 // From this round on a value that still grows counts as one without a limit.
 const last_round = 4
+// The character of assembly that is read, or 1 for the sign between two instructions, and how
+// many follow
+const next_one = 1
+byte c = 0
+byte left = 0
+// The place of its next byte
+page code_p = 0
+byte code_i = 0
 
 proc next()
     if packed != 0
@@ -7545,6 +7594,178 @@ proc candidate(name: byte)
     end
 end
 
+// Assembly. Its bytes take the place of its text.
+
+proc letter()
+    c = 0
+    if left != 0
+        left -= 1
+        c = t
+        next()
+        if c == 124
+            c = next_one
+        else if c >= 97
+            c -= 32
+        else if c == 47
+            // A comment
+            pass_by(left)
+            left = 0
+            c = 0
+        end
+    end
+end
+
+proc no_spaces()
+    while c == 32
+        letter()
+    end
+end
+
+// The value of the character as a digit, or more than 15
+proc digit(): byte
+    byte n = c - 48
+    if n > 9
+        n = c - 55
+        if c < 65
+            n = 255
+        end
+    end
+    return n
+end
+
+proc number_(): byte
+    byte base = 10
+    if c == 36
+        base = 16
+        letter()
+    end
+    if digit() >= base
+        fail(1)
+    end
+    byte n = 0
+    while digit() < base
+        byte sum = digit()
+        for i = 1 to base
+            sum += n
+            if sum < n
+                fail(3)
+            end
+        end
+        n = sum
+        letter()
+    end
+    return n
+end
+
+proc put_code(code: byte)
+    code_p[code_i] = code
+    code_i += 1
+    if code_i == 0
+        code_p += 1
+    end
+end
+
+// Find the instruction. The table has its code, what follows it, and its name.
+proc instruction()
+    byte n = 0
+    letter()
+    no_spaces()
+    while c >= 65
+        zone[n] = c
+        n += 1
+        letter()
+    end
+    byte i = 0
+    byte code = 0
+    byte follows = 0
+    byte same = 0
+    repeat
+        code = mnemonics[i]
+        if code == 0
+            fail(1)
+        end
+        follows = mnemonics[byte(i + 1)]
+        byte size = mnemonics[byte(i + 2)]
+        i += 3
+        same = size == n
+        while size != 0
+            size -= 1
+            if mnemonics[byte(i + size)] != zone[size]
+                same = 0
+            end
+        end
+        i += mnemonics[byte(i - 1)]
+    until same != 0
+    if follows != 0
+        if c != 32
+            fail(1)
+        end
+        no_spaces()
+    end
+    if follows == 3
+        // A register from B0 to BF or from A0 to A7
+        n = 15
+        if c == 65
+            code += 48
+            n = 7
+        else if c != 66
+            fail(1)
+        end
+        letter()
+        if digit() > n
+            fail(1)
+        end
+        code += digit()
+        letter()
+    else if follows != 0
+        n = number_()
+        if follows == 1
+            put_code(code)
+            code = n
+        else
+            if byte(n - 1) > 3
+                fail(3)
+            end
+            code += n
+        end
+    end
+    put_code(code)
+    no_spaces()
+end
+
+// The token is the length of the text. The line stands behind it.
+proc assemble()
+    left = t
+    byte behind = fi + t
+    page p = from
+    if behind < fi
+        p += 1
+    end
+    line = p[behind]
+    behind += 1
+    if behind == 0
+        p += 1
+    end
+    hundreds = p[behind]
+    // The number of bytes takes the place of the first character, which is read before.
+    page count_p = from
+    byte count_i = fi
+    code_p = from
+    code_i = fi
+    next()
+    put_code(0)
+    repeat
+        instruction()
+    until c != next_one
+    if c != 0
+        fail(1)
+    end
+    // ACC is 0 behind it.
+    put_code(247)
+    count_p[count_i] = code_i - count_i - 1
+    pass_by(2)
+end
+
 // Find what gives a word a value.
 proc find()
     unpack()
@@ -7602,8 +7823,13 @@ proc find()
     else if op == t_table
         pass_by(t + 1)
     else if op == t_text
+        op = t
         next()
-        pass_by(t + 1)
+        if op == 0
+            assemble()
+        else
+            pass_by(t + 1)
+        end
     else if op == t_skip
         next()
     end
@@ -8916,8 +9142,22 @@ proc segment_()
 end
 
 proc text()
-    copy(2)
+    copy(1)
+    if t != 0
+        copy(1)
+        copy(t + 1)
+        return
+    end
+    // Assembly. What is left of its text goes.
+    copy(1)
+    byte left = t + 1
+    next()
+    left -= t
     copy(t + 1)
+    while left != 0
+        next()
+        left -= 1
+    end
 end
 
 // Statements that become others
@@ -11185,8 +11425,9 @@ proc say()
     byte name = t
     next()
     byte count = t
-    if count == 0
-        next()
+    if count == 0 or name == 0
+        // Nothing, or assembly of the program
+        raw(count)
         return
     end
     byte cell = take()
@@ -11677,6 +11918,13 @@ proc clean_body()
     body()
 end
 
+// Go to the next page if the last round found that what follows does not fit this one.
+proc turn_here()
+    if byte(pl + 1) == bases[byte(ph + turns)]
+        turn()
+    end
+end
+
 proc statement()
     byte chained = 0
     if t == t_else
@@ -11695,8 +11943,9 @@ proc statement()
         // The variables of the common part have theirs already.
         quiet = kept
     end
-    if byte(pl + 1) == bases[byte(ph + turns)]
-        turn()
+    // Behind RETURN the END of a procedure is empty, and the next procedure turns.
+    if t != t_end or depth != 0 or returned == 0
+        turn_here()
     end
     byte start = pl
     clean_body()
@@ -11709,11 +11958,17 @@ proc statement()
         over = 0
         bases[byte(ph + turns)] = start + 1
         moved = 1
-        if start == proc_low[current]
-            // The END before it may begin at the same place, and turns next time.
-            changed = 1
-        end
+        byte whole = place > 1 and start == proc_low[current] and ph == proc_high[current]
         turn()
+        if whole != 0
+            // All of the procedure goes there.
+            proc_low[current] = pl
+            proc_high[current] = ph
+            first_sum += ph + 48
+            if clearing == 0
+                changed = 1
+            end
+        end
     end
     if chained != 0
         facts[depth + last_chain] = 1
@@ -11759,6 +12014,7 @@ proc heading()
         // Something before the procedures
         changed = 1
     end
+    turn_here()
     mark(again)
     first_label = label
     first_sum = sum
