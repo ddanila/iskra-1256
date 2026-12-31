@@ -57,6 +57,19 @@ static bool eject(void) {
   return !fclose(f) && ok;
 }
 
+/* A program that has stopped on an error repeats the same few instructions. Without a
+   device or a key to come, a machine that is as it was before never does anything else. */
+static iskra_functional earlier;
+static bool repeats(const iskra_functional *m, unsigned step) {
+  if(m->pc==earlier.pc && m->acc==earlier.acc && m->sp==earlier.sp) {
+    earlier.instructions=m->instructions;
+    earlier.ticks=m->ticks;
+    if(!memcmp(m,&earlier,sizeof earlier)) return true;
+  }
+  if(!(step&(step-1))) memcpy(&earlier,m,sizeof earlier);
+  return false;
+}
+
 int main(int argc, char **argv) {
   /* П7 polls at its prompt, so a repeated poll there waits for a key, unless
      the time of the next key is known. */
@@ -78,6 +91,7 @@ int main(int argc, char **argv) {
   unsigned long long total=0,due=0;
   uint64_t driven[4]={0};
   int timed=-1,look=1;
+  bool alone=!m.tape && !m.analog && !m.printer;
   for(unsigned i=0;;i++) {
     if(i==1000000000) return 6;
     unsigned pc=m.pc, acc=m.acc, sp=m.sp;
@@ -85,7 +99,12 @@ int main(int argc, char **argv) {
     if(pc==fault) {fprintf(stderr,"arithmetic fault\n"); return 1;}
     /* An error returns to the prompt from any depth. The stack is a ring. */
     if(pc==prompt) depth=0;
-    if(look) {timed=next_timed(total,&due); look=0;}
+    if(look) {
+      timed=next_timed(total,&due);
+      look=0;
+      earlier.pc=0xffff;
+    }
+    if(alone && timed<0 && repeats(&m,i)) return 6;
     if(timed>=0 && total>=due) {
       if(timed==END) {
         timed=-1;

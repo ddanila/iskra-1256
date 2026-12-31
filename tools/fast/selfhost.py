@@ -300,9 +300,10 @@ CALLABLE = {21: (0, 0), 22: (0, 0), 23: (2,)}
 CALLABLE |= dict(random_=(1, 1), abs_=(17, 1), device_=(1, 0, 0, 0))
 
 
-def library():
-    """The tables of compiler.fast with library.fast, tape.fast, both files for fractions and
-    the machine code, and some of the numbers.
+@lru_cache
+def numbered():
+    """The source of the library, the number of each procedure in it, and how many of them
+    do not serve fractions.
 
     What only the library calls gets the last numbers of its group, and the order gives the
     others.
@@ -332,6 +333,13 @@ def library():
     common = len(dict.fromkeys(order))
     order += [*FRACTIONS, *procedures(fractions), *routines()]
     numbers = {name: FIRST + i for i, name in enumerate(dict.fromkeys(order))}
+    return text, numbers, common
+
+
+def library():
+    """The tables of compiler.fast with library.fast, tape.fast, both files for fractions and
+    the machine code, and some of the numbers."""
+    text, numbers, common = numbered()
     found, calls = compiled(text, numbers)
     rare, last = numbers["refuse"], FIRST + common
     for name, routine in routines().items():
@@ -513,11 +521,12 @@ class Error(ValueError):
 def compile_and_run(text, seed=1, execute=True, by=1, kib=KIB):
     """Compile from tape to tape and start the result with Reset.
 
-    The result holds the runs, the recorded cassette, and both memories at the end.
+    The result holds the runs, the recorded cassette, the data RAM that the compiler left,
+    and both memories at the end.
     """
     with tempfile.TemporaryDirectory() as folder:
-        tape, made, ram, program = (
-            Path(folder, n) for n in ("in", "out", "ram", "code")
+        tape, made, left, ram, program = (
+            Path(folder, n) for n in ("in", "out", "left", "ram", "code")
         )
         tape.write_bytes(input_tape(text, by))
         actions = [f"kib={kib}", f"insert={tape}", f"power={seed}", "run"]
@@ -526,13 +535,13 @@ def compile_and_run(text, seed=1, execute=True, by=1, kib=KIB):
             if stops[0].shown.startswith("?"):
                 raise Error(stops[0].shown)
             raise ValueError(f"the compiler stopped: {stops[0]}")
-        actions += ["insert=", f"key={YES}", "run", f"save={made}"]
+        actions += ["insert=", f"key={YES}", "run", f"save={made}", f"ram={left}"]
         if execute:
             actions += ["reset", "run", f"ram={ram}", f"program={program}"]
         stops = machine(*actions)
         if stops[1].why != "stop" or stops[1].shown != "OK":
             raise ValueError(f"the compiler stopped: {stops[1]}")
-        result = dict(stops=stops, tape=made.read_bytes())
+        result = dict(stops=stops, tape=made.read_bytes(), left=left.read_bytes())
         if execute:
             if stops[2].why != "stop" or stops[2].pc != STOP:
                 raise ValueError(f"the program stopped: {stops[2]}")
@@ -542,6 +551,26 @@ def compile_and_run(text, seed=1, execute=True, by=1, kib=KIB):
                 result=ram.read_bytes()[RESULT],
             )
         return result
+
+
+def procedures(text, kib=KIB):
+    """The address of each procedure in what the Iskra makes of a program.
+
+    The last segment of the compiler still has them in its RAM when it ends.
+    """
+    ram = compile_and_run(text, execute=False, kib=kib)["left"]
+    frame = built()["segments"][-1]["debug"]["frames"]["main"]["variables"]
+    low, high = (
+        ram[256 * ram[int(frame[name][1][0][2:-1], 16)] :][:256]
+        for name in ("proc_low", "proc_high")
+    )
+    names = {n: name for name, n in numbered()[1].items()}
+    places = {high[n] * 256 + low[n]: names.get(n, "main") for n in range(20, ARRAYS)}
+    # The program follows the library in the order of its source.
+    own = [at for at in sorted(places) if at > 0x2006]
+    declared = re.findall(r"(?m)^PROC (\w+)", text.upper())
+    places.update(zip(own[len(own) - len(declared) :], declared, strict=True))
+    return {at: places[at] for at in own}
 
 
 def two_cassettes(source, answer=YES, seed=1, by=1, kib=KIB):

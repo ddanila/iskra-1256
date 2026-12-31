@@ -374,7 +374,9 @@ that П7 leaves on a 4 KiB machine, so a port has to be about as compact.
 
 `make interactive-ports` plays each [port](../examples/fast) as its original,
 typed and compiled, and requires the same pictures or scores from all three. It
-reports the time of one step, the memory and the keys to type.
+reports the time of one step, the memory and the keys to type. [This
+tool](../tools/interactive/hot.py) shows which procedures the time goes to, in the code of
+both compilers: `python3 -m tools.interactive.hot xonix`.
 
 * **[Life](../examples/fast/games/life.fi)** takes 7 s for a generation, 0.9 s compiled
   and 52 s in П7. It fits a 4 KiB machine, while the original needs 8 KiB for its
