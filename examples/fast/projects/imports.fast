@@ -1,0 +1,13 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// Show 2 to the power of 50, which has 16 digits, with the procedure of the calculator. The
+// result is its last digit.
+import "lib/format.fast"
+
+proc main(): byte
+    decimal power = 1
+    for n = 1 to 50
+        power += power
+    end
+    print_decimal(power)
+    return digit(power, 0)
+end

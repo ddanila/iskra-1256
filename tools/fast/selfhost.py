@@ -20,8 +20,9 @@ from pathlib import Path
 
 from .grammar import FUNCTIONS
 from .cassette import programs, unpack, zones
-from .projects import build, check
+from .projects import build, check, read_files
 from .syntax import in_display_codes
+from .modules import in_order
 from .monitor import monitor
 from .trace import difference
 
@@ -99,8 +100,9 @@ def machine(*actions):
 
 
 def source_zones(text):
-    """A source on tape"""
-    return zones(in_display_codes(text))
+    """A source on tape, or several with the program as the last one"""
+    parts = [text] if isinstance(text, str) else text
+    return b"".join(zones(in_display_codes(part)) for part in parts)
 
 
 def input_tape(text, by=1):
@@ -752,8 +754,8 @@ def stages(text, kib, folder, seed=1):
     """Do it with one cassette, and write out each start of the monitor to the folder.
 
     The monitor starts every program as if power had just come on, so a stage is a run
-    of its own. Return them as actions for the Verilog model, with what it must report,
-    and what the display shows in all.
+    of its own. Return them as actions for the Verilog model, with what it must report
+    and what it must display.
     """
     tape = folder / "tape"
     tape.write_bytes(input_tape(text, 2))
@@ -763,19 +765,22 @@ def stages(text, kib, folder, seed=1):
     starts = []
     while (at := folder / f"{len(starts)}.at").exists():
         starts.append(tuple(map(int, at.read_text().split())))
+    shown = (asked.shown + end.shown).encode()
     found = []
-    for n, ((begun, position), (ended, wound)) in enumerate(pairwise(starts)):
+    for n, (first, following) in enumerate(pairwise(starts)):
+        (begun, position, text), (ended, wound, until) = first, following
         key = [f"+key={NO}"] if begun <= asked.instructions < ended else []
-        found.append((n, [f"+position={position}", *key], [ended - begun, wound]))
-    return found, asked.shown + end.shown
+        what = [ended - begun, wound], shown[text:until]
+        found.append((n, [f"+position={position}", *key], *what))
+    return found
 
 
 def on_rtl(stage, kib, folder):
     """Repeat a stage on the Verilog model.
 
-    Return what differs from the start of the next one, and what the display shows.
+    Return what differs from the start of the next one or from the display.
     """
-    n, actions, end = stage
+    n, actions, end, text = stage
     # About 20 settled steps make an instruction.
     limit = f"+limit={40 * end[0]}"
     done = subprocess.run(
@@ -801,29 +806,33 @@ def on_rtl(stage, kib, folder):
         == (folder / f"{n + 1}.tap").read_bytes(),
     )
     shown = bytes.fromhex("".join(re.findall(r"^SHOW (..)$", done.stdout, re.M)))
-    return [f"{name} {n}" for name, ok in same.items() if not ok], shown.decode()
+    same["screen"] = shown == text
+    return [f"{name} {n}" for name, ok in same.items() if not ok]
 
 
-def compare_rtl(cassettes):
+def compare_rtl(cassettes, part=1, parts=1):
     """Take programs through the Verilog model, all stages side by side.
 
-    Return for each what is different from the functional processor.
+    With several parts, each one takes stages that add up to about the same time. Return
+    for each program what is different from the functional processor.
     """
     with tempfile.TemporaryDirectory() as name, ThreadPoolExecutor(cpu_count()) as pool:
-        runs = []
+        every = []
         for number, (text, kib) in enumerate(cassettes):
             folder = Path(name, str(number))
             folder.mkdir()
             (folder / "monitor.hex").write_text(loader().hex("\n"))
-            found, shown = stages(text, kib, folder)
-            runs.append((shown, [pool.submit(on_rtl, s, kib, folder) for s in found]))
-        differences = []
-        for shown, jobs in runs:
-            results = [job.result() for job in jobs]
-            wrong = [name for names, _ in results for name in names]
-            if "".join(text for _, text in results) != shown:
-                wrong.append("screen")
-            differences.append(wrong)
+            every += [(number, s, kib, folder) for s in stages(text, kib, folder)]
+        loads = [0] * parts
+        jobs = []
+        for number, stage, *where in sorted(every, key=lambda x: -x[1][2][0]):
+            least = loads.index(min(loads))
+            loads[least] += stage[2][0]
+            if least == part - 1:
+                jobs.append((number, pool.submit(on_rtl, stage, *where)))
+        differences = [[] for _ in cassettes]
+        for number, job in jobs:
+            differences[number] += job.result()
     return differences
 
 
@@ -877,6 +886,18 @@ def report(text):
     return made, found
 
 
+def origin(files, line):
+    """The file and the line in it for a line of all the text on the tape"""
+    *others, entry = files
+    for name in others:
+        count = files[name].count("\n")
+        if line <= count:
+            # The first line has the name.
+            return f"{name}:{line - 1}"
+        line -= count
+    return f"{entry}:{line}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("source", type=Path, nargs="?", default=HERE / "self/gcd.fast")
@@ -889,10 +910,18 @@ def main():
         action="store_true",
         help="compare with the Verilog model, which is slow",
     )
+    parser.add_argument(
+        "--part", default="1/1", metavar="N/M", help="only the Nth of M parts of --rtl"
+    )
     args = parser.parse_args()
+    try:
+        files = in_order(args.source.name, read_files([args.source]))
+    except (OSError, ValueError) as exc:
+        parser.exit(1, f"{args.source}: {exc}\n")
+    text = list(files.values())
     if args.rtl:
-        cassettes = [(args.source.read_text(), LEAST), (source(), KIB)]
-        found = compare_rtl(cassettes)
+        cassettes = [(text, LEAST), (source(), KIB)]
+        found = compare_rtl(cassettes, *map(int, args.part.split("/")))
         print(json.dumps(dict(rtlDifferences=found)))
         if any(found):
             parser.exit(1, "the Verilog model differs\n")
@@ -901,11 +930,10 @@ def main():
         renew()
         return
     try:
-        text = args.source.read_text()
         made, found = report(text)
     except Error as exc:
-        parser.exit(1, f"{args.source}: the Iskra shows {exc}\n")
-    except (OSError, ValueError) as exc:
+        parser.exit(1, f"{origin(files, exc.line)}: the Iskra shows {exc}\n")
+    except ValueError as exc:
         parser.exit(1, f"{args.source}: {exc}\n")
     args.o.mkdir(parents=True, exist_ok=True)
     (args.o / "compiler.tap").write_bytes(generation(2))

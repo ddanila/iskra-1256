@@ -16,7 +16,8 @@ SELF = (
     "cassette is what it compiles. Press Run. When the screen asks NEW TAPE Y/N, choose N "
     "under the CRT and send it. The new program then starts from the same cassette and "
     "leaves its result in B0, at RAM address 0020. To let the compiler compile itself, "
-    "put compiler.fast behind the program instead. FAST Interactive can also bring a "
+    "put compiler.fast behind the program instead. With imports.fast, the file that it "
+    "imports goes onto the cassette too. FAST Interactive can also bring a "
     "program here that you have typed there."
 )
 
@@ -45,7 +46,7 @@ def lessons():
         paths = [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]
         settings = dict(*more)
         if name := settings.get("data"):
-            paths.append((root / entry).with_name(name))
+            paths += [(root / entry).with_name(name), root / "projects/imports.fast"]
         base = dict(version=1, opt=2, kib=4, args=args)
         yield dict(
             title=title,

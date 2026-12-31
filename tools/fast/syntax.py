@@ -138,6 +138,9 @@ def in_display_codes(source):
 
     def line(row):
         code = uncommented(row)
+        if re.match(r'\s*(import|export)\s*"', code):
+            # The name of a file is never shown.
+            return row
         return (
             re.sub(
                 '"([^"]*)"',

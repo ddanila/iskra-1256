@@ -1,6 +1,7 @@
 """The compiler written in FAST, which runs on the simulated Iskra."""
 
 import random
+import re
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +12,7 @@ from unittest.mock import patch
 from tools.fast import selfhost, trace
 from tools.fast.cassette import programs as programs_on
 from tools.fast.export import lessons
+from tools.fast.modules import in_order
 from tools.fast.projects import build
 from tools.fast.runtime import execute, read
 from tools.fast.trace import models
@@ -63,11 +65,10 @@ OPERATORS = {
 }
 
 
-def on_host(text):
+def on_host(text, files=()):
     """The result of the same source with the Python compiler."""
-    project = build(
-        dict(entry="a.fast", files={"a.fast": text}, target="unharvard", kib=8)
-    )
+    files = {**dict(files), "a.fast": text}
+    project = build(dict(entry="a.fast", files=files, target="unharvard", kib=8))
     last = [project, *project.get("segments", [])][-1]["debug"]
     ram = execute(
         project["bytes"],
@@ -974,6 +975,63 @@ def assembly(chance, cell):
     return f"asm {line}" + chance.choice(("", " // a | b", "   "))
 
 
+# Files for programs that import. Their variables have first values before and behind
+# procedures.
+COUNTER = """// A file with everything that others may use
+const first_step = 3
+byte count_all = 5
+word sum_all = 1000
+table steps_of = 1, 2, 40
+byte seen_all[4]
+export proc count_up(): byte
+count_all += first_step
+seen_all[1] = count_all
+return count_all + steps_of[2]
+end
+export proc add_up(n: word)
+word old = sum_all
+sum_all = old + n
+end
+"""
+TWICE = """import "counter.fast"
+byte own_all = 7
+export proc count_twice(): byte
+byte before = count_up()
+own_all += before
+add_up(count_up())
+return own_all
+end
+"""
+
+
+def in_files(chance, program):
+    """The same program in three files or more, and what its result grows by"""
+    lines = program.text.split("\n")
+    starts = [i for i, line in enumerate(lines) if line.lstrip().startswith("proc ")]
+    names = [lines[i].split()[1].split("(")[0] for i in starts]
+    files = {"lib/counter.fast": COUNTER, "lib/twice.fast": TWICE}
+    heads = ['import "lib/twice.fast"']
+    first = next(
+        (i for i, line in enumerate(lines) if line.split()[:1] == ["segment"]),
+        starts[names.index("main")],
+    )
+    cuts = [i for i in [*starts[1:], first] if starts[0] < i <= first]
+    if cuts:
+        # Another file has the variables and some of the procedures.
+        k = chance.choice(cuts)
+        own = "\n".join(lines[:k])
+        files["own.fast"] = re.sub(r"(?m)^(\s*)proc ", r"\1export proc ", own) + "\n"
+        heads.append('import "own.fast"')
+        lines = lines[k:]
+    more = 0
+    if names.count("main") == 1:
+        lines = [re.sub(r"^(\s*)proc main\(", r"\1proc run_all(", x) for x in lines]
+        lines += ["proc main(): byte", "byte result = run_all()"]
+        lines += ["result += count_twice() + byte(sum_all)", "return result", "end"]
+        more = 7 + 48 + 1051 & 255
+    return "\n".join([*heads, "byte last_all = 9", *lines]) + "\n", files, more
+
+
 def programs(seeds):
     for seed in seeds:
         program = Program(seed)
@@ -1331,6 +1389,12 @@ class Compiler(unittest.TestCase):
         own = build(dict(spec, data=spec["entry"]))
         whole = selfhost.input_tape(selfhost.source())
         self.assertEqual(bytes(own["debug"]["tape"]), whole)
+        # A text brings what it imports.
+        files = {"lib/twice.fast": TWICE, "lib/counter.fast": COUNTER, **files}
+        files["shown.fast"] = 'import "lib/twice.fast"\n' + START + "return 1\nend\n"
+        project = build(dict(spec, data="shown.fast", files=files))
+        tape = selfhost.input_tape(in_order("shown.fast", files).values())
+        self.assertEqual(bytes(project["debug"]["tape"]), tape)
         plain = dict(entry="a.fast", files={"a.fast": START + "return 1\nend\n"})
         for change, error in (
             (dict(data="b.fast"), "missing data file"),
@@ -1643,6 +1707,91 @@ class Compiler(unittest.TestCase):
         }
         self.check_results(head, start, cases)
 
+    def test_imports(self):
+        """Programs in several files, for two generations and the Python compiler"""
+
+        def check(item):
+            seed, program, result = item
+            text, files, more = in_files(random.Random(seed), program)
+            tape = in_order("a.fast", {**files, "a.fast": text}).values()
+            for by in (1, 2):
+                try:
+                    made = selfhost.compile_and_run(list(tape), seed, by=by)
+                except selfhost.Error as error:
+                    self.assertIn(error.code, (2, 4, 13), text)
+                    return False
+                self.assertEqual(made["result"], result + more & 255, text)
+            if seed % 4 == 0:
+                try:
+                    self.assertEqual(on_host(text, files), result + more & 255, text)
+                except ValueError as error:
+                    self.assertRegex(str(error), "exceeds 16 KiB|zero exhausted")
+            return True
+
+        selfhost.generation(2)
+        with ThreadPoolExecutor(6) as pool:
+            done = list(pool.map(check, programs(range(700, 780))))
+        self.assertGreater(sum(done), 65)
+
+    def test_import_cassettes(self):
+        """Several files with each way to change cassettes, and with little RAM"""
+        text = 'import "lib/twice.fast"\nbyte last = 9\n'
+        text += START + "last += count_twice()\nreturn last\nend\n"
+        files = {"lib/counter.fast": COUNTER, "lib/twice.fast": TWICE, "a.fast": text}
+        tape = list(in_order("a.fast", files).values())
+        self.assertEqual(selfhost.compile_and_run(tape, kib=8)["result"], 64)
+        self.assertEqual(selfhost.compile_and_go(tape)[0], 64)
+        source = selfhost.source_zones(tape)
+        for answer in (selfhost.YES, selfhost.NO):
+            last = selfhost.two_cassettes(source, answer)[0][-1]
+            self.assertEqual((last.why, last.pc), ("stop", selfhost.STOP))
+
+    def test_origin(self):
+        """The place of a line that the Iskra shows"""
+        files = {"b.fast": "const n = 1\n", "a.fast": 'import "b.fast"\nproc main()\n'}
+        files = in_order("a.fast", files)
+        found = [selfhost.origin(files, line) for line in (2, 3, 4)]
+        self.assertEqual(found, ["b.fast:1", "a.fast:1", "a.fast:2"])
+
+    def test_import_errors(self):
+        """What the tape or the program lacks"""
+        main = START + "return 1\nend\n"
+        library = 'export "lib.fast"\nexport proc f()\nend\n'
+        cases = {
+            (library, 'import "b.fast"\n' + main): (7, 4),
+            (library, "import lib\n" + main): (1, 4),
+            (library, 'import "lib\n' + main): (1, 4),
+            (library, 'proc g()\nend\nimport "lib.fast"\n' + main): (6, 6),
+            (library, "byte f = 1\n" + main): (12, 4),
+            (library, "export byte x\n" + main): (1, 4),
+            (library, library, main): (12, 5),
+            ('export "lib.fast"\nproc f()\nend\n', main): (1, 2),
+            ('export "lib.fast"\nexport ' + main, main): (6, 5),
+        }
+        for tape, (code, line) in cases.items():
+            with self.subTest(tape), self.assertRaises(selfhost.Error) as caught:
+                selfhost.compile_and_run(tape)
+            self.assertEqual(
+                (caught.exception.code, caught.exception.line), (code, line)
+            )
+        # Upper case, as typed on the Iskra, means the same.
+        text = ('EXPORT "LIB"\nEXPORT PROC F(): BYTE\nRETURN 7\nEND\n',)
+        text += ('IMPORT "A/LIB.FAST"\nPROC MAIN(): BYTE\nRETURN F()\nEND\n',)
+        self.assertEqual(selfhost.compile_and_run(text)["result"], 7)
+        for files in (
+            {
+                "a.fast": 'import "x/t.fast"\nimport "y/t.fast"\n',
+                "x/t.fast": "",
+                "y/t.fast": "",
+            },
+            {
+                "a.fast": 'import "a_file_with_a_long_name.fast"\n',
+                "a_file_with_a_long_name.fast": "",
+            },
+        ):
+            with self.assertRaisesRegex(ValueError, "short name"):
+                in_order("a.fast", files)
+
     def test_assembly(self):
         """Assembly does the same with both compilers, and only simple lines pass."""
         chance = random.Random(5)
@@ -1708,13 +1857,21 @@ class Compiler(unittest.TestCase):
                 self.assertEqual(made["result"], on_host(text))
 
     def test_examples(self):
-        """These have no arguments and no other files."""
-        for name, result in {"assembly": 1464, "records": 7}.items():
+        """These have no arguments."""
+        folder = selfhost.HERE / "projects"
+        library = {"lib/format.fast": (folder / "lib/format.fast").read_text()}
+        for name, result, files, shown in (
+            ("assembly", 1464, {}, ""),
+            ("records", 7, {}, ""),
+            ("imports", 4, library, "1125899906842624"),
+        ):
             with self.subTest(name):
-                text = (selfhost.HERE / f"projects/{name}.fast").read_text()
-                self.assertEqual(on_host(text), result)
-                made = selfhost.compile_and_run(text)
+                text = (folder / f"{name}.fast").read_text()
+                self.assertEqual(on_host(text, files), result)
+                tape = in_order("a.fast", {**files, "a.fast": text})
+                made = selfhost.compile_and_run(list(tape.values()))
                 self.assertEqual(made["result"], result & 255)
+                self.assertIn(shown, made["stops"][-1].shown)
 
     def test_signs(self):
         """What programs do with BOOL, SBYTE, INTEGER and numbers below 0"""

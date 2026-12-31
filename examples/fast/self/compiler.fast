@@ -472,7 +472,7 @@ segment
 // Python compiler knows. Behind 29, 58, 26 and 1 there is a number as well: of the statement
 // for the screen or the keyboard, or of the procedure, which is 0 for FRACTION.
 table known = 2, "IF", 3, 4, "ELSE", 4, 3, "END", 5, 5, "WHILE", 6, 3, "FOR", 7, 2, "TO", 8, 6, "DOWNTO", 9, 6, "REPEAT", 10, 5, "UNTIL", 11, 6, "RETURN", 12, 5, "BREAK", 13, 8, "CONTINUE", 14, 7, "RESTART", 15, 4, "PROC", 16, 5, "TABLE", 17, 5, "CONST", 18, 7, "SEGMENT", 19, 4, "MAIN", 20, 4, "BYTE", 27, 4, "WORD", 28, 4, "PAGE", 51, 6, "STRING", 52, 4, "BOOL", 53, 5, "SBYTE", 54, 7, "INTEGER", 55, 4, "TRUE", 56, 5, "FALSE", 57, 0
-table known_too = 3, "SLT", 31, 2, "OR", 32, 3, "XOR", 33, 3, "AND", 34, 4, "NORM", 41, 3, "SHL", 42, 3, "SHR", 43, 4, "QMUL", 46, 3, "MOD", 49, 3, "NOT", 59, 6, "APPEND", 22, 12, "CLEAR", 127, "STRING", 21, 6, "LENGTH", 60, 2, "IO", 61, 4, "XCHG", 62, 4, "POLL", 63, 3, "ASM", 29, 12, 6, "EXTERN", 30, 0
+table known_too = 3, "SLT", 31, 2, "OR", 32, 3, "XOR", 33, 3, "AND", 34, 4, "NORM", 41, 3, "SHL", 42, 3, "SHR", 43, 4, "QMUL", 46, 3, "MOD", 49, 3, "NOT", 59, 6, "APPEND", 22, 12, "CLEAR", 127, "STRING", 21, 6, "LENGTH", 60, 2, "IO", 61, 4, "XCHG", 62, 4, "POLL", 63, 3, "ASM", 29, 12, 6, "IMPORT", 29, 13, 6, "EXPORT", 29, 14, 6, "EXTERN", 30, 0
 table known_last = 5, "PRINT", 29, 0, 5, "WRITE", 29, 1, 3, "PUT", 29, 2, 2, "AT", 29, 3, 4, "WAIT", 29, 4, 5, "INPUT", 29, 5, 3, "KEY", 29, 6, 6, "NUMBER", 25, 4, "SAVE", 29, 8, 4, "LOAD", 29, 9, 6, "REWIND", 29, 10, 6, "OUTPUT", 29, 11, 6, "RECORD", 2, 4, "LONG", 0, 33, 5, "FIXED", 0, 34, 7, "DECIMAL", 0, 36, 0
 
 table known_fractions = 8, "FRACTION", 26, 0, 4, "SQRT", 26, 128, 2, "LN", 26, 129, 3, "EXP", 26, 130, 3, "SIN", 26, 131, 3, "COS", 26, 132, 3, "TAN", 26, 133, 4, "ATAN", 26, 134, 0
@@ -601,6 +601,8 @@ byte ended = 0
 // behind it.
 byte last = 0
 byte ender = 0
+// 1 in an imported file
+byte filed = 0
 // Conditions may jump at AND and OR.
 byte conditional = 0
 // The sign of an assignment is read.
@@ -968,6 +970,35 @@ proc add_letter(small: byte)
     row += row + small
 end
 
+// Find the name that stands behind the last one.
+proc find()
+    np[ni] = size
+    row = row and rows - 1
+    fp = kinds[row]
+    ei = kinds[row + rows]
+    fresh = 0
+    while fp != 0
+        byte n = fp[ei]
+        if n == size
+            if same() != 0
+                break
+            end
+        end
+        ei += n
+        n = fp[ei + 3]
+        ei = fp[ei + 4]
+        fp = n
+    end
+    if fp == 0
+        fresh = 1
+        found = 0
+        return
+    end
+    ei += size
+    found = fp[ei + 1]
+    kind = fp[ei + 2]
+end
+
 // Read a word and find it. It is written behind the last name, and only keep makes it stay.
 // The search begins with the last name, so those of this procedure come first. The name of a
 // field begins with the number of its record.
@@ -999,31 +1030,7 @@ proc read_name(record_: byte)
         add_letter(small)
         advance()
     end
-    np[ni] = size
-    row = row and rows - 1
-    fp = kinds[row]
-    ei = kinds[row + rows]
-    fresh = 0
-    while fp != 0
-        byte n = fp[ei]
-        if n == size
-            if same() != 0
-                break
-            end
-        end
-        ei += n
-        n = fp[ei + 3]
-        ei = fp[ei + 4]
-        fp = n
-    end
-    if fp == 0
-        fresh = 1
-        found = 0
-        return
-    end
-    ei += size
-    found = fp[ei + 1]
-    kind = fp[ei + 2]
+    find()
     if found == t_record and c == 40
         // It is a procedure further down.
         found = t_extra
@@ -2040,6 +2047,43 @@ proc say(what: byte)
     end
 end
 
+// The name of a file, without its folder and its type. An imported file stands on the tape
+// before the program and begins with EXPORT and its name, which IMPORT looks for.
+proc file_name(exports: byte)
+    outside()
+    wanted(34)
+    byte sign = 0
+    repeat
+        size = 0
+        row = 0
+        // No letter has this number.
+        add_letter(1)
+        while c > 47
+            if size == 15
+                fail(12)
+            end
+            add_letter(c or 32)
+            advance()
+        end
+        sign = c
+        advance()
+    until sign != 47
+    while sign != 34
+        if sign < 32
+            fail(1)
+        end
+        sign = c
+        advance()
+    end
+    find()
+    if exports != 0
+        filed = 1
+        keep(0, 0)
+    else if fresh != 0
+        fail(7)
+    end
+end
+
 proc statement()
     read_word()
     byte name = found
@@ -2057,6 +2101,22 @@ proc statement()
         end
         new_fraction()
         return
+    end
+    if name == t_say and kind > 12
+        byte exports = kind - 13
+        skip()
+        if exports == 0 or c == 34
+            file_name(exports)
+            return
+        end
+        next_word()
+        name = found
+        if name != t_proc
+            fail(1)
+        end
+    else if name == t_proc and filed != 0
+        // It needs EXPORT.
+        fail(1)
     end
     begin_line()
     if name >= t_proc and name <= t_segment
@@ -2191,6 +2251,28 @@ proc read_line()
     end
 end
 
+// Its first zone is there.
+proc begin_file()
+    ahead = zone[0]
+    next_c = 1
+    advance()
+end
+
+// An imported file ends. Its names stay, but those of its last procedure go.
+proc next_file()
+    leave_names()
+    if ended != 0 or common_np != 0
+        fail(6)
+    end
+    inside = 0
+    filed = 0
+    valued = 0
+    // The next segments find the place by that.
+    out2(t_skip, 0)
+    next_zone()
+    begin_file()
+end
+
 proc main()
     // The next segments come before the source.
     for i = 1 to 10
@@ -2208,12 +2290,13 @@ proc main()
         rewind_()
         load_zone()
     end
-    ahead = zone[0]
-    next_c = 1
     zones = 1
-    advance()
+    begin_file()
     while c != 0
         read_line()
+        if c == 0 and filed != 0
+            next_file()
+        end
     end
     if ended == 0
         fail(6)
@@ -4424,11 +4507,17 @@ proc new_variable()
     set_variable(name)
 end
 
-proc procedure()
+// The numbers of the variables of the last procedure are free again.
+proc leave_procedure()
     if local != 0
         variable_ = local
         number_ = local_number
+        local = 0
     end
+end
+
+proc procedure()
+    leave_procedure()
     local = variable_
     local_number = number_
     copy(1)
@@ -4475,10 +4564,7 @@ end
 // The next segment does not have what stood in this one.
 proc segment_()
     if common_variable == 0
-        if local != 0
-            variable_ = local
-            number_ = local_number
-        end
+        leave_procedure()
         common_variable = variable_
         common_number = number_
         common_arrays = arrays
@@ -4654,6 +4740,10 @@ proc main()
     while t != 0
         if t == t_skip
             copy(1)
+            if t == 0
+                // An imported file ends.
+                leave_procedure()
+            end
             for i = 1 to t
                 next_line()
             end
@@ -7350,6 +7440,10 @@ end
 proc read_line()
     if t == t_skip
         next()
+        if t == 0
+            // An imported file ends.
+            leave_procedure()
+        end
         for i = 1 to t
             next_line()
             skipped += 1
@@ -12047,6 +12141,17 @@ proc set_early(count: byte)
     end
 end
 
+// The code before the procedures goes on here.
+proc more_values()
+    room(3)
+    land_chain()
+    chain += 1
+    if chain == p_head
+        fail(13)
+    end
+    first_values()
+end
+
 // What stands outside the procedures. The result is 1 for the first value of a variable.
 proc global(): byte
     if t == t_proc
@@ -12061,12 +12166,13 @@ proc global(): byte
         end
         return 0
     end
-    if place != 0 and counting != 0
-        fail(6)
-    end
     if t == t_table
         table_()
         return 0
+    end
+    if place != 0
+        // An imported file stands before it.
+        more_values()
     end
     return 1
 end
@@ -12143,11 +12249,7 @@ proc own_part()
     lines(1)
     kept = 0
     if place != 0
-        // The code before the common procedures goes on here.
-        room(3)
-        land_chain()
-        chain = 1
-        first_values()
+        more_values()
     end
 end
 

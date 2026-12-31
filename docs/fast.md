@@ -386,7 +386,9 @@ Import procedures with `import "lib/format.fast"`. Paths are relative
 to the importing file. Declare each imported procedure with `export proc`.
 An imported file may declare variables and tables before its procedures. All
 files share one namespace. Keep `main` in the entry.
-The [calculator](../examples/fast/projects/calculator.fast) combines
+[This example](../examples/fast/projects/imports.fast) shows a number of 16 digits, and [the
+compiler on the Iskra](unharvard.md#files-that-a-program-imports) takes it too. The
+[calculator](../examples/fast/projects/calculator.fast) combines
 a FAST formatter with assembly keyboard and display routines.
 
 ```sh
@@ -433,7 +435,7 @@ python3 -m tools.fast run examples/fast/self/compiler.fast --target unharvard --
 ```
 
 In a project, `"data"` names one of its files, and any other FAST file that the program
-does not import may take its place. The monitor stops the tape right behind the program,
+does not import may take its place. The files that such a text imports go before it. The monitor stops the tape right behind the program,
 so `io` or the [tape library](../examples/fast/lib/tape.asm) continues with the text. In
 DAC, **Behind the program** chooses the file.
 

@@ -5,7 +5,7 @@ from .cassette import zones
 from .compiler import Compiler
 from .flow import smallest, static_cost
 from .layout import render
-from .modules import imported, sources
+from .modules import imported, in_order, sources
 from .targets import resolve
 
 from .relocation import RAM, fail, split, declarations, assemble, probe
@@ -26,7 +26,9 @@ def project(spec, expanded, check):
         raise ValueError("missing data file " + name)
     if not resolve(spec.get("target", "rom")).cassette:
         raise ValueError("data needs the unharvard target")
-    data = zones(in_display_codes(files[name]))
+    # What this text imports stands before it.
+    texts = in_order(name, files).values() if name.endswith(".fast") else [files[name]]
+    data = b"".join(zones(in_display_codes(text)) for text in texts)
     own = imported(entry, files) if entry.endswith((".fast", ".fi")) else ()
     code = {n: text for n, text in files.items() if n in own or n[-5:] != ".fast"}
     result = _segments(dict(spec, files=code), expanded, check)

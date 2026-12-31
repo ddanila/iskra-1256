@@ -74,9 +74,9 @@ def main():
                 files=read_files([args.source, *args.asm]),
             )
         if args.data:
-            text = args.data.read_text()
-            if spec["files"].setdefault(args.data.name, text) != text:
-                raise ValueError("duplicate project file " + args.data.name)
+            for name, text in read_files([args.data]).items():
+                if spec["files"].setdefault(name, text) != text:
+                    raise ValueError("duplicate project file " + name)
             spec["data"] = args.data.name
         for key, val in [
             ("target", args.target),

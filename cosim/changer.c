@@ -12,7 +12,8 @@
  *   program=FILE  write out the 8 KiB of program RAM
  *   state=PREFIX  write out the state now and whenever the monitor begins again. The
  *                 Nth one is PREFIXN.ram, PREFIXN.tap and PREFIXN.at, which has the
- *                 instructions so far and the position of the tape
+ *                 instructions so far, the position of the tape and the number of
+ *                 characters displayed
  * Each run prints why and where it stopped, its time in units of 0.1 us, the
  * instructions, the peak depth of the stack, the zones read and written, the
  * rewinds, the bytes of RAM written since the program at 2000 began, and what
@@ -33,7 +34,7 @@ static iskra_unharvard card;
 static iskra_tape tape;
 static iskra_observation bus;
 static uint64_t start_ticks, start_steps;
-static unsigned depth, peak, loaded, recorded, rewinds;
+static unsigned depth, peak, loaded, recorded, rewinds, displayed;
 static bool guest, stocked;
 static const char *states;
 static unsigned state_count;
@@ -57,13 +58,13 @@ static void state(void) {
   dump(name,media,tape.length);
   strcpy(name+stem,".at");
   FILE *f=file(name,"w");
-  fprintf(f,"%" PRIu64 " %zu\n",m.instructions-start_steps,tape.position);
+  fprintf(f,"%" PRIu64 " %zu %u\n",m.instructions-start_steps,tape.position,displayed);
   if(fclose(f)) exit(2);
 }
 static void count(void) {
   start_ticks=m.ticks;
   start_steps=m.instructions;
-  depth=peak=loaded=recorded=rewinds=0;
+  depth=peak=loaded=recorded=rewinds=displayed=0;
   guest=false;
 }
 static void insert(const char *name) {
@@ -123,6 +124,7 @@ static void run(void) {
     if(r==ISKRA_F_DISPLAY) {
       if(length==sizeof shown) break;
       shown[length++]=(char)m.output;
+      displayed++;
     } else if(r!=ISKRA_F_STEP) {
       why=r<sizeof names/sizeof *names ? names[r] : "fault";
       break;

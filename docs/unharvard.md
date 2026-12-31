@@ -220,7 +220,9 @@ machine code. Each shows the same screens as the program that was typed.
   ones](fast.md#native-programs) as with the Python compiler. The seventh segment puts their
   bytes in place of their text.
 
-These are missing: imports, and procedures in assembly from other files.
+* [`import`](#files-that-a-program-imports) and `export proc` for programs in several files.
+
+Procedures in assembly from other files are missing.
 
 The processor has no instruction for a product, a shift or the bits of two variables, and
 the screen and the keyboard need several each. Procedures of a
@@ -271,6 +273,31 @@ tape without a source or one that ends before the source does. A program with a 
 and a fraction, or with too many variables of four and eight bytes, gives 13. An index that turns out to be
 outside a string or an array of several pages stops the program, and so does a division by
 zero.
+
+### Files that a program imports
+
+The Iskra reads the tape once, in order. So **each imported file stands on it before the
+files that import it**, and the program is the last one. Every file is a text of its own
+with a zero byte at its end. Its first line gives its name:
+
+```text
+export "lib/format.fast"
+export proc print_decimal(value: decimal)
+```
+
+`import "lib/format.fast"` finds out whether that file has gone by. It compares only the
+last part of the path up to the dot, with up to 14 letters, so `import "FORMAT"` means the
+same. A missing file gives error 7. An imported file has variables, constants, tables and
+procedures, but neither `main` nor segments. All files share one set of names, and what a
+file declares belongs to every segment of the program.
+
+The build tools put the files in this order and add the first line. The Python compiler
+accepts the line and ignores it. The lines of all files on the tape count as one text when
+the Iskra shows an error. This command translates that into a file and its line:
+
+```sh
+python3 -m tools.fast.selfhost examples/fast/projects/imports.fast
+```
 
 ### How fractions become calls
 
@@ -391,7 +418,7 @@ A zero byte ends the source on tape, and more zeros fill the zone.
 While the source is read, tokens fill RAM from one end and names from the other. An argument,
 the end of its call and the end of the line often follow each other, and most lines begin
 with one of five tokens. So such neighbours share a byte until the next segment. When the
-compiler reads itself, 1.7 KB stay free between tokens and names. Its own tables for the
+compiler reads itself, 0.8 KB stay free between tokens and names. Its own tables for the
 library are packed in the same way.
 
 The first 13 global variables have cells from the first one up, most of them registers. The
@@ -410,13 +437,13 @@ ninth segment knows, `a` waits in a cell of the caller until `g` is done.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 326.4 KB |
-| Segments by the Python compiler | 1,190, 7,540, 6,892, 7,832, 7,293, 7,888, 3,335, 7,799, 4,356, 4,430, 4,375 and 8,095 bytes |
-| Segments by the Iskra | 1,671, 7,417, 5,881, 6,796, 6,845, 7,833, 3,675, 7,865, 5,310, 5,066, 5,068 and 8,154 bytes |
+| Source | 328.6 KB |
+| Segments by the Python compiler | 1,208, 7,844, 6,892, 7,807, 7,293, 7,869, 3,335, 7,799, 4,356, 4,430, 4,375 and 8,109 bytes |
+| Segments by the Iskra | 1,849, 7,686, 5,881, 6,790, 6,845, 7,851, 3,675, 7,865, 5,310, 5,066, 5,068 and 8,163 bytes |
 | Data RAM written | 65,068 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 344 s of processor time |
-| Zones read and recorded | 1,880 and 295 |
+| From power-on to `OK` | 346 s of processor time |
+| Zones read and recorded | 1,890 and 298 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
@@ -440,7 +467,8 @@ and the RTL CPU goes from every start to the next, all of them side by side. Eac
 must take the same instructions and leave the same RAM, cassette and place of the tape as
 the next one begins with. Nothing passes the registers on, so this also shows that no
 segment depends on them. To repeat this on GitHub, select **compiler** when starting
-the [regression workflow](../.github/workflows/regression.yml).
+the [regression workflow](../.github/workflows/regression.yml). Four machines share the
+stretches there, as `make fast-self-rtl PART=1/4` does.
 
 ## Monitor protocol
 

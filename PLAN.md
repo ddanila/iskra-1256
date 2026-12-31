@@ -98,7 +98,8 @@ its own source on the simulated Iskra and reproduces itself byte for byte, on th
 and Verilog models too. It needs the UnHarvard card with 8 KiB of program RAM and 64 KiB of data RAM.
 With FAST Interactive on the card a program goes [from the keyboard to machine
 code](docs/unharvard.md#from-the-keyboard-to-a-program) on one Iskra, if its code fits the
-card. All ports do. Imports are missing.
+card. All ports do. A program that takes [procedures in assembly from other
+files](docs/fast.md#native-programs) needs the Python compiler.
 
 ## Standard of evidence
 
