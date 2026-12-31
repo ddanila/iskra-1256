@@ -1,0 +1,684 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+const t_divide = 48
+const t_mod = 49
+
+// What the first tokens of a line are that share one with the end of the line before
+table begins = 53, 23, 5, 3
+// The instructions of ASM: the code, what follows, and the name. A number up to 255 is 1, one
+// from 1 to 4 is 2, and a register is 3.
+table mnemonics = 128, 3, 3, "ADD", 64, 3, 3, "SUB", 192, 3, 2, "ST", 35, 1, 4, "ADDI", 32, 1, 4, "XORI", 33, 1, 4, "ANDI", 34, 1, 3, "ORI", 107, 2, 4, "ADDK", 103, 2, 4, "SUBK", 41, 0, 2, "IO", 39, 0, 4, "XCHG", 40, 0, 4, "POLL", 63, 0, 4, "PAGE", 53, 0, 6, "BCDADD", 54, 0, 6, "BCDSUB", 0
+// The current token and the place of the next one
+byte t = 0
+byte fi = 0
+// The second one of two that stood as one
+byte packed = 0
+page from = 0
+// How many values wait.
+byte many = 0
+// The value that an operator takes from the right, and the left one
+word b = 0
+word a = 0
+// Whether one more round is needed, how many there were, and whether this is the last one
+byte grown = 0
+byte round = 0
+byte settled = 0
+// The greatest value of a variable so far. In a page behind it WIDTHS tells which are words.
+page most = pool
+page widths = 0
+const w_word = 1
+// It has a sign, or a call gives it a value.
+const w_always = 2
+// The values that wait
+page lows = 0
+page highs = 0
+// How many values waited when a call began.
+page opens = 0
+// The places in the tokens that give words a value, up to the last page for them
+page places = 0
+byte place = 0
+page places_end = 0
+const place_pages = 6
+// From this round on a value that still grows counts as one without a limit.
+const last_round = 4
+// The character of assembly that is read, or 1 for the sign between two instructions, and how
+// many follow
+const next_one = 1
+byte c = 0
+byte left = 0
+// The place of its next byte
+page code_p = 0
+byte code_i = 0
+
+proc next()
+    if packed != 0
+        t = packed
+        packed = 0
+        return
+    end
+    t = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+    end
+end
+
+// Two tokens may stand as one.
+proc unpack()
+    if t == s_last
+        t = t_argument
+        packed = t_plain_call
+    else if t >= s_first and t < t_arrays
+        packed = begins[byte(t - s_first)]
+        t = t_line
+    end
+end
+
+proc pass_by(n: byte)
+    while n != 0
+        next()
+        n -= 1
+    end
+end
+
+// Keep the place of the token before the current one.
+proc keep_place()
+    if places == places_end
+        return
+    end
+    page p = from
+    byte i = fi - 2
+    if fi < 2
+        p -= 1
+    end
+    places[place] = p
+    places[place + 1] = i
+    place += 2
+    if place == 0
+        places += 1
+    end
+end
+
+// Go to the end of an expression.
+proc pass_expression()
+    while true
+        unpack()
+        if t == t_line
+            return
+        end
+        byte op = t
+        next()
+        if op < t_digits
+            if op == t_wide or op == t_number or op == t_open or op == t_index or op == t_wide_index
+                next()
+            else if op == t_wide_number
+                pass_by(2)
+            else if op == t_text
+                next()
+                pass_by(t + 1)
+            else if op == t_signed
+                if t == t_wide
+                    next()
+                    widths[t] = w_always
+                    next()
+                end
+            else if op == t_plain_call
+                return
+            end
+        end
+    end
+end
+
+proc candidate(name: byte)
+    if widths[name] == w_word
+        widths[name] = 0
+    end
+end
+
+// Assembly. Its bytes take the place of its text.
+
+proc letter()
+    c = 0
+    if left != 0
+        left -= 1
+        c = t
+        next()
+        if c == 124
+            c = next_one
+        else if c >= 97
+            c -= 32
+        else if c == 47
+            // A comment
+            pass_by(left)
+            left = 0
+            c = 0
+        end
+    end
+end
+
+proc no_spaces()
+    while c == 32
+        letter()
+    end
+end
+
+// The value of the character as a digit, or more than 15
+proc digit(): byte
+    byte n = c - 48
+    if n > 9
+        n = c - 55
+        if c < 65
+            n = 255
+        end
+    end
+    return n
+end
+
+proc number_(): byte
+    byte base = 10
+    if c == 36
+        base = 16
+        letter()
+    end
+    if digit() >= base
+        fail(1)
+    end
+    byte n = 0
+    while digit() < base
+        byte sum = digit()
+        for i = 1 to base
+            sum += n
+            if sum < n
+                fail(3)
+            end
+        end
+        n = sum
+        letter()
+    end
+    return n
+end
+
+proc put_code(code: byte)
+    code_p[code_i] = code
+    code_i += 1
+    if code_i == 0
+        code_p += 1
+    end
+end
+
+// Find the instruction. The table has its code, what follows it, and its name.
+proc instruction()
+    byte n = 0
+    letter()
+    no_spaces()
+    while c >= 65
+        zone[n] = c
+        n += 1
+        letter()
+    end
+    byte i = 0
+    byte code = 0
+    byte follows = 0
+    byte same = 0
+    repeat
+        code = mnemonics[i]
+        if code == 0
+            fail(1)
+        end
+        follows = mnemonics[byte(i + 1)]
+        byte size = mnemonics[byte(i + 2)]
+        i += 3
+        same = size == n
+        while size != 0
+            size -= 1
+            if mnemonics[byte(i + size)] != zone[size]
+                same = 0
+            end
+        end
+        i += mnemonics[byte(i - 1)]
+    until same != 0
+    if follows != 0
+        if c != 32
+            fail(1)
+        end
+        no_spaces()
+    end
+    if follows == 3
+        // A register from B0 to BF or from A0 to A7
+        n = 15
+        if c == 65
+            code += 48
+            n = 7
+        else if c != 66
+            fail(1)
+        end
+        letter()
+        if digit() > n
+            fail(1)
+        end
+        code += digit()
+        letter()
+    else if follows != 0
+        n = number_()
+        if follows == 1
+            put_code(code)
+            code = n
+        else
+            if byte(n - 1) > 3
+                fail(3)
+            end
+            code += n
+        end
+    end
+    put_code(code)
+    no_spaces()
+end
+
+// The token is the length of the text. The line stands behind it.
+proc assemble()
+    left = t
+    byte behind = fi + t
+    page p = from
+    if behind < fi
+        p += 1
+    end
+    line = p[behind]
+    behind += 1
+    if behind == 0
+        p += 1
+    end
+    hundreds = p[behind]
+    // The number of bytes takes the place of the first character, which is read before.
+    page count_p = from
+    byte count_i = fi
+    code_p = from
+    code_i = fi
+    next()
+    put_code(0)
+    repeat
+        instruction()
+    until c != next_one
+    if c != 0
+        fail(1)
+    end
+    // ACC is 0 behind it.
+    put_code(247)
+    count_p[count_i] = code_i - count_i - 1
+    pass_by(2)
+end
+
+// Find what gives a word a value.
+proc find()
+    unpack()
+    byte op = t
+    next()
+    if op == t_wide_set
+        candidate(t)
+        keep_place()
+        next()
+        pass_expression()
+    else if op == t_set or op == t_store or op == t_wide_store
+        next()
+        if op != t_set
+            // Behind the name stands whether the index may be a word.
+            next()
+            pass_expression()
+            next()
+        end
+        pass_expression()
+    else if op == t_for
+        keep_place()
+        pass_expression()
+        next()
+        pass_expression()
+        pass_by(2)
+        op = t
+        next()
+        if t == 1
+            candidate(op)
+        else
+            widths[op] = w_always
+        end
+        next()
+        // The variable for the limit may have the place of another one.
+        widths[t] = w_always
+        pass_by(2)
+    else if op == t_open
+        next()
+        pass_expression()
+    else if op == t_if or op == t_while or op == t_until or op == t_return
+        pass_expression()
+    else if op == t_proc
+        // The calls give its parameters their values.
+        next()
+        op = t
+        next()
+        while t != 0
+            widths[op] = w_always
+            op += 1
+            t -= 1
+        end
+        pass_by(3)
+    else if op == t_array
+        pass_by(3)
+    else if op == t_table
+        pass_by(t + 1)
+    else if op == t_text
+        op = t
+        next()
+        if op == 0
+            assemble()
+        else
+            pass_by(t + 1)
+        end
+    else if op == t_skip
+        next()
+    end
+end
+
+// What an expression may give at most
+
+proc push(n: word)
+    lows[many] = n
+    highs[many] = n shr 8
+    many += 1
+end
+
+proc pop(): word
+    many -= 1
+    return (highs[many] shl 8) + lows[many]
+end
+
+// The greatest value of an operator. KNOWN is 1 if the right side is a number.
+proc greatest(op: byte, known: byte): word
+    if op >= t_equal and op <= t_norm
+        return 1
+    end
+    if op == t_and
+        if b < a
+            return b
+        end
+        return a
+    end
+    if op == t_mod
+        if b != 0 and b <= a
+            return b - 1
+        end
+        return a
+    end
+    if op == t_plus
+        if a + b >= a
+            return a + b
+        end
+        return 65535
+    end
+    byte times = b
+    word all = 0
+    if op == t_times
+        if a < 256 and b < 256
+            while times != 0
+                all += a
+                times -= 1
+            end
+            return all
+        end
+        return 65535
+    end
+    if op < t_and
+        if a < 256 and b < 256
+            return 255
+        end
+        return 65535
+    end
+    if op == t_shl and known != 0
+        while times != 0
+            if a >= 32768
+                return 65535
+            end
+            a += a
+            times -= 1
+        end
+        return a
+    end
+    if op != t_shr and op != t_divide
+        return 65535
+    end
+    if known == 0
+        return a
+    end
+    // The greatest value with as many bits as the result may have
+    if op == t_shr
+        b = 1
+        while times != 0 and b != 0
+            b += b
+            times -= 1
+        end
+    end
+    while b <= a and b != 0
+        b += b
+        all += all + 1
+    end
+    return all
+end
+
+// The greatest value of an expression. What is not simple has no limit.
+proc limit(): word
+    many = 0
+    byte known = 0
+    byte calls = 0
+    byte limited = 0
+    byte unknown = 0
+    while true
+        unpack()
+        if t == t_line
+            break
+        end
+        byte op = t
+        next()
+        if op >= t_variables
+            known = 0
+            if op < t_arrays
+                push(255)
+            else
+                push(65535)
+            end
+        else if op >= t_digits
+            known = 1
+            push(op - t_digits)
+        else if op == t_number or op == t_wide_number
+            known = 1
+            word n = t
+            next()
+            if op == t_wide_number
+                n += t shl 8
+                next()
+            end
+            push(n)
+        else if op == t_wide
+            known = 0
+            if widths[t] != 0
+                push(65535)
+            else
+                push(most[t])
+            end
+            next()
+        else if op == t_open
+            opens[calls] = many
+            calls += 1
+            // Only RANDOM gives less than what it gets.
+            limited = t == p_random
+            next()
+        else if op == t_call or op == t_wide_call
+            word result = 255
+            if op == t_wide_call
+                result = 65535
+                if limited != 0
+                    result = pop()
+                end
+            end
+            limited = 0
+            calls -= 1
+            many = opens[calls]
+            push(result)
+        else if op == t_text
+            next()
+            pass_by(t + 1)
+            unknown = 1
+        else if op == t_index or op == t_wide_index
+            next()
+            known = 0
+            many -= 1
+            if op == t_index
+                push(255)
+            else
+                push(65535)
+            end
+        else if op == t_byte
+            known = 0
+            if highs[byte(many - 1)] != 0
+                many -= 1
+                push(255)
+            end
+        else if op >= t_or and op < t_index
+            b = pop()
+            a = pop()
+            push(greatest(op, known))
+            known = 0
+        else if op != t_own and op != t_whole and op != t_word and op != t_argument and op != t_wide_arg
+            unknown = 1
+        end
+    end
+    if unknown != 0
+        return 65535
+    end
+    return pop()
+end
+
+// The variable may have this value.
+proc note(name: byte, n: word)
+    if widths[name] != 0
+        return
+    end
+    byte small = n
+    if n < 256
+        if small <= most[name]
+            return
+        end
+        most[name] = small
+        if round < last_round
+            grown = 1
+            return
+        end
+    end
+    // It has no limit that is worth a byte.
+    widths[name] = w_word
+    grown = 1
+end
+
+// Put another token in place of the current one.
+proc replace(token: byte)
+    page p = from
+    if fi == 0
+        p -= 1
+    end
+    p[byte(fi - 1)] = token
+end
+
+// Look at what gives a word a value once more.
+proc look()
+    byte name = from[fi]
+    byte op = t
+    if op == t_wide_set
+        if widths[name] == 0
+            if settled != 0
+                replace(t_set)
+                return
+            end
+            pass_by(2)
+            note(name, limit())
+        end
+        return
+    end
+    next()
+    word most_ = limit()
+    next()
+    word end_ = limit()
+    if most_ < end_
+        most_ = end_
+    end
+    pass_by(2)
+    name = t
+    next()
+    if settled == 0
+        note(name, most_)
+        return
+    end
+    if t == 1 and widths[name] == 0
+        replace(0)
+    end
+    pass_by(2)
+    if t < 2 and end_ < 256
+        // The variable for the limit needs only a byte.
+        replace(k_small)
+    end
+end
+
+// Go over all places.
+proc go_round()
+    page last = places
+    byte end_ = place
+    places = pool
+    place = 0
+    while places != last or place != end_
+        from = places[place]
+        fi = places[place + 1]
+        packed = 0
+        next()
+        look()
+        place += 2
+        if place == 0
+            places += 1
+        end
+    end
+    round += 1
+end
+
+proc main()
+    places = pool
+    places_end = pool + place_pages
+    lows = pool + 6
+    highs = pool + 7
+    most = pool + 8
+    widths = pool + p_widths
+    opens = pool + 10
+    for i = 0 to 255
+        widths[i] = w_word
+        most[i] = 0
+    end
+    move_up()
+    from = bound
+    next()
+    while t != 0
+        find()
+    end
+    if places != places_end
+        repeat
+            grown = 0
+            go_round()
+        until grown == 0
+        settled = 1
+        go_round()
+    else
+        for i = 0 to 255
+            widths[i] = w_word
+        end
+    end
+    for i = 0 to 255
+        if widths[i] != 0
+            widths[i] = 1
+        end
+    end
+    restart
+end
+
+// The eighth segment settles how wide each part of an expression is and whether it has a
+// sign. It writes the tokens from the beginning of RAM again.

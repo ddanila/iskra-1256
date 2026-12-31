@@ -1,0 +1,451 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The FAST compiler that runs on the Iskra. Its first segment fills the tables. The
+// second one reads a source from tape and keeps it in tokens, one byte for most words. The
+// third one makes calls of what works with fractions, and the fourth and the fifth do so
+// for LONG, FIXED and DECIMAL. The sixth checks what all tokens mean. The seventh finds the
+// words that a byte is enough for, and the eighth settles the widths and signs in all
+// expressions. The next three find out what a program uses of the library and add it. The
+// last one goes over the tokens until all addresses are known, and records a program for
+// the UnHarvard card.
+// docs/unharvard.md describes the language, the tokens and the code.
+
+// Tokens. Variables follow from 64, those of
+// the library from 216, arrays from 224 and tables from 236. A word has two
+// tokens, and so two cells. Each number below 27 begins a statement, or ends an
+// expression. Some have another meaning before the eighth segment has settled the tokens,
+// or as a word of the source.
+const t_line = 1
+const t_skip = 2
+const t_if = 3
+const t_else = 4
+// This one also ends the line.
+const t_end = 5
+const t_while = 6
+const t_for = 7
+const t_downto = 9
+const t_repeat = 10
+const t_until = 11
+const t_return = 12
+const t_break = 13
+const t_continue = 14
+const t_restart = 15
+const t_proc = 16
+const t_table = 17
+const t_segment = 19
+// A procedure gets each character of a text. Its number follows, and the length.
+const t_text = 20
+// Machine code in the library, up to a 0. Each instruction stands as it is, and the place
+// that a jump goes to counts from the byte with it. The numbers below 32 are no code: 1
+// has so many bytes of data behind it, 2 an instruction with a place, 3 a parameter that
+// goes to ACC, and 4 a procedure to call.
+const t_code = 28
+const t_then_and = 21
+const t_then_or = 22
+const t_set = 23
+const t_wide_set = 24
+const t_store = 25
+const t_wide_store = 26
+// A procedure is called.
+const t_do = 7
+// The next statement belongs to the same line.
+const t_joined = 8
+// An array with its page and the number of them
+const t_array = 9
+// The library belongs here, and in it this one ends each part.
+const t_library = 18
+// Only the sixth segment writes the next ones for the eighth one. What follows has a sign,
+// or an index may be a word. The operand before is an expression of its own.
+const t_signed = 19
+const t_whole = 9
+const t_own = 7
+// A call or a text that gives nothing stands in front of a value, and T_COMMA behind both.
+const t_void = 8
+const t_comma = 6
+// The same behind a value and what gives nothing
+const t_after = 10
+const t_byte = 27
+const t_word = 28
+const t_number = 29
+const t_wide_number = 30
+// A procedure of the library gets the last two operands. Its number follows, and what it
+// takes behind them: a byte, or with 255 the lower byte of the second one.
+const t_help = 31
+// Operators, which follow their operands. Those of equal rank are neighbours.
+const t_or = 32
+const t_xor = 33
+const t_and = 34
+const t_equal = 35
+const t_not_equal = 36
+const t_norm = 41
+const t_shl = 42
+const t_shr = 43
+const t_plus = 44
+const t_minus = 45
+const t_times = 47
+// For the last segment the same is an operand like the one before.
+const t_copy = 47
+const t_power = 50
+// The eighth segment makes a call of it, so the later ones know this number as a text in an
+// expression, with what T_TEXT has.
+const t_letters = 50
+const t_index = 51
+const t_wide_index = 52
+const t_open = 53
+const t_argument = 54
+const t_wide_arg = 55
+// The end of a call. The one after the next stands for no result. The eighth segment leaves
+// it out where nothing follows in the line.
+const t_call = 56
+const t_wide_call = 57
+const t_plain_call = 58
+const t_wide = 59
+// The numbers from 0 to 3 have tokens of their own. As words of the source these are IO to
+// POLL.
+const t_digits = 60
+const t_io = 61
+const t_poll = 63
+const t_variables = 64
+// Words of the source that are no tokens, and the condition TRUE
+const t_main = 20
+const t_function = 26
+const t_say = 29
+const t_true = 56
+const t_procedure = 58
+// A procedure of the library whose name a program may use for something else
+const t_extra = 1
+const t_record = 2
+// The word of a type that only the sixth segment knows. Its number follows.
+const t_exact = 0
+// What the second segment writes is not yet what the others read. Its operators stand behind
+// their operands already, but all variables and elements look alike, and in front of each
+// bracket a token tells what it belongs to. Only the next three segments know these.
+const s_true = 4
+const s_false = 5
+// A part of an array, with a colon between the place and the number
+const s_part = 6
+const s_colon = 7
+const s_part_end = 8
+// BYTE( and the like
+const s_convert = 9
+const s_convert_end = 10
+const s_negate = 11
+const s_length = 12
+const s_comma = 13
+// A minus sign follows.
+const s_zero = 15
+// NUMBER( before a part of an array
+const s_number = 17
+// What stands before SLT becomes a number with a sign.
+const s_slt = 16
+// An operator of a condition stands between its operands.
+const s_then_or = 21
+const s_then_and = 23
+const s_index = 51
+const s_index_end = 52
+// Statements
+const s_declare = 8
+const s_say = 18
+const s_clear = 21
+const s_append = 22
+// Only the third segment knows these. A constant fraction has nine bytes, the exponent, the
+// first eight digits and the next eight, always the last ones first. A variable has its
+// place in a page and the page, and an array its size as well. A function follows its
+// operand. A statement gives a fraction a value.
+const s_real = 24
+const s_fraction = 25
+const s_fractions = 26
+const s_function = 28
+const s_set_fraction = 24
+// A whole number that is no word has the same form. The types of the fourth segment follow.
+const s_large = 14
+const s_long = 33
+const s_fixed = 34
+const s_decimal = 36
+// The fourth segment writes these for the fifth one: the type of the next value, if it is
+// another one than before, a variable or an element that gets a value from RAM, and RETURN
+// with one.
+const s_kind = 55
+const s_keep = 57
+const s_place = 58
+const s_give = 26
+// A call of a procedure that gets its values in RAM, and in place of a type what brings
+// others there
+const s_call = 27
+const s_ram = 1
+// These are for the sixth one: what ends a call that gives nothing before a value,
+// what joins both, and an argument that tells whether the one before has a sign. The next
+// statement belongs to the same line. The number of a procedure that takes the part behind
+// it, and maybe more.
+const s_void = 24
+const s_join = 25
+const s_sign = 26
+const s_joined = 28
+const s_takes = 27
+// Numbers that only variables of the library have stand here for tokens that often follow
+// each other: an argument and the end of its call, the end of a call and of the line, and
+// all three. An END and the end of its line are one anyway.
+const s_last = 216
+const s_done = 217
+const s_last_done = 218
+// Five more stand for a line that ends with a value and the first token of the next one,
+// which BEGINS has. IF and T_SKIP never follow a value otherwise, so they need no line before.
+const s_first = 219
+// The word of a type, or one that stands for no token
+const t_slt = 31
+const t_page = 51
+const t_string = 52
+const t_bool = 53
+const t_sbyte = 54
+const t_integer = 55
+const t_not = 59
+
+// Procedures have numbers of their own, which stand behind another token: MAIN, IO, XCHG and
+// POLL, then the library, and those of the program from 223 down.
+const p_main = 20
+const p_io = 21
+const p_poll = 23
+const p_library = 24
+// The build finds out the numbers of the library and adds a constant for each one that has a
+// name here, as P_LEFT. These tell where its parts are:
+// - Up to P_OWN the tokens call it, and the rest only serves that. A program may use their
+//   numbers if it does not need them. Those from P_RARE on are for tape and devices.
+// - A program with fractions uses the numbers from P_FRACTIONS to P_END. From
+//   P_OWN_FRACTIONS on they only serve the others.
+// - One with LONG, FIXED or DECIMAL uses the same numbers up to P_BORROW, which is the last
+//   word of the language for them.
+// - Parameters below OWN_PARAMETER are those that every program can call, and those of the
+//   program begin with FIRST_PARAMETER.
+// The array of the library has the page before those of the program.
+const p_head = 19
+const t_arrays = 224
+const t_tables = 236
+// The library has variables of its own and a table.
+const v_library = 216
+const v_spot = 222
+const v_aim = 223
+const t_glyphs = 255
+
+byte zone[256]
+// The operands, operators and brackets that wait
+byte stack[256]
+// Constants that are no bytes: the lower byte, the upper one and 1 below 0.
+byte words[256]
+// The kind of what a procedure gives, or of an array. While names are read, two rows of this
+// page hold the last name for each number that ROW may have. The tokens begin in the next
+// page, and move before anything else needs their place.
+byte kinds[256]
+byte sizes[256]
+// This row of it tells the last segment how many cells the global variables of each
+// segment take.
+const row_globals = 176
+// The typer notes what it knows of procedures, arrays and tables at their numbers: the
+// first parameter here, and above the result or the kind, and the size.
+byte firsts[256]
+// The kinds of all parameters.
+byte params[256]
+// 1 more than the arguments of a procedure that has been called and not yet defined. All
+// its parameters are words then, and its facts give the line of the call.
+byte called[256]
+// What the last segments know of nodes, labels and addresses begins here. They keep their
+// pages from FIRSTS on.
+byte pool[3072]
+const rows = 64
+// This page of them tells which variables are words, and a small limit of FOR has this kind.
+const p_widths = 9
+const k_small = 2
+// The later segments keep their tokens from here on. They take the rest of RAM, but its end
+// has the names. Each name has its length, its letters, its token and a value. Then comes the
+// place of the last one before it with the same ROW, or page 0. A full page of names goes on
+// in the one before.
+byte tokens[256]
+
+// The place of the next token. Later this is the last page of them.
+page tp = sizes
+byte ti = 0
+// The page of the first one
+page start = sizes
+// The place of the next name, and the size of the last word.
+page np = 0
+byte ni = 0
+byte size = 0
+// It is made of the letters of the last word, so few names share it.
+byte row = 0
+byte line = 1
+byte hundreds = 0
+// The size of the source.
+word zones = 0
+// 1 if there may be no zone. Then it seems to be that of a program.
+byte missing = 0
+// The page behind the free ones, and the one behind all RAM.
+page bound = 0
+page ram_end = tokens
+// The procedure of the program with the lowest number so far
+byte first_own = t_arrays
+// How many pages stand before the arrays. The array of the library has the last of them.
+byte paged = 0
+// 1 if there is an OUTPUT
+byte printing = 0
+// Which types the program has of the fourth segment: a bit of S_LONG, S_FIXED and S_DECIMAL
+byte wide = 0
+// 1 if all registers and the first cells belong to the library
+byte crowded = 0
+// 1 if there is a number with a point, and 3 if something is a fraction. The third segment
+// leaves 1 for a program with fractions, and 2 for one with the other types. Fractions have
+// the first pages. This is the last of these, and the first byte in it that is free.
+byte fractional = 0
+byte fraction_page = 1
+byte fraction_at = 0
+
+proc send(code: byte)
+    xchg(5)
+    io(0)
+    xchg(code)
+    io(9)
+end
+
+// Two digits, the first one only if it is not 0 or something came before it.
+proc show_number(n: byte, shown: byte)
+    byte tens = 48
+    while n >= 10
+        n -= 10
+        tens += 1
+    end
+    if tens != 48
+        shown = 1
+    end
+    if shown != 0
+        send(tens)
+    end
+    send(n + 48)
+end
+
+// Show an error as FAST Interactive does and stop.
+proc fail(code: byte)
+    send(63)
+    show_number(code, 0)
+    send(32)
+    if hundreds != 0
+        show_number(hundreds, 0)
+    end
+    show_number(line, hundreds)
+    while true
+    end
+end
+
+proc next_line()
+    line += 1
+    if line == 100
+        line = 0
+        hundreds += 1
+    end
+end
+
+// Wait for a key and give its contact.
+proc answer(): byte
+    xchg(1)
+    io(0)
+    io(2)
+    io(13)
+    while io(4) != 2
+    end
+    return xchg(0)
+end
+
+// Read a zone at once, as the monitor does.
+proc load_zone()
+    xchg(8)
+    io(0)
+    if io(12) != 2
+        if missing != 0
+            zone[4] = 1
+            return
+        end
+        fail(16)
+    end
+    for i = 0 to 255
+        if io(13) != 2
+            fail(17)
+        end
+        zone[i] = xchg(0)
+    end
+end
+
+// Go to the end of a program on the cassette.
+proc skip_program()
+    load_zone()
+    for i = 1 to zone[9]
+        load_zone()
+    end
+end
+
+proc rewind_()
+    xchg(15)
+    io(11)
+end
+
+proc out(code: byte)
+    tp[ti] = code
+    ti += 1
+    if ti == 0
+        tp += 1
+        if tp == bound
+            fail(4)
+        end
+    end
+end
+
+// Take back the last token.
+proc step_back()
+    tp -= ti == 0
+    ti -= 1
+end
+
+proc out2(a: byte, b: byte)
+    out(a)
+    out(b)
+end
+
+// Move all tokens to the end of RAM, page by page, so that new ones may follow from TOKENS on.
+// They begin at BOUND then.
+proc move_up()
+    bound = ram_end
+    tp += 1
+    repeat
+        bound -= 1
+        tp -= 1
+        for i = 0 to 255
+            bound[i] = tp[i]
+        end
+    until tp == start
+    start = tokens
+    tp = tokens
+    ti = 0
+    if bound <= tokens
+        fail(4)
+    end
+end
+
+// Keep the last word as a name. An entry never crosses the end of a page.
+proc keep(new_token: byte, new_value: byte)
+    byte begin_ = ni
+    ni += size
+    np[ni + 1] = new_token
+    np[ni + 2] = new_value
+    np[ni + 3] = kinds[row]
+    np[ni + 4] = kinds[row + rows]
+    kinds[row] = np
+    kinds[row + rows] = begin_
+    ni += 5
+    // The longest entry has 20 bytes, and even behind it a 0 has to fit.
+    if ni > 235
+        np[ni] = 0
+        np -= 1
+        ni = 0
+        bound = np
+        if np == tp
+            fail(4)
+        end
+    end
+end
+
+// The first segment fills the names with the words of the language.

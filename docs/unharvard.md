@@ -96,11 +96,13 @@ build the first copy. `make fast-self` repeats the whole chain in simulation and
 compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
 Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 64. The
-compiler has twelve [segments](fast.md#segments), as it is longer than the card. The
+compiler has twelve [segments](fast.md#segments), as it is longer than the card. Each has a
+[file of its own](../examples/fast/self/compiler), and the [build
+tool](../tools/fast/selfhost.py) joins them with the library to the text on the tape. The
 programs that it makes run with 4 KiB unless their arrays need more.
 
 1. The Iskra starts cold with a cassette that holds the
-   [compiler](../examples/fast/self/compiler.fast). The source is behind it or on a
+   [compiler](../examples/fast/self/compiler). The source is behind it or on a
    [cassette of its own](#from-the-keyboard-to-a-program).
 2. The first segment puts the words of the language into data RAM, and the monitor loads
    the second one.

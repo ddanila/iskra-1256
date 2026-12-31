@@ -1,0 +1,379 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The build adds tables with pairs of what calls and is called in the library: ALL_CALLS,
+// FIRST_CALLS and LAST_CALLS for fractions, WIDE_CALLS and MORE_WIDE_CALLS for LONG, FIXED and
+// DECIMAL.
+// The processor remembers 16 calls. The tokens tell which ones a procedure makes.
+// The current token and the place of the next one
+byte t = 0
+byte fi = 0
+page from = 0
+// How many calls are open at most while each procedure runs, itself not counted.
+// Nothing is known of a procedure with 255, which is defined further down.
+page nestings = 0
+// Whether the segment uses each of them. Every segment has a page for that.
+page uses = 0
+// How many cells the global variables take
+byte globals = 0
+byte waiting = 0
+byte deepest = 0
+byte current = 0
+// Where the part of its own begins that the segment has, or page 0 for the first one
+page own_from = 0
+byte own_fi = 0
+byte own_line = 0
+byte own_hundreds = 0
+byte started = 0
+// The calls around a token and their arguments up to there: the procedure, the place of the
+// token that ends the argument, or page 0 for the call itself, and whether it waits.
+byte inner = 0
+const row_page = 64
+const row_place = 128
+const row_waits = 192
+// The place in the tables of the library
+byte part = 0
+byte spot = 0
+
+proc next_token()
+    t = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+    end
+end
+
+proc note_call(name: byte)
+    if name == current
+        fail(10)
+    end
+    uses[name] = 1
+    if name >= p_library
+        byte n = nestings[name] + 1
+        if n == 0
+            waiting = 1
+        end
+        if n > deepest
+            deepest = n
+            if deepest == 17
+                fail(8)
+            end
+        end
+    end
+end
+
+// The argument waits as an operand until the call ends.
+proc let_wait(i: byte)
+    page p = stack[i + row_page]
+    byte place_ = stack[i + row_place]
+    // T_BYTE or T_WORD in place of T_ARGUMENT or T_WIDE_ARG
+    p[place_] = p[place_] - t_argument + t_byte
+    stack[i + row_waits] = 1
+end
+
+// A call begins between the arguments of others. If it leads to one of these procedures, it
+// would change the parameters that have their values already.
+proc note_inner(name: byte)
+    byte i = 0
+    while i != inner
+        byte other = stack[i]
+        if stack[i + row_page] != 0 and stack[i + row_waits] == 0
+            if other < first_own or name >= first_own
+                if name == other
+                    let_wait(i)
+                else if nestings[name] > nestings[other] and nestings[name] != 255
+                    let_wait(i)
+                end
+            end
+        end
+        i += 1
+    end
+end
+
+proc push_inner(name: byte, page_: byte, place_: byte)
+    if inner == row_page
+        fail(8)
+    end
+    stack[inner] = name
+    stack[inner + row_page] = page_
+    stack[inner + row_place] = place_
+    stack[inner + row_waits] = 0
+    inner += 1
+end
+
+proc pair(more: byte, i: byte): byte
+    if more == 0
+        return all_calls[i]
+    end
+    if more < 3
+        if fractional != 1
+            return 0
+        end
+        if more == 1
+            return last_calls[i]
+        end
+        return first_calls[i]
+    end
+    if fractional != 2
+        return 0
+    end
+    if more == 3
+        return more_wide_calls[i]
+    end
+    return wide_calls[i]
+end
+
+// The pairs of a caller come before those of what it calls, so they count from the last one.
+proc learn_library()
+    byte i = 0
+    repeat
+        nestings[i] = 0
+        if i >= first_own
+            nestings[i] = 255
+        end
+        i += 1
+    until i == 0
+    // SEND in its place calls others.
+    nestings[p_put] = printing
+    for more = 0 to 4
+        i = 0
+        while pair(more, i) != 0
+            i += 2
+        end
+        while i != 0
+            i -= 2
+            byte caller = pair(more, i)
+            if caller < first_own
+                deepest = nestings[caller]
+                note_call(pair(more, i + 1))
+                nestings[caller] = deepest
+            end
+        end
+    end
+end
+
+proc pass_over(n: byte)
+    while n != 0
+        next_token()
+        n -= 1
+    end
+end
+
+// The procedure before this token has ended.
+proc finish(): byte
+    byte before = nestings[current]
+    nestings[current] = deepest
+    deepest = 0
+    if waiting == 0
+        return 0
+    end
+    return before != nestings[current]
+end
+
+// Go over the common part and the next one. The result is 1 if something is new.
+proc walk(): byte
+    byte new = 0
+    byte own = 0
+    byte joined = 0
+    from = tokens
+    fi = 0
+    line = 0
+    hundreds = 0
+    current = 0
+    deepest = 0
+    while true
+        page token_page = 0
+        byte token_place = 0
+        repeat
+            token_page = from
+            token_place = fi
+            next_token()
+        until t < t_variables
+        if t == 0 or t == t_segment and own != 0
+            break
+        end
+        // These begin no line.
+        byte within = 0
+        if t >= t_byte or t == t_then_and or t == t_then_or or t == t_library
+            within = 1
+        end
+        if t == t_line or t == t_joined
+            joined = 1
+        else if t == t_skip
+            next_token()
+            for i = 1 to t
+                next_line()
+            end
+            // The number is no token.
+            t = t_skip
+        else if within == 0
+            if joined == 0
+                next_line()
+            end
+            joined = 0
+            inner = 0
+        end
+        if t == t_segment
+            own = 1
+            if finish() != 0
+                new = 1
+            end
+            current = 0
+            if own_from != 0
+                from = own_from
+                fi = own_fi
+                line = own_line
+                hundreds = own_hundreds
+            end
+        else if t == t_proc
+            next_token()
+            if finish() != 0
+                new = 1
+            end
+            current = t
+            next_token()
+            globals = t - t_variables
+            pass_over(3)
+        else if t == t_do or t == t_open or t == t_text or t == t_letters or t == t_help
+            byte op = t
+            next_token()
+            note_call(t)
+            if op == t_do or op == t_open
+                note_inner(t)
+                push_inner(t, 0, 0)
+            end
+            if op == t_text or op == t_letters
+                next_token()
+                pass_over(t)
+            else if op == t_help
+                next_token()
+            end
+        else if t == t_argument or t == t_wide_arg
+            // It waits if one before it does.
+            byte waits = stack[inner - 1 + row_waits]
+            push_inner(stack[inner - 1], token_page, token_place)
+            if waits != 0
+                let_wait(inner - 1)
+            end
+        else if t >= t_call and t <= t_plain_call
+            repeat
+                inner -= 1
+            until stack[inner + row_page] == 0
+        else if t == t_table
+            next_token()
+            pass_over(t)
+        else if t == t_array
+            pass_over(3)
+        else if t == t_store or t == t_wide_store or t == t_wide_number
+            pass_over(2)
+        else if t == t_set or t == t_wide_set or t == t_number or t == t_index or t == t_wide_index
+            next_token()
+        end
+    end
+    if finish() != 0
+        return 1
+    end
+    return new
+end
+
+// Each segment with the common part, as often as calls lead further down.
+proc check_calls()
+    learn_library()
+    for name = 0 to 255
+        uses[name] = 0
+    end
+    waiting = 0
+    byte new = 1
+    while new != 0
+        new = walk()
+    end
+    own_from = from
+    own_fi = fi
+    own_line = line
+    own_hundreds = hundreds
+    uses[p_send] = printing
+    // What the procedures of the library call themselves
+    for more = 4 downto 0
+        byte i = 0
+        while pair(more, i) != 0
+            byte caller = pair(more, i)
+            if uses[caller] != 0 and caller < first_own
+                byte callee = pair(more, i + 1)
+                if callee >= first_own
+                    fail(13)
+                end
+                uses[callee] = 1
+            end
+            i += 2
+        end
+    end
+    // Only the first segment that needs START has it, so that the others go on with its
+    // random numbers.
+    if started != 0
+        uses[p_start] = 0
+    else
+        started = uses[p_start]
+    end
+end
+
+proc next_rare(): byte
+    byte token = in_rare()
+    spot += 1
+    if spot == 224
+        spot = 0
+        part += 1
+    end
+    return token
+end
+
+// Write the parts for tape and devices that each segment uses, each behind its length. A 0
+// ends those of a segment.
+proc add_rare()
+    np = tp
+    ni = ti
+    page last = uses
+    uses = firsts
+    repeat
+        uses += 1
+        part = 0
+        spot = 0
+        for helper = p_rare to p_fractions - 1
+            byte extent = next_rare()
+            // From FIRST_OWN on it is a procedure of the program.
+            byte used = 0
+            if helper < first_own
+                used = uses[helper]
+            end
+            if used != 0
+                out(extent)
+            end
+            while extent != 0
+                byte token = next_rare()
+                if used != 0
+                    out(token)
+                end
+                extent -= 1
+            end
+        end
+        out(0)
+    until uses == last
+end
+
+proc main()
+    nestings = firsts
+    uses = firsts
+    byte count = row_globals
+    repeat
+        uses += 1
+        if uses == tokens
+            fail(13)
+        end
+        check_calls()
+        sizes[count] = globals
+        count += 1
+    until t == 0
+    // The number of the last row
+    zone[0] = uses - firsts
+    add_rare()
+    restart
+end
+
+// The tenth segment adds what the library has for fractions, if there are any.

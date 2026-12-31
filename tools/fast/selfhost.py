@@ -61,18 +61,83 @@ def loader():
     return bytes(check(monitor())["bytes"][:8192])
 
 
+# The files of the compiler. The first one belongs to all segments, and the others are one
+# segment each.
+PARTS = """common words reader fractions types values typer ranges settler calls
+fraction_library library writer""".split()
+# The segments behind this one add the library to the tokens.
+LAST = "calls"
+# The tables with pairs of what calls and is called in the library: for all programs, for
+# fractions, and for LONG, FIXED and DECIMAL
+CALLS = "all_calls last_calls first_calls wide_calls more_wide_calls".split()
+
+
+@lru_cache
+def written():
+    """What the files of the compiler have, each without its first line."""
+    folder = HERE / "self/compiler"
+    return [(folder / f"{name}.fast").read_text().split("\n", 1) for name in PARTS]
+
+
+def joined(parts, items):
+    """The segments with those constants, tables and procedures of the library that they
+    name, and with their number. What more than one of them names goes to the common part."""
+    items = dict(items, segments=f"const segments = {len(parts) - 1}\n")
+    words = [set(re.findall(r"\w+", re.sub(r"//.*", "", text))) for text in parts]
+    texts = []
+    for i, text in enumerate(parts):
+        first, procedures = "", ""
+        for name, item in items.items():
+            shared = name in words[0] or sum(name in w for w in words) > 1
+            if shared if i == 0 else name in words[i] and not shared:
+                rows, proc, rest = item.partition("proc ")
+                first += rows
+                procedures += proc + rest + "\n" if proc else ""
+        if first:
+            first = f"// From the library\n{first}\n"
+        at = text.index("\nproc ") + 1
+        # A comment belongs to the procedure behind it.
+        while (line := text.rfind("\n", 0, at - 1) + 1) and text[line:].startswith(
+            "//"
+        ):
+            at = line
+        head, tail = text[:at], text[at:]
+        texts.append(first + head + procedures + tail)
+    return "\nsegment\n".join(texts)
+
+
 @lru_cache
 def source():
-    return (HERE / "self/compiler.fast").read_text()
+    """The compiler as one text, as it stands on tape"""
+    (note, common), *others = written()
+    texts = [text for _, text in others]
+    return note + "\n" + joined([common, *texts], library())
+
+
+def compiler(text):
+    files = {"compiler.fast": text}
+    return build(
+        dict(entry="compiler.fast", files=files, target="unharvard", opt="s", kib=KIB)
+    )
 
 
 @lru_cache
 def built():
     """The compiler as the Python compiler builds it."""
-    files = {"compiler.fast": source()}
-    return build(
-        dict(entry="compiler.fast", files=files, target="unharvard", opt="s", kib=KIB)
-    )
+    return compiler(source())
+
+
+@lru_cache
+def front():
+    """The segments that make tokens, without the library, which goes through them."""
+    texts = [text for _, text in written()]
+    texts = texts[: PARTS.index(LAST) + 1]
+    items = known() | {name: listed(name, [0]) for name in CALLS}
+    # Nothing in it calls these parts, so they are empty.
+    items["in_rare"] = stored("rare", bytes(224))
+    # Then it stops.
+    texts.append("\nproc main()\n    while true\n    end\nend\n")
+    return compiler(joined(texts, items))
 
 
 @lru_cache
@@ -124,14 +189,15 @@ FIRST_VALUES = range(218, 221)
 
 
 def tokens(text):
-    """The tokens that the compiler makes of a source before it asks for a cassette."""
+    """The tokens that the compiler makes of a source before it adds the library."""
     with tempfile.TemporaryDirectory() as folder:
         tape, ram = Path(folder, "tape"), Path(folder, "ram")
-        tape.write_bytes(input_tape(text))
+        debug = front()["debug"]
+        tape.write_bytes(bytes(debug["tape"]) + source_zones(text))
         actions = f"insert={tape}", "power=1", "run", f"ram={ram}"
         machine(f"kib={KIB}", *actions)
         # They begin in an array of the common part.
-        _, (page, _) = built()["debug"]["frames"]["main"]["variables"]["tokens"]
+        _, (page, _) = debug["frames"]["main"]["variables"]["tokens"]
         data = ram.read_bytes()[page * 256 :]
     at = 0
     while data[at]:
@@ -369,6 +435,7 @@ def numbered(wide=False):
     return text, numbers, common
 
 
+@lru_cache
 def made(wide=False):
     """The tokens of each procedure of the library, and the calls that are worth knowing."""
     text, numbers, common = numbered(wide)
@@ -403,32 +470,78 @@ def signatures(text, numbers, names):
     return rows, count
 
 
-def library():
-    """The tables of compiler.fast with library.fast, tape.fast, the files for fractions and
-    for LONG, FIXED and DECIMAL and the machine code, and some of the numbers."""
-    text, numbers, common = numbered()
-    wide_text, wide_numbers, _ = numbered(wide=True)
-    rare, last = numbers["refuse"], FIRST + common
-    (parts, pairs), (wide_parts, wide_pairs) = made(), made(wide=True)
-    end = FIRST + len(wide_numbers)
-    if end >= last + len(FRACTIONS):
+def last_wide():
+    """The number behind those for LONG, FIXED and DECIMAL"""
+    end, first = FIRST + len(numbered(wide=True)[1]), FIRST + numbered()[2]
+    if end >= first + len(FRACTIONS):
         raise ValueError(
             "LONG, FIXED and DECIMAL need more numbers than fractions have"
         )
+    return end
 
-    def joined(parts, numbers):
-        """Each part behind its length. 255 stands for so many bytes and more to come."""
-        rows = b""
-        for n in numbers:
-            data = parts[n]
-            while len(data) >= 255:
-                rows += b"\xff" + data[:255]
-                data = data[255:]
-            rows += bytes([len(data)]) + data
-        return rows
 
+def known():
+    """The numbers of the library, its words and its parameters, by their names in the
+    compiler. No code is needed for them."""
+    text, numbers, common = numbered()
+    wide_text, wide_numbers, _ = numbered(wide=True)
+    last, end = FIRST + common, last_wide()
+    rows, own_parameter = [], 0
+    for name, kinds in CALLABLE.items():
+        rows += [numbers.get(name, name), kinds[0], len(kinds) - 1, *kinds[1:]]
+        own_parameter += len(kinds) - 1
+    others, count = signatures(text, numbers, FRACTIONS)
+    wide_rows, wide_count = signatures(wide_text, wide_numbers, WIDE)
+    if wide_count > count:
+        raise ValueError("LONG, FIXED and DECIMAL have more parameters than fractions")
+    words = [("fraction", 0), *((f, numbers["fr_" + f]) for f in FUNCTIONS)]
+    words = (f'{len(w)}, "{w.upper()}", {FRACTION_WORD}, {n}' for w, n in words)
+    named = {w: (CALL_WORD, numbers[w + "_"]) for w in ("random", "abs", "device")}
+    named |= {
+        w: (EXTRA_WORD, numbers[w + "_"])
+        for w in ("min", "max", "isqrt", "peek", "poke")
+    }
+    named |= {w: (EXTRA_WORD, wide_numbers[n]) for w, n in WIDE_WORDS.items()}
+    named[BORROW] = EXTRA_WORD, end
+    called = (f"{spelled(w)}, {t}, {n}" for w, (t, n) in named.items())
+    constants = dict(
+        p_rare=numbers["refuse"],
+        p_fractions=last,
+        p_own_fractions=last + len(FRACTIONS),
+        p_end=FIRST + len(numbers),
+        p_borrow=end,
+        own_parameter=own_parameter,
+        first_parameter=own_parameter + count,
+    )
+    constants |= named_numbers(numbers | {name: wide_numbers[name] for name in WIDE})
+    return {name: f"const {name} = {n}\n" for name, n in constants.items()} | dict(
+        signatures=listed("signatures", [*rows, *others, 0]),
+        wide_signatures=listed("wide_signatures", [*wide_rows, 0]),
+        known_fractions=f"table known_fractions = {', '.join(words)}, 0\n",
+        known_calls=f"table known_calls = {', '.join(called)}, 0\n",
+    )
+
+
+def lengths(parts, numbers):
+    """Each part behind its length. 255 stands for so many bytes and more to come."""
+    rows = b""
+    for n in numbers:
+        data = parts[n]
+        while len(data) >= 255:
+            rows += b"\xff" + data[:255]
+            data = data[255:]
+        rows += bytes([len(data)]) + data
+    return rows
+
+
+def library():
+    """All that the compiler gets from library.fast, tape.fast, the files for fractions and
+    for LONG, FIXED and DECIMAL and the machine code."""
+    _, numbers, common = numbered()
+    rare, last, end = numbers["refuse"], FIRST + common, last_wide()
+    (parts, pairs), (wide_parts, wide_pairs) = made(), made(wide=True)
     # The parts for LONG, FIXED and DECIMAL follow those that every program can have.
-    small = joined(parts, range(FIRST, rare)) + joined(wide_parts, range(last, end))
+    small = lengths(parts, range(FIRST, rare)) + lengths(wide_parts, range(last, end))
     others = [parts[n] for n in range(FIRST, last)] + [*wide_parts.values()]
     if max(map(len, others)) > 254:
         raise ValueError("only the parts for fractions may have more than 254 bytes")
@@ -440,46 +553,17 @@ def library():
     # A table has 224 numbers at most.
     many = sum(caller >= last for caller, _ in pairs)
     half, wide_half = many // 2, len(wide_pairs) // 2
-    rows, own_parameter = [], 0
-    for name, kinds in CALLABLE.items():
-        rows += [numbers.get(name, name), kinds[0], len(kinds) - 1, *kinds[1:]]
-        own_parameter += len(kinds) - 1
-    others, count = signatures(text, numbers, FRACTIONS)
-    wide_rows, wide_count = signatures(wide_text, wide_numbers, WIDE)
-    if wide_count > count:
-        raise ValueError("LONG, FIXED and DECIMAL have more parameters than fractions")
-    words = [("fraction", 0), *((f, numbers["fr_" + f]) for f in FUNCTIONS)]
-    known = (f'{len(w)}, "{w.upper()}", {FRACTION_WORD}, {n}' for w, n in words)
-    named = {w: (CALL_WORD, numbers[w + "_"]) for w in ("random", "abs", "device")}
-    named |= {
-        w: (EXTRA_WORD, numbers[w + "_"])
-        for w in ("min", "max", "isqrt", "peek", "poke")
-    }
-    named |= {w: (EXTRA_WORD, wide_numbers[n]) for w, n in WIDE_WORDS.items()}
-    named[BORROW] = EXTRA_WORD, end
-    called = (f"{spelled(w)}, {t}, {n}" for w, (t, n) in named.items())
-    return [
-        listed("signatures", [*rows, *others, 0]),
-        listed("wide_signatures", [*wide_rows, 0]),
-        f"table known_fractions = {', '.join(known)}, 0\n",
-        f"table known_calls = {', '.join(called)}, 0\n",
-        listed("calls", sum(pairs[many:], ()) + (0,)),
-        listed("last_calls", sum(pairs[half:many], ()) + (0,)),
-        listed("first_calls", sum(pairs[:half], ()) + (0,)),
-        listed("wide_calls", sum(wide_pairs[:wide_half], ()) + (0,)),
-        listed("more_wide_calls", sum(wide_pairs[wide_half:], ()) + (0,)),
-        f"const p_rare = {rare}\n",
-        f"const p_fractions = {last}\n",
-        f"const p_own_fractions = {last + len(FRACTIONS)}\n",
-        f"const p_end = {FIRST + len(numbers)}\n",
-        f"const p_borrow = {end}\n",
-        f"const own_parameter = {own_parameter}\n",
-        f"const first_parameter = {own_parameter + count}\n",
-        *constants(numbers | {name: wide_numbers[name] for name in WIDE}),
-        stored("rare", joined(parts, range(rare, last))),
-        stored("library", small, 136),
-        stored("fraction", joined(parts, range(last, FIRST + len(numbers))), 208),
-    ]
+    calls = pairs[many:], pairs[half:many], pairs[:half]
+    calls += wide_pairs[:wide_half], wide_pairs[wide_half:]
+    items = known()
+    for name, rows in zip(CALLS, calls, strict=True):
+        items[name] = listed(name, [*chain.from_iterable(rows), 0])
+    # Each stands with its tables under the name of the procedure that reads them.
+    items["in_rare"] = stored("rare", lengths(parts, range(rare, last)))
+    items["in_library"] = stored("library", small, 136)
+    fractions = lengths(parts, range(last, FIRST + len(numbers)))
+    items["in_fraction"] = stored("fraction", fractions, 208)
+    return items
 
 
 def spelled(word):
@@ -488,14 +572,14 @@ def spelled(word):
     return f"{len(word)}, {letters}"
 
 
-def constants(numbers):
-    """The numbers of the procedures that the compiler knows by name."""
+def named_numbers(numbers):
+    """The numbers of the procedures by the names that the compiler has for them."""
+    found = {}
     for name, number in numbers.items():
         # An underscore only tells it from a word of the language.
         plain = name if name.rstrip("_") in numbers else name.rstrip("_")
-        known = OTHER_NAMES.get(name, plain)
-        if f"\nconst p_{known} = " in source():
-            yield f"const p_{known} = {number}\n"
+        found["p_" + OTHER_NAMES.get(name, plain)] = number
+    return found
 
 
 def listed(name, numbers):
@@ -616,23 +700,6 @@ def stored(name, data, first=None):
     ]
     last = "    " + reads[-1]
     return "".join([*rows, f"\nproc in_{name}(): byte\n", *chosen, last, "end\n"])
-
-
-def renew():
-    """Put the library into compiler.fast."""
-    path = HERE / "self/compiler.fast"
-    text = path.read_text()
-    for new in library():
-        word, name = new.split()[:2]
-        old = rf"{word} {name} = .*\n"
-        if name.endswith("_1"):
-            end = f"proc in_{name[:-2]}"
-            old = rf"(?s){old[:-4]}.*?\n{end}\(\): byte\n.*?\nend\n"
-        text, found = re.subn(old, lambda _: new, text)  # noqa: B023
-        # More than one segment may know a constant.
-        if not found:
-            raise ValueError(f"compiler.fast has no place for {name}")
-    path.write_text(text)
 
 
 class Error(ValueError):
@@ -893,9 +960,6 @@ def main():
     parser.add_argument("source", type=Path, nargs="?", default=HERE / "self/gcd.fast")
     parser.add_argument("-o", type=Path, default=OUT, help="folder for the cassettes")
     parser.add_argument(
-        "--library", action="store_true", help="put the library into compiler.fast"
-    )
-    parser.add_argument(
         "--rtl",
         action="store_true",
         help="compare with the Verilog model, which is slow",
@@ -913,9 +977,6 @@ def main():
         if any(found):
             parser.exit(1, "the Verilog model differs\n")
         return
-    if args.library:
-        renew()
-        return
     try:
         made, found = report(text)
     except Error as exc:
@@ -923,6 +984,7 @@ def main():
     except ValueError as exc:
         parser.exit(1, f"{args.source}: {exc}\n")
     args.o.mkdir(parents=True, exist_ok=True)
+    (args.o / "compiler.fast").write_text(source())
     (args.o / "compiler.tap").write_bytes(generation(2))
     (args.o / "input.tap").write_bytes(input_tape(text, 2))
     (args.o / f"{args.source.stem}.tap").write_bytes(made["tape"])

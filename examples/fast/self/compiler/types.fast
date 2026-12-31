@@ -1,0 +1,1217 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// What MULWIDE, Q12, DIGIT, ADD_CARRY and SUB_BORROW take, each up to a 255
+table own_takes = 0, 1, 1, 255, 2, 255, 3, 0, 255, 3, 3, 255, 3, 3, 255
+
+const t_qmul = 46
+const t_divide = 48
+const t_mod = 49
+
+// The type of a value. The first two are words, and the others wait in RAM.
+const k_plain = 0
+const k_fixed = 1
+const k_long = 2
+const k_decimal = 3
+// A whole number that is no word, and is a LONG if nothing else in the expression tells
+const k_large = 4
+// Where an expression goes that may have any type, or is a condition
+const k_any = 5
+const k_truth = 6
+
+// What the first tokens of a line are that share one with the end of the line before
+table begins = 53, 23, 5, 8, 25
+// The current token and the place of the next one
+byte t = 0
+byte fi = 0
+page from = 0
+// What belongs to the last token as well, or 0
+byte packed = 0
+// How many values and how many brackets wait
+byte tn = 0
+byte cn = 0
+// The type that the value in the innermost bracket has to have, and that of the expression
+// around the last operand
+byte aim = 0
+byte group = 0
+// The last type that the next segment has been told
+byte said = 0
+// The place of a token further on, and what belongs to the last one as well
+byte li = 0
+page lp = 0
+byte joint = 0
+// 1 if a minus stands before the operand, which has been looked at already
+byte looked = 0
+// 1 between a minus and the FIXED behind it if it takes nothing else
+byte single = 0
+// What the last look has found: how many divisions begin here, and whether the value is the
+// right operand of one
+byte starts = 0
+byte behind = 0
+// The next variable as the source counts and as the next segment does, and both at the first
+// one that is not global
+byte variable_ = t_variables
+byte number_ = t_variables
+byte local = 0
+byte local_number = 0
+byte arrays = t_arrays
+// The next place in TAKES
+byte taken = 0
+// What the procedure gives
+byte gives = 0
+// The same where the common part ends
+byte common_variable = 0
+byte common_number = 0
+byte common_arrays = 0
+byte common_taken = 0
+
+// Facts about variables and procedures at their numbers: the type of a variable, and the
+// number that the next segment gives it. What a procedure gives, 255 for one that has been
+// called before its definition, and the place of the types that it takes, or 0 if all are
+// plain.
+page types = pool
+page numbers = 0
+page results = 0
+page takes_at = 0
+page takes = 0
+// 1 for what belongs to one segment only
+page local_ones = 0
+// 1 for a procedure that gets its values in RAM, since one of them is a LONG or a DECIMAL.
+// It takes them from there when it begins.
+page in_ram = 0
+
+// Rows of the stack
+const row_seen = 32
+const row_name = 64
+const row_aim = 96
+const row_wrap = 128
+const row_new = 160
+const row_count = 192
+
+// Two tokens may stand as one.
+proc unpack()
+    if t == s_last
+        t = t_argument
+        packed = t_call
+    else if t == s_done
+        t = t_call
+        packed = t_line
+    else if t == s_last_done
+        t = t_argument
+        packed = s_done
+    else if t == t_if or t == t_skip
+        packed = t
+        t = t_line
+    else if t >= s_first and t < t_arrays
+        packed = begins[byte(t - s_first)]
+        t = t_line
+    end
+end
+
+proc next()
+    if packed != 0
+        t = packed
+        packed = 0
+        if t == s_done
+            t = t_call
+            packed = t_line
+        end
+        return
+    end
+    t = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+        bound = from
+    end
+end
+
+proc copy(n: byte)
+    while n != 0
+        out(t)
+        next()
+        n -= 1
+    end
+end
+
+// Look further on.
+
+proc peek(): byte
+    byte token = joint
+    joint = 0
+    if token == 0
+        token = lp[li]
+        li += 1
+        if li == 0
+            lp += 1
+        end
+    end
+    if token == s_last
+        token = t_argument
+        joint = t_call
+    else if token == s_done
+        token = t_call
+        joint = t_line
+    else if token == s_last_done
+        token = t_argument
+        joint = s_done
+    else if token == t_if or token == t_skip or token >= s_first and token < t_arrays
+        token = t_line
+    end
+    return token
+end
+
+// Go to the token T.
+proc look_here()
+    joint = t
+    lp = from
+    li = fi
+end
+
+// Bytes that are no tokens
+proc pass_over(n: byte)
+    while n != 0
+        li += 1
+        if li == 0
+            lp += 1
+        end
+        n -= 1
+    end
+end
+
+// How many bytes follow a token of an expression?
+proc extent(token: byte): byte
+    if token == t_number or token >= s_index and token <= t_open and token != s_index_end
+        return 1
+    end
+    if token == s_part or token == s_length or token == s_convert
+        return 1
+    end
+    if token == t_wide_number
+        return 2
+    end
+    if token == s_real or token == s_large
+        return 9
+    end
+    return 0
+end
+
+proc type_of(token: byte): byte
+    if token == s_long
+        return k_long
+    end
+    if token == s_fixed
+        return k_fixed
+    end
+    if token == s_decimal
+        return k_decimal
+    end
+    return k_plain
+end
+
+// Both belong to one expression. A plain value may join any other.
+proc merge(a: byte, b: byte): byte
+    if a == k_plain or a == k_large and b != k_plain
+        return b
+    end
+    if b != k_plain and b != k_large and a != b
+        fail(7)
+    end
+    return a
+end
+
+// Go behind the end of a bracket whose first token has been read.
+proc skip_bracket()
+    byte depth = 1
+    repeat
+        byte token = peek()
+        if token == t_text
+            byte length_ = lp[li]
+            pass_over(1)
+            pass_over(length_)
+        else if token < t_variables
+            if token == t_open or token == s_index or token == s_part or token == s_convert
+                depth += 1
+            else if token == t_call or token == s_index_end or token == s_part_end or token == s_convert_end
+                depth -= 1
+            end
+            pass_over(extent(token))
+        end
+    until depth == 0
+end
+
+// Which type does the value have that begins with the next token? Everything that it is
+// calculated with has the same one, up to a comparison, a comma or the end of the bracket,
+// where the aim counts too. MIN and the like are operators here.
+proc look(): byte
+    // How many values stand from this one on
+    byte n = 0
+    // For each open bracket of MIN and the like 1 if it has two values, the last one below
+    byte pairs = 0
+    byte marks = 0
+    // The operator before this value takes it.
+    byte outer = 0
+    starts = 0
+    behind = 0
+    while true
+        byte token = peek()
+        byte kind = 255
+        byte name = 0
+        if token >= t_variables
+            kind = k_plain
+            if token < t_arrays
+                kind = types[token]
+            end
+        else if token >= t_digits
+            kind = k_plain
+        else if token == s_zero or token == s_number or token == s_negate or token == t_signed or token == t_slt
+            // The value stays what it is.
+            token = 0
+        else if token == t_not
+            if n == 1
+                break
+            end
+            stack[n - 1 + row_seen] = k_plain
+        else if token >= t_or and token <= t_power
+            if n == 1
+                // What stands before all this is its left operand.
+                n = 2
+                stack[1 + row_seen] = stack[row_seen]
+                stack[row_seen] = stack[tn - 1]
+                if outer == 0
+                    behind = token == t_divide
+                end
+                outer = 1
+            else if n == 2 and outer == 0 and marks == 0 and token == t_divide
+                starts += 1
+            end
+            n -= 1
+            byte both = merge(stack[n - 1 + row_seen], stack[n + row_seen])
+            if token >= t_equal and token < t_norm
+                if n == 1
+                    stack[row_seen] = both
+                    break
+                end
+                both = k_plain
+            end
+            stack[n - 1 + row_seen] = both
+        else if byte(token - s_then_or) < 3
+            break
+        else if token == t_open
+            name = lp[li]
+            pass_over(1)
+            if name >= p_abs and name <= p_isqrt
+                marks += 1
+                pairs = (pairs shl 1) + (name == p_min or name == p_max)
+            else
+                kind = results[name]
+                if kind == 255
+                    kind = k_plain
+                end
+                skip_bracket()
+            end
+        else if token == t_argument and marks != 0
+            token = 0
+        else if token == t_call and marks != 0
+            marks -= 1
+            if (pairs and 1) != 0
+                n -= 1
+                stack[n - 1 + row_seen] = merge(stack[n - 1 + row_seen], stack[n + row_seen])
+            end
+            pairs = pairs shr 1
+        else if token == t_text
+            name = lp[li]
+            pass_over(1)
+            pass_over(name)
+            kind = k_plain
+        else if token == t_number or token == t_wide_number or token == s_true or token == s_false or token == s_length
+            pass_over(extent(token))
+            kind = k_plain
+        else if token == s_real or token == s_large
+            pass_over(9)
+            kind = k_fixed
+            if token == s_large
+                kind = k_large
+            end
+        else if token == s_index or token == s_part or token == s_convert
+            name = lp[li]
+            pass_over(1)
+            kind = k_plain
+            if token == s_convert
+                kind = type_of(name)
+            else if token == s_index and name >= t_arrays
+                kind = types[name]
+            end
+            skip_bracket()
+        else
+            // The end of the bracket or of the expression
+            if aim < k_any
+                stack[row_seen] = merge(stack[row_seen], aim)
+                if stack[row_seen] == k_large
+                    fail(3)
+                end
+            end
+            break
+        end
+        if kind != 255
+            if n == 32
+                fail(8)
+            end
+            stack[n + row_seen] = kind
+            n += 1
+        end
+    end
+    return stack[row_seen]
+end
+
+// Values
+
+proc push_kind(kind: byte)
+    if tn == 32
+        fail(8)
+    end
+    stack[tn] = kind
+    tn += 1
+end
+
+// Tell the next segment which type the next value has, if it is not that of the last one.
+proc tell(kind: byte)
+    if kind != said
+        out2(s_kind, kind)
+        said = kind
+    end
+end
+
+// A whole value is complete. A LONG may have to be made of it.
+proc complete_(kind: byte, wrap: byte)
+    if wrap != 0
+        out(s_convert_end)
+        kind = k_long
+    end
+    push_kind(kind)
+end
+
+proc push_bracket(name: byte, wrap: byte, new_aim: byte, new: byte)
+    if cn == 32
+        fail(8)
+    end
+    stack[cn + row_name] = name
+    stack[cn + row_aim] = aim
+    stack[cn + row_wrap] = wrap
+    stack[cn + row_new] = new
+    stack[cn + row_count] = 0
+    cn += 1
+    aim = new_aim
+end
+
+// Is it an operator here? These take values of any type.
+proc any_type(name: byte): byte
+    return name >= p_abs and name <= p_isqrt
+end
+
+// What the next argument has to be
+proc next_aim(name: byte, i: byte): byte
+    byte at_ = takes_at[name]
+    if at_ == 0
+        return k_plain
+    end
+    at_ += i
+    if takes[at_] == 255
+        fail(6)
+    end
+    return takes[at_]
+end
+
+// An argument begins or ends that has to go to RAM.
+proc to_ram(name: byte, begins: byte)
+    if in_ram[name] != 0 and aim < k_long
+        if begins != 0
+            out2(s_convert, s_ram)
+        else
+            out(s_convert_end)
+        end
+    end
+end
+
+// BYTE( and the like. For the next segment the type of the value stands in the upper bits.
+proc begin_convert(wrap: byte)
+    byte type_ = t
+    next()
+    byte around = aim
+    aim = k_any
+    look_here()
+    byte kind = look()
+    aim = around
+    byte new = type_of(type_)
+    byte ending = type_
+    if new >= k_long and (kind == new or kind == k_large)
+        // It is one already.
+        ending = 0
+        kind = new
+    else
+        if kind == k_large
+            kind = k_long
+        end
+        if kind == k_decimal and type_ != t_byte and type_ != t_word
+            fail(7)
+        end
+        if new == k_decimal and kind != k_plain
+            fail(7)
+        end
+        if new == k_fixed
+            out2(s_convert, t_integer)
+            type_ = t_integer
+        end
+        if new != k_fixed or kind == k_long
+            if kind >= k_long
+                type_ += kind shl 6
+            end
+            out2(s_convert, type_)
+        end
+        if kind == k_fixed and new != k_fixed
+            tell(k_plain)
+            out2(t_open, p_f_whole)
+        end
+    end
+    push_bracket(ending, wrap, kind, new)
+end
+
+proc begin_name(wrap: byte)
+    byte name = t
+    next()
+    byte op = t_open
+    if in_ram[name] != 0
+        op = s_call
+    end
+    out2(op, name)
+    byte kind = results[name]
+    byte first = k_plain
+    if any_type(name) != 0
+        kind = group
+        first = group
+        if name == p_isqrt and (kind == k_fixed or kind == k_decimal)
+            fail(7)
+        end
+    else
+        if kind == 0 and takes_at[name] == 0 and name >= p_own_fractions and local_ones[name] == 0
+            // It is defined further down and gives nothing.
+            results[name] = 255
+        end
+        if kind == 255
+            kind = k_plain
+        end
+        if t != t_call
+            first = next_aim(name, 0)
+        end
+    end
+    push_bracket(name, wrap, first, kind)
+    to_ram(name, 1)
+end
+
+// An operand begins. All of an expression has the same type.
+proc operand()
+    byte op = t
+    if looked == 0
+        look_here()
+        group = look()
+        if group == k_large
+            group = k_long
+        end
+        if group == k_fixed
+            if behind != 0
+                out(t_argument)
+            end
+            if starts != 0
+                tell(k_plain)
+            end
+            while starts != 0
+                out2(t_open, p_f_ratio)
+                starts -= 1
+            end
+        end
+    end
+    looked = 0
+    byte kind = group
+    if op == s_zero
+        next()
+        if kind == k_decimal
+            fail(7)
+        end
+        looked = 1
+        if kind == k_fixed
+            look_here()
+            pass_over(extent(peek()))
+            single = peek() == s_negate
+        end
+        if kind == k_plain or single != 0
+            out(op)
+        end
+        return
+    end
+    if op >= t_digits and op < t_variables or op == t_number or op == t_wide_number or op == t_signed or op == s_real or op == s_large
+        tell(kind)
+        if op == t_signed
+            copy(1)
+        end
+        copy(1 + extent(t))
+        push_kind(kind)
+        return
+    end
+    // Its own type
+    byte own = k_plain
+    byte after = from[fi]
+    if op >= t_variables
+        if op < t_arrays
+            own = types[op]
+        end
+    else if op == t_open
+        own = results[after]
+        if any_type(after) != 0
+            own = kind
+        end
+        if own == 255
+            own = k_plain
+        end
+    else if op == s_convert
+        own = type_of(after)
+    else if op == s_index and after >= t_arrays
+        own = types[after]
+    end
+    byte wrap = 0
+    if own != kind
+        if own != k_plain or kind != k_long
+            fail(7)
+        end
+        wrap = 1
+        out2(s_convert, s_long)
+    end
+    byte told = own
+    if own == k_fixed
+        told = k_plain
+    end
+    tell(told)
+    if op == s_number
+        copy(1)
+        op = t
+    end
+    if op == t_text
+        copy(1)
+        copy(t + 1)
+        complete_(own, wrap)
+        return
+    end
+    next()
+    if op == t_open
+        begin_name(wrap)
+        return
+    end
+    if op == s_convert
+        begin_convert(wrap)
+        return
+    end
+    if op >= t_variables and op < t_arrays
+        op = numbers[op]
+    end
+    out(op)
+    if op == s_index or op == s_part
+        byte name = t
+        next()
+        if name < t_arrays
+            if types[name] != k_plain
+                fail(1)
+            end
+            name = numbers[name]
+        end
+        out(name)
+        if own == k_decimal
+            out(sizes[name])
+        end
+        push_bracket(op, wrap, k_plain, own)
+        return
+    end
+    if op == s_length
+        copy(1)
+    end
+    complete_(own, wrap)
+end
+
+// Operators
+
+proc operator(op: byte)
+    tn -= 1
+    byte left = stack[tn - 1]
+    if left != stack[tn]
+        fail(7)
+    end
+    byte compared = op >= t_equal and op < t_norm
+    if left == k_fixed
+        if op == t_divide
+            out2(t_argument, t_call)
+            return
+        end
+        if op == t_times
+            op = t_qmul
+        else if compared == 0 and op != t_plus and op != t_minus and op != t_mod
+            fail(7)
+        end
+    else if left == k_decimal
+        if op <= t_and or op == t_shl or op == t_shr
+            fail(7)
+        end
+    end
+    if left != k_plain and op == t_power
+        fail(7)
+    end
+    out(op)
+    if compared != 0
+        stack[tn - 1] = k_plain
+    end
+end
+
+// A value that has to differ from 0
+proc truth()
+    byte kind = stack[tn - 1]
+    if kind >= k_long
+        tell(kind)
+        out2(t_digits, t_not_equal)
+        stack[tn - 1] = k_plain
+    end
+end
+
+// The end of an expression or of a bracket
+proc settle()
+    if aim == k_truth
+        truth()
+    else if aim != k_any and stack[tn - 1] != aim
+        fail(7)
+    end
+end
+
+proc end_argument()
+    byte top = cn - 1
+    byte name = stack[top + row_name]
+    byte i = stack[top + row_count] + 1
+    stack[top + row_count] = i
+    settle()
+    to_ram(name, 0)
+    copy(1)
+    tn -= 1
+    if t != t_call and any_type(name) == 0
+        aim = next_aim(name, i)
+        to_ram(name, 1)
+    end
+end
+
+proc pop_bracket()
+    cn -= 1
+    aim = stack[cn + row_aim]
+end
+
+// The end of a call
+proc end_name()
+    copy(1)
+    pop_bracket()
+    byte name = stack[cn + row_name]
+    byte count = stack[cn + row_count]
+    if any_type(name) != 0
+        if count != 1 + (name == p_min or name == p_max)
+            fail(6)
+        end
+    else
+        name = takes_at[name]
+        if name != 0
+            if takes[name + count] != 255
+                fail(6)
+            end
+        end
+    end
+    complete_(stack[cn + row_new], stack[cn + row_wrap])
+end
+
+// The end of an index, of a part or of a conversion
+proc end_bracket()
+    byte op = t
+    next()
+    settle()
+    tn -= 1
+    pop_bracket()
+    byte new = stack[cn + row_new]
+    byte ending = stack[cn + row_name]
+    if op != s_convert_end
+        out(op)
+    else if ending != 0
+        byte kind = stack[tn]
+        if kind == k_fixed and new != k_fixed
+            out2(t_argument, t_call)
+        end
+        if new == k_fixed and kind != k_fixed
+            if kind == k_long
+                out(op)
+            end
+            // A shift by 12
+            tell(k_plain)
+            out2(t_number, 12)
+            out(t_shl)
+        end
+        out(op)
+    end
+    complete_(new, stack[cn + row_wrap])
+end
+
+// Go over an expression that goes to something of this type.
+proc go_on(kind: byte)
+    cn = 0
+    looked = 0
+    aim = kind
+    while true
+        unpack()
+        byte op = t
+        if op == t_line or op == s_comma or cn == 0 and (op == s_colon or op == s_index_end)
+            settle()
+            return
+        end
+        if byte(op - s_then_or) < 3
+            truth()
+            copy(1)
+            tn = 0
+        else if op == s_colon
+            settle()
+            tn -= 1
+            copy(1)
+        else if op == s_negate and stack[tn - 1] == k_fixed and single == 0
+            // A division may begin with this value, so nothing stood before it.
+            tell(k_plain)
+            out2(t_wide_number, 255)
+            out2(255, t_xor)
+            out2(t_number, 1)
+            out(t_plus)
+            next()
+        else if op == s_negate or op == t_slt
+            copy(1)
+            single = 0
+        else if op == t_not
+            truth()
+            copy(1)
+            stack[tn - 1] = k_plain
+        else if op >= t_or and op <= t_power
+            next()
+            operator(op)
+        else if op == t_argument
+            end_argument()
+        else if op == t_call
+            end_name()
+        else if op == s_index_end or op == s_part_end or op == s_convert_end
+            end_bracket()
+        else
+            operand()
+        end
+    end
+end
+
+proc go(kind: byte)
+    tn = 0
+    go_on(kind)
+end
+
+// The right side of an assignment. With += and the like the left one waits already.
+proc go_with(op: byte, kind: byte)
+    tn = op != 0
+    stack[0] = kind
+    go_on(kind)
+    if op != 0
+        operator(op)
+    end
+end
+
+// Statements
+
+// The operator of an assignment, or 0 for = alone
+proc sign(): byte
+    byte op = 0
+    if t >= t_plus and t <= t_power
+        op = t
+        next()
+    end
+    return op
+end
+
+proc set_variable(name: byte)
+    byte kind = types[name]
+    byte op = sign()
+    name = numbers[name]
+    if kind >= k_long
+        out2(s_keep, kind)
+        out2(name, op != 0)
+        go_with(op, kind)
+        return
+    end
+    out2(t_set, name)
+    if kind == k_fixed and op != 0
+        if op == t_divide
+            tell(k_plain)
+            out2(t_open, p_f_ratio)
+            out2(name, t_argument)
+            go(kind)
+            out2(t_argument, t_call)
+            return
+        end
+        if op == t_times
+            op = t_qmul
+        else if op > t_minus
+            fail(7)
+        end
+    end
+    if op != 0
+        out(op)
+    end
+    go(kind)
+end
+
+// The next segment gets the operator after the value, and here whether there is one.
+proc set_element()
+    next()
+    byte name = from[fi]
+    if t != s_index or name < t_arrays or types[name] != k_decimal
+        out(t_store)
+        go(k_plain)
+        copy(1)
+        if t >= t_plus and t <= t_power
+            copy(1)
+        end
+        go(k_plain)
+        return
+    end
+    next()
+    next()
+    look_here()
+    skip_bracket()
+    // The line ends in between.
+    byte op = peek()
+    op = peek()
+    out2(s_place, name)
+    out2(sizes[name], op >= t_plus and op <= t_power)
+    go(k_plain)
+    copy(1)
+    next()
+    go_with(sign(), k_decimal)
+end
+
+proc declare(kind: byte)
+    types[variable_] = kind
+    numbers[variable_] = number_
+    variable_ += 1
+    number_ += 1
+    if kind >= k_long
+        number_ += kind + kind - 3
+    end
+    if number_ > v_library or number_ < t_variables
+        fail(13)
+    end
+end
+
+// Write the type of a variable, once for each word, or that of a parameter.
+proc write_type(before: byte)
+    byte type_ = t
+    byte kind = type_of(type_)
+    byte n = 1
+    if kind == k_fixed
+        type_ = t_integer
+    else if kind != k_plain
+        n = kind + kind - 2
+        type_ = t_word
+    end
+    if before == 0
+        if kind != k_fixed
+            type_ = t
+        end
+        out(type_)
+        n = 0
+    end
+    while n != 0
+        out2(s_declare, type_)
+        n -= 1
+    end
+    declare(kind)
+    next()
+end
+
+proc new_variable()
+    byte name = 0
+    while t == s_declare
+        next()
+        name = variable_
+        write_type(s_declare)
+    end
+    if t == t_line
+        return
+    end
+    if types[name] < k_long
+        go(types[name])
+        return
+    end
+    set_variable(name)
+end
+
+// The numbers of the variables of the last procedure are free again.
+proc leave_procedure()
+    if local != 0
+        variable_ = local
+        number_ = local_number
+        local = 0
+    end
+end
+
+proc procedure()
+    leave_procedure()
+    local = variable_
+    local_number = number_
+    copy(1)
+    byte name = t
+    copy(1)
+    byte typed = 0
+    byte first = taken
+    // The next segment takes the values from RAM, so it has to know their variables.
+    out(number_)
+    while t != 0
+        byte kind = type_of(t)
+        takes[taken] = kind
+        typed = typed or kind
+        taken += 1
+        if taken > 250
+            fail(13)
+        end
+        write_type(0)
+    end
+    takes[taken] = 255
+    in_ram[name] = typed shr 1
+    taken += 1
+    copy(1)
+    if typed == 0
+        first = 0
+    end
+    takes_at[name] = first
+    gives = k_plain
+    if t != t_line
+        gives = type_of(t)
+        if gives == k_fixed
+            t = t_integer
+        end
+        copy(1)
+    end
+    if results[name] == 255 and (typed or gives) != 0
+        // It was called as one with words.
+        fail(7)
+    end
+    results[name] = gives
+    local_ones[name] = 1
+end
+
+// The next segment does not have what stood in this one.
+proc segment_()
+    if common_variable == 0
+        leave_procedure()
+        common_variable = variable_
+        common_number = number_
+        common_arrays = arrays
+        common_taken = taken
+        for i = 0 to 255
+            local_ones[i] = local_ones[i] shl 1
+        end
+    else
+        variable_ = common_variable
+        number_ = common_number
+        arrays = common_arrays
+        taken = common_taken
+    end
+    local = 0
+    for name = p_own_fractions to t_arrays - 1
+        if local_ones[name] < 2
+            results[name] = 0
+            takes_at[name] = 0
+            local_ones[name] = 0
+        end
+    end
+    copy(1)
+end
+
+proc array()
+    next()
+    types[arrays] = type_of(t)
+    out(t_array)
+    if t == s_decimal
+        next()
+        if t == 0 or t > 32 or from[fi] != 0
+            fail(3)
+        end
+        sizes[arrays] = t
+        next()
+        next()
+        out2(t_byte, 0)
+        out(1)
+        if t != t_line
+            fail(1)
+        end
+    else
+        copy(3)
+        if t != t_line
+            go(k_plain)
+        end
+    end
+    arrays += 1
+end
+
+proc return_()
+    next()
+    if gives >= k_long
+        if t == t_line
+            fail(6)
+        end
+        out(s_give)
+        go(gives)
+        return
+    end
+    out(t_return)
+    if t != t_line
+        go(gives)
+    end
+end
+
+proc statement()
+    byte op = t
+    if op == t_store
+        set_element()
+    else if op == t_set
+        next()
+        op = t
+        next()
+        set_variable(op)
+    else if op == s_declare
+        new_variable()
+    else if op == t_proc
+        procedure()
+    else if op == t_segment
+        segment_()
+    else if op == t_array
+        array()
+    else if op == t_return
+        return_()
+    else if op == t_open
+        go(k_any)
+    else
+        copy(1)
+        if op == t_table
+            copy(1)
+            while t != 0
+                copy(t + 1)
+            end
+            copy(1)
+        else if op == t_for
+            byte name = t
+            next()
+            if name == variable_
+                declare(k_plain)
+            else if types[name] != k_plain
+                fail(12)
+            end
+            out(numbers[name])
+            go(k_plain)
+            copy(2)
+            go(k_plain)
+        else if op == s_append
+            copy(1)
+            go(k_plain)
+        else if op == s_clear
+            copy(1)
+        else if op == s_say
+            copy(1)
+            while t != t_line
+                go(k_plain)
+                if t != t_line
+                    copy(1)
+                end
+            end
+        else
+            if op == t_else and t == t_if
+                copy(1)
+                op = t_if
+            end
+            if op == t_if or op == t_while or op == t_until
+                go(k_truth)
+            end
+        end
+    end
+end
+
+proc main()
+    if fractional != 2
+        restart
+    end
+    move_up()
+    from = bound
+    page clear = pool
+    for k = 0 to 6
+        for i = 0 to 255
+            clear[i] = 0
+        end
+        clear += 1
+    end
+    numbers = pool + 1
+    results = pool + 2
+    takes_at = pool + 3
+    takes = pool + 4
+    local_ones = pool + 5
+    in_ram = pool + 6
+    results[p_l_cut] = k_fixed
+    results[p_l_product] = k_long
+    i = 0
+    while i != 15
+        takes[i] = own_takes[i]
+        i += 1
+    end
+    taken = i
+    takes_at[p_l_product] = 1
+    takes_at[p_l_cut] = 4
+    takes_at[p_d_digit] = 6
+    takes_at[p_d_carry] = 9
+    takes_at[p_borrow] = 12
+    byte begun = (wide and 5) == 0
+    if begun == 0
+        crowded = 1
+        paged += 1
+    end
+    line = 1
+    hundreds = 0
+    next()
+    while t != 0
+        if t == t_skip
+            copy(1)
+            if t == 0
+                // An imported file ends.
+                leave_procedure()
+            end
+            for i = 1 to t
+                next_line()
+            end
+            copy(1)
+        else
+            if begun == 0 and (t != s_declare or from[fi] >= s_long and from[fi] < t_page)
+                // A value may wait from here on.
+                begun = 1
+                out2(t_open, p_w_begin)
+                out2(t_call, s_joined)
+            end
+            byte ended = t == t_end
+            statement()
+            if ended == 0
+                if t != t_line
+                    fail(1)
+                end
+                copy(1)
+            end
+            next_line()
+        end
+    end
+    out(0)
+    bound = ram_end
+    restart
+end
+
+// The fifth segment makes calls of the library of what has values in RAM.

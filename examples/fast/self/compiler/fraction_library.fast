@@ -1,0 +1,127 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The build adds the tokens of what works with fractions. IN_FRACTION reads them.
+
+// The place in the tables, and in what the segment before has written
+byte part = 0
+byte spot = 0
+// How many numbers wait in the stack
+byte waits = 0
+page from = 0
+byte fi = 0
+
+proc raw(): byte
+    byte token = in_fraction()
+    spot += 1
+    if spot == 224
+        spot = 0
+        part += 1
+    end
+    return token
+end
+
+// Some numbers stand for two others, which often follow each other. Their own numbers may
+// do so too. Behind 255 a number stands for itself.
+proc next(): byte
+    byte token = 0
+    if waits != 0
+        waits -= 1
+        token = stack[waits]
+    else
+        token = raw()
+    end
+    while token >= fraction_pair
+        if token == 255
+            return raw()
+        end
+        token -= fraction_pair
+        stack[waits] = fraction_right[token]
+        waits += 1
+        token = fraction_left[token]
+    end
+    return token
+end
+
+// The next byte of what the segment before has written
+proc ready(): byte
+    byte token = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+    end
+    return token
+end
+
+// Write a part of the library if it is wanted. What is only machine code stands there
+// without its first and last tokens.
+proc part_of(helper: byte, wanted_: byte)
+    byte extent = next()
+    byte bare = 2
+    byte more = 0
+    repeat
+        more = extent == 255
+        while extent != 0
+            byte token = next()
+            if wanted_ != 0
+                if bare == 2
+                    bare = token != t_proc
+                    if bare != 0
+                        out2(7, t_proc)
+                        out2(helper, t_variables)
+                        out2(0, 0)
+                        out2(0, t_code)
+                    end
+                    out(extent)
+                end
+                out(token)
+            end
+            extent -= 1
+        end
+        if more != 0
+            extent = next()
+            if wanted_ != 0 and extent != 0
+                out(extent)
+            end
+        end
+    until more == 0
+    if bare == 1
+        out2(2, 0)
+        out(t_end)
+    end
+end
+
+proc main()
+    if fractional != 1
+        restart
+    end
+    page uses = firsts
+    page last = uses + zone[0]
+    from = np
+    fi = ni
+    np = tp
+    ni = ti
+    repeat
+        uses += 1
+        byte extent = ready()
+        while extent != 0
+            out(extent)
+            while extent != 0
+                out(ready())
+                extent -= 1
+            end
+            extent = ready()
+        end
+        part = 0
+        spot = 0
+        for helper = p_fractions to p_end - 1
+            byte used = 0
+            if helper < first_own
+                used = uses[helper]
+            end
+            part_of(helper, used)
+        end
+        out(0)
+    until uses == last
+    restart
+end
+
+// The eleventh segment writes behind these tokens what each segment uses of the library.

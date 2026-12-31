@@ -1,8 +1,8 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 // What the compiler on the Iskra adds to a program for * / MOD SHL SHR, for AND OR XOR
 // between two values, for strings, for the screen and the keyboard, and for devices.
-// `python3 -m tools.fast.selfhost --library` puts these procedures into compiler.fast as
-// tokens, with tape.fast and the machine code of tape.asm and device.asm.
+// The build puts these procedures into the compiler as tokens, with tape.fast and the machine
+// code of tape.asm and device.asm.
 
 // These have cells of their own in every program, the last ones of page zero: how much of a
 // part of an array is left and whether it was the same so far, the device that OUTPUT chose,

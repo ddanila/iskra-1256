@@ -1,0 +1,1365 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The comparisons that ask for an order are >=, <, > and <=. Other operators follow them.
+const t_order = 37
+const t_at_least = 37
+const t_at_most = 40
+const t_qmul = 46
+const t_divide = 48
+const t_mod = 49
+const t_less = 38
+
+// What the first tokens of a line are that share one with the end of the line before
+table begins = 53, 23, 5, 3
+// The first variables get the registers.
+// The current token and the place of the next one.
+byte t = 0
+byte fi = 0
+// The second one of two that stood as one
+byte packed = 0
+// How many nodes the expression has.
+byte count = 0
+// The node that is being settled, and its operands.
+byte node = 0
+byte left = 0
+byte right = 0
+page from = 0
+
+// An expression is a row of nodes, one for each token, in the order of the tokens. An
+// operator has its right operand in front of it, and the left one in front of that.
+// Each fact has a page.
+page ops = pool
+// The number of a variable, an array or a procedure, or the lower byte of a number.
+page names = 0
+// Its upper byte, or the kind of a variable or a result: 1 for a word and 2 for a sign.
+page kinds_ = 0
+// How many nodes belong to an operator, itself included.
+page spans = 0
+// Whether it is worked out with a sign.
+page signs = 0
+// The greatest value, and whether it may be below 0. Then that is not known.
+page lows = 0
+page highs = 0
+page below = 0
+// What the operator that takes it needs.
+page needs = 0
+page widths = 0
+const n_low = 0
+// All of the value, in a byte if it fits
+const n_all = 1
+const n_word = 2
+// The same moved up by half its range, so that the order needs no sign
+const n_moved = 6
+// Later this is what to write behind it: 1 to 3 make a byte, a word, or a word with the
+// sign of a byte, and 4 more moves it.
+
+// How many bytes the result of the procedure has.
+byte result = 0
+// Whether the operand before a number is a word, and how many more sums this expression may
+// get in place of calls. One at a time takes no more code than a call.
+byte wide_left = 0
+byte room = 0
+const most_sums = 3
+// 1 once a segment has begun.
+byte own = 0
+// Whether anything in the expression has a sign
+byte signs_ = 0
+// The page where the first text of an expression is, or 0
+page first_text = 0
+
+// What makes a word of a byte with a sign: XOR 128 makes 0 to 255 of -128 to 127, and
+// - 128 follows. The same with half the range of a word more. Then a word that moves.
+// Blocks that are open. A FOR loop has two places, because it becomes two blocks. The upper
+// one has the counter, its kind, and the number of tokens that stand for the limit, which are
+// the last ones. With CHAINED more a block ends together with the one around it.
+const chained = 32
+byte chain = 0
+// 1 from PROC to its END
+byte open_ = 0
+byte blocks = 0
+const row_kind = 32
+const row_extent = 64
+const row_limit = 96
+// Some statements become others. Those stand in the zone, and what follows them there.
+byte zi = 0
+byte after_t = 0
+page after_p = 0
+byte after_i = 0
+
+table adapted = 29, 128, 33, 28, 29, 128, 45, 29, 128, 33, 28, 30, 128, 127, 44, 30, 0, 128, 33
+
+proc next()
+    if packed != 0
+        t = packed
+        packed = 0
+        return
+    end
+    t = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+        bound = from
+    end
+end
+
+// Two tokens may stand as one.
+proc unpack()
+    if t == s_last
+        t = t_argument
+        packed = t_plain_call
+    else if t >= s_first and t < t_arrays
+        packed = begins[byte(t - s_first)]
+        t = t_line
+    end
+end
+
+// Write tokens as they are.
+proc copy(n: byte)
+    while n != 0
+        out(t)
+        next()
+        n -= 1
+    end
+end
+
+proc number_of(i: byte): word
+    return (kinds_[i] shl 8) + names[i]
+end
+
+proc top_of(i: byte): word
+    return (highs[i] shl 8) + lows[i]
+end
+
+// Add a node for the token.
+proc add(signed: byte, whole: byte)
+    if count == 250
+        fail(8)
+    end
+    byte op = t
+    byte name = 0
+    byte kind = signed + signed
+    byte span = 1
+    right = count - 1
+    if op == t_own and ops[right] == t_number
+        // It is one operand anyway.
+        return
+    end
+    if op >= t_variables
+        name = op
+        op = t_variables
+    else if op >= t_digits
+        name = op - t_digits
+        kind = 0
+        op = t_number
+    else if op == t_wide
+        next()
+        name = t
+        op = t_variables
+        kind += widths[t]
+    else if op == t_number or op == t_wide_number
+        next()
+        name = t
+        kind = 0
+        if op == t_wide_number
+            next()
+            kind = t
+            op = t_number
+        end
+    else if op == t_open
+        next()
+        name = t
+    else if op == t_text
+        // Its place is enough. It has a byte more than its length says.
+        if first_text == 0
+            first_text = from
+        end
+        name = from
+        kind = fi
+        next()
+        next()
+        for i = 1 to t
+            next()
+        end
+    else if op != t_then_and and op != t_then_or
+        // It has an operand, and most have two.
+        span += spans[right]
+        left = count - span
+        if op == t_index or op == t_wide_index
+            next()
+            name = t
+            // With 4 more the index may be a word.
+            kind += (op - t_index) + (whole shl 2)
+            op = t_index
+        else if op == t_byte or op == t_word
+            kind += op - t_byte
+            op = t_byte
+        else if op == t_own or op == t_void
+            signed = signs[right]
+            if op == t_void
+                op = t_plain_call
+            end
+        else if op >= t_call
+            if op == t_wide_call
+                kind += 1
+            end
+        else
+            if ops[left] == t_open and names[left] == p_show and signs[right] != 0
+                names[left] = p_signed
+            end
+            if op < t_index
+                signed = signs[left] + signs[right]
+                if signed != 0
+                    signed = 1
+                end
+                if ops[left] == t_number and ops[right] == t_number
+                    if op == t_plus or op == t_minus
+                        // This is still a number.
+                        word n = number_of(left) + number_of(right)
+                        if op == t_minus
+                            n = number_of(left) - number_of(right)
+                        end
+                        names[left] = n
+                        kinds_[left] = n shr 8
+                        signs[left] = signed
+                        count = right
+                        return
+                    end
+                end
+            end
+            span += spans[left]
+        end
+    end
+    ops[count] = op
+    names[count] = name
+    kinds_[count] = kind
+    spans[count] = span
+    signs[count] = signed
+    if signed != 0
+        signs_ = 1
+    end
+    count += 1
+end
+
+// Find the operands of the node.
+proc operands()
+    right = node - 1
+    left = right - spans[right]
+end
+
+// Make operators of all AND or all OR between the sides of a condition. Each of them goes
+// behind its right side.
+proc join_sides(op: byte)
+    node = 0
+    while node != count
+        if ops[node] == op
+            left = node + 1
+            while left != count and ops[left] != t_then_and and ops[left] != t_then_or
+                ops[node] = ops[left]
+                names[node] = names[left]
+                kinds_[node] = kinds_[left]
+                spans[node] = spans[left]
+                signs[node] = signs[left]
+                node += 1
+                left += 1
+            end
+            operands()
+            ops[node] = t_and
+            if op == t_then_or
+                ops[node] = t_or
+            end
+            spans[node] = spans[left] + spans[right] + 1
+            signs[node] = signs[left]
+            if signs[right] != 0
+                signs[node] = 1
+            end
+        end
+        node += 1
+    end
+end
+
+proc gather()
+    count = 0
+    first_text = 0
+    signs_ = 0
+    byte signed = 0
+    byte whole = 0
+    while true
+        unpack()
+        if t == t_line
+            return
+        end
+        if t == t_signed
+            signed = 1
+        else if t == t_whole
+            whole = 1
+        else if t == t_end
+            join_sides(t_then_and)
+            join_sides(t_then_or)
+        else
+            byte ends = t
+            add(signed, whole)
+            signed = 0
+            whole = 0
+            if ends == t_plain_call
+                // Nothing follows.
+                return
+            end
+        end
+        next()
+    end
+end
+
+// AND and OR between comparisons join what each side makes of it. So a condition has one
+// sign as well.
+proc agree()
+    if signs_ == 0
+        return
+    end
+    byte signed = 0
+    for turn = 0 to 1
+        byte i = count
+        while i != 0
+            i -= 1
+            if ops[i] != t_then_and and ops[i] != t_then_or
+                if turn == 0
+                    if signs[i] != 0
+                        signed = 1
+                    end
+                else
+                    signs[i] = signed
+                end
+                i -= spans[i] - 1
+            end
+        end
+    end
+    // An index, an argument and what a conversion takes keep their own.
+    i = count
+    while i != 0
+        i -= 1
+        if ops[i] >= t_or and ops[i] < t_index
+            right = i - 1
+            signs[right] = signs[i]
+            signs[right - spans[right]] = signs[i]
+        end
+    end
+end
+
+// The greatest value of an operator with two operands
+proc greatest(op: byte): word
+    word a = top_of(left)
+    word b = top_of(right)
+    byte minus = below[left] + below[right]
+    byte fixed = 0
+    if op == t_power or op == t_qmul
+        return 65535
+    end
+    if ops[right] == t_number and minus == 0
+        fixed = 1
+    end
+    if op == t_and
+        if below[left] != 0 or below[right] == 0 and b < a
+            return b
+        end
+        return a
+    end
+    if op < t_equal
+        if highs[left] + highs[right] == 0
+            return 255
+        end
+        if a < 32768 and b < 32768
+            return 32767
+        end
+        return 65535
+    end
+    if op < t_shl
+        return 1
+    end
+    if op == t_plus
+        if a + b >= a
+            return a + b
+        end
+        return 65535
+    end
+    if op == t_minus
+        return 65535
+    end
+    if op == t_times
+        if highs[left] + highs[right] == 0
+            // An operator for this would take ten times the code.
+            byte n_ = b
+            b = 0
+            while n_ != 0
+                b += a
+                n_ -= 1
+            end
+            return b
+        end
+        return 65535
+    end
+    if op == t_shl
+        if fixed == 0 or b > 15
+            return 65535
+        end
+        while b != 0
+            if a >= 32768
+                return 65535
+            end
+            a += a
+            b -= 1
+        end
+        return a
+    end
+    if fixed != 0
+        if b == 0 and op != t_shr
+            fail(11)
+        end
+        if op != t_mod
+            // The greatest value with as many bits as the result may have
+            word most = 0
+            if op == t_shr
+                word places_ = b
+                b = 1
+                while places_ != 0 and b != 0
+                    b += b
+                    places_ -= 1
+                end
+            end
+            while b <= a and b != 0
+                b += b
+                most += most + 1
+            end
+            return most
+        end
+        b -= 1
+    end
+    if op == t_mod and b < a
+        return b
+    end
+    return a
+end
+
+proc measure()
+    byte op = ops[node]
+    byte kind = kinds_[node] and 3
+    byte minus = 0
+    word most = 255
+    if op == t_number
+        most = number_of(node)
+    else if op >= t_or and op < t_index
+        operands()
+        most = greatest(op)
+        if op < t_equal or op >= t_shl
+            minus = below[left]
+            if op != t_shl and op != t_shr
+                if op == t_and
+                    if below[right] == 0
+                        minus = 0
+                    end
+                else if below[right] != 0
+                    minus = 1
+                end
+            end
+        end
+    else if op == t_after
+        operands()
+        most = top_of(left)
+        minus = below[left]
+    else if op == t_own or op == t_comma
+        most = top_of(node - 1)
+        minus = below[node - 1]
+    else
+        if kind == 1
+            most = 65535
+        else if kind == 2
+            most = 127
+        else if kind == 3
+            most = 32767
+        end
+        if kind > 1
+            minus = 1
+        end
+        if op == t_byte and below[node - 1] == 0
+            // The conversion of something that fits
+            if top_of(node - 1) <= most
+                most = top_of(node - 1)
+                minus = 0
+            end
+        end
+    end
+    if signs[node] != 0 and most > 32767
+        minus = 1
+    end
+    lows[node] = most
+    highs[node] = most shr 8
+    below[node] = minus
+end
+
+// Does the value fit a byte?
+proc is_small(i: byte): byte
+    if highs[i] + below[i] == 0
+        return 1
+    end
+    return 0
+end
+
+// Give the operands of the node what they need, and find what has to follow it.
+proc demand()
+    byte op = ops[node]
+    byte kind = kinds_[node]
+    byte need = needs[node]
+    byte small = 0
+    if highs[node] + below[node] == 0
+        small = 1
+    end
+    if need == n_all
+        need = n_word
+        if small != 0
+            need = n_low
+        end
+    end
+    // Its lower byte is enough.
+    byte bytes = small
+    if need == n_low
+        bytes = 1
+    end
+    byte wide = 1 - bytes
+    operands()
+    if op == t_number
+        needs[node] = 0
+        if need != n_low
+            ops[node] = t_wide_number
+            if need == n_moved
+                kinds_[node] = kind xor 128
+            end
+        end
+        return
+    end
+    if op == t_own or op == t_comma
+        needs[right] = need
+    else if op == t_after
+        needs[left] = need
+        needs[right] = n_low
+    end
+    if op < t_byte and op != t_then_and and op != t_then_or
+        needs[node] = 0
+        return
+    end
+    if op == t_variables
+        // The lower byte of a word is a variable too.
+        if (kind and 1) == 0
+            wide = 0
+        end
+        kinds_[node] = wide
+    else if op == t_index
+        needs[right] = n_low
+        if (kind and 4) != 0
+            needs[right] = n_all
+        end
+        wide = kind and 1
+    else if op == t_byte
+        needs[right] = n_low
+        if (kind and 1) == 0
+            wide = 0
+        else if wide != 0
+            needs[right] = n_word
+        end
+    else if op == t_open or op == t_then_and or op == t_then_or
+        needs[node] = 0
+        return
+    else if op == t_argument or op == t_wide_arg
+        needs[right] = op - t_argument
+        needs[left] = n_low
+        needs[node] = 0
+        return
+    else if op >= t_call
+        needs[right] = n_low
+        wide = kind and 1
+    else if op == t_norm or op == t_qmul or op == t_power
+        needs[left] = n_word
+        needs[right] = n_word
+        wide = 1
+    else
+        byte minus = below[left] + below[right]
+        byte both = is_small(left) + is_small(right)
+        needs[left] = n_all
+        needs[right] = n_all
+        if op >= t_equal and op < t_shl
+            wide = 0
+            if minus != 0
+                needs[left] = n_word
+                if op >= t_order
+                    needs[left] = n_moved
+                end
+                needs[right] = needs[left]
+            end
+        else if op == t_shr
+            wide = 1 - is_small(left)
+        else if op > t_times
+            wide = 1
+            if both == 2
+                wide = 0
+            else if minus != 0
+                needs[left] = n_word
+                needs[right] = n_word
+            end
+        else if wide == 0
+            needs[left] = n_low
+            if op != t_shl
+                needs[right] = n_low
+            end
+        else if op == t_shl or both == 2
+            needs[left] = n_word
+        end
+        // Nothing else needs this of an operator any more.
+        kind = needs[left]
+        if kind == n_all
+            kind = 1 - is_small(left)
+        end
+        kinds_[node] = kind
+    end
+    byte after = 0
+    if need == n_low
+        after = wide
+    else
+        if wide == 0
+            after = 2
+            if small == 0
+                after = 3
+            end
+        end
+        after += need - n_word
+    end
+    needs[node] = after
+end
+
+proc write_number(op: byte, low: byte, high: byte)
+    if op == t_wide_number
+        out2(op, low)
+        out(high)
+    else if low < 4
+        out(low + t_digits)
+    else
+        out2(op, low)
+    end
+end
+
+// What a number behind an operand makes easier
+
+// Move by a number of places. The last segment knows 8 and 4.
+proc places(op: byte, n: byte)
+    while n >= 4
+        byte step = 4
+        if n >= 8
+            step = 8
+        end
+        out2(t_number, step)
+        out(op)
+        n -= step
+    end
+    while n != 0
+        out2(t_copy, t_plus)
+        n -= 1
+    end
+end
+
+// Multiply with sums, one place of the number after another, and then move by some more.
+// The result is 0 if that would take too many. Half a byte takes as much as a sum.
+proc sums(n: byte, more: byte): byte
+    byte rest = more + 7
+    while n < 128
+        n += n
+        rest -= 1
+    end
+    // The first place is the operand itself.
+    n += n
+    byte bits = n
+    byte many = 0
+    while n != 0
+        many += 1
+        if n >= 128
+            many += 1
+        end
+        n += n
+        rest -= 1
+    end
+    many += (rest and 3) + ((rest and 4) != 0)
+    if wide_left == 0
+        if many > 6
+            return 0
+        end
+    else if many > 1
+        if many > room
+            return 0
+        end
+        room -= many
+    end
+    n = bits
+    while n != 0
+        if n >= 128
+            out(t_copy)
+        end
+        n += n
+    end
+    while bits != 0
+        out2(t_copy, t_plus)
+        if bits >= 128
+            out(t_plus)
+        end
+        bits += bits
+    end
+    places(t_shl, rest)
+    return 1
+end
+
+// Move a value to the right. The result is 0 if this takes the library.
+proc right_by(n: byte): byte
+    byte back = 8 - (n and 7)
+    if (n and 3) == 0
+        places(t_shr, n)
+        return 1
+    end
+    if wide_left != 0 and n < 8
+        return 0
+    end
+    // A byte may also go to the left first, and then by a whole byte to the right.
+    byte many = (back and 3) + (back >= 4)
+    if n > 8
+        places(t_shr, 8)
+    end
+    out(t_word)
+    places(t_shl, back)
+    places(t_shr, 8)
+    if wide_left == 0
+        out(t_byte)
+    end
+    return 1
+end
+
+// Write something simpler for the operator and its number. The result is 0 if there is
+// nothing.
+proc simpler(op: byte): byte
+    byte low = names[right]
+    byte high = kinds_[right]
+    byte kind = ops[right]
+    if kind == t_number
+        high = 0
+    end
+    wide_left = kinds_[node]
+    if op == t_at_least or op == t_less
+        if high == 0 or low != 0
+            return 0
+        end
+        // The upper bytes tell it.
+        out2(t_number, 8)
+        out2(t_shr, t_byte)
+        write_number(t_number, high, 0)
+        out(op)
+        return 1
+    end
+    if op == t_shl
+        if high != 0 or low > 15
+            return 0
+        end
+        return sums(1, low)
+    end
+    if op != t_times and below[left] + below[right] != 0
+        return 0
+    end
+    if op == t_shr
+        if high != 0 or low > 15
+            return 0
+        end
+        return right_by(low)
+    end
+    if op < t_times or op > t_mod
+        return 0
+    end
+    if kind == t_wide_number
+        // So the result is a word too.
+        out(t_word)
+        wide_left = 1
+    end
+    if op == t_times and high == 0
+        if low == 0
+            return 0
+        end
+        return sums(low, 0)
+    end
+    // Is it a power of two?
+    word n = (high shl 8) + low
+    word power = 1
+    byte place = 0
+    while power != n
+        power += power
+        place += 1
+        if place == 16
+            return 0
+        end
+    end
+    if op == t_times
+        return sums(1, place)
+    end
+    if op == t_mod
+        // The lower places hold the rest.
+        n -= 1
+        high = n shr 8
+        if high == 0
+            kind = t_number
+        end
+        write_number(kind, n, high)
+        out(t_and)
+    else if right_by(place) == 0
+        write_number(t_number, place, 0)
+        out2(t_help, p_right)
+        out(255)
+    end
+    return 1
+end
+
+// Write the operator, or what the library has for it.
+proc operate(op: byte)
+    byte helper = 0
+    byte what = 255
+    byte amount = 0
+    if ops[right] == t_number or ops[right] == t_wide_number
+        amount = 1
+        // It waits until here.
+        if simpler(op) != 0
+            return
+        end
+        write_number(ops[right], names[right], kinds_[right])
+    end
+    if op == t_power
+        helper = p_power
+    else if op == t_qmul
+        helper = p_qmul
+    else if op == t_norm
+        helper = p_norm
+    else if op < t_equal
+        if amount == 0 and ops[left] != t_number and ops[left] != t_wide_number
+            helper = p_logic
+            what = op - t_or + 1
+            if op == t_and
+                what = 0
+            end
+        end
+    else if op == t_times
+        helper = p_times
+    else if op > t_times
+        helper = p_divide
+        what = op - t_divide
+        if byte(below[left] + below[right]) != 0
+            helper = p_ratio
+        end
+    else if op == t_shr or op == t_shl
+        // The others move whole bytes.
+        byte slides = below[left]
+        if op == t_shl
+            slides = 0
+        end
+        if amount == 0 or names[right] != 8 or highs[right] != 0 or slides != 0
+            helper = op - t_shl + p_left
+            if slides != 0
+                helper = p_slide
+            end
+        end
+    end
+    if helper == 0
+        out(op)
+    else
+        out2(t_help, helper)
+        out(what)
+    end
+end
+
+proc write_node()
+    byte op = ops[node]
+    byte name = names[node]
+    byte kind = kinds_[node]
+    if op == t_variables
+        if kind != 0
+            out(t_wide)
+        end
+        out(name)
+    else if op == t_number or op == t_wide_number
+        byte user = ops[byte(node + 1)]
+        if byte(node + 1) != count and user >= t_or and user < t_index
+            // OPERATE writes it.
+            return
+        end
+        write_number(op, name, kind)
+    else if op == t_open
+        out2(op, name)
+    else if op == t_index
+        out2(op + (kind and 1), name)
+    else if op >= t_or and op < t_index
+        operands()
+        operate(op)
+    else if op == t_text
+        page p = name
+        byte i = kind
+        byte extent = 0
+        out(t_letters)
+        // Its procedure, its length and the characters
+        for more = 0 to 1
+            extent = p[i]
+            out(extent)
+            i += 1
+            if i == 0
+                p += 1
+            end
+        end
+        while extent != 0
+            out(p[i])
+            i += 1
+            if i == 0
+                p += 1
+            end
+            extent -= 1
+        end
+    else if op == t_plain_call and node == count - 1
+        // Nothing follows.
+        return
+    else if op != t_own and op != t_comma and op != t_after and op != t_byte
+        out(op)
+    end
+    byte after = needs[node]
+    if after == 1
+        out(t_byte)
+    else if after == 2 or after == 6
+        out(t_word)
+    end
+    byte first = 0
+    byte last = 6
+    if after == 7
+        first = 7
+        last = 14
+    else if after >= 4
+        first = 15
+        last = 18
+    else if after != 3
+        return
+    end
+    for i = first to last
+        out(adapted[i])
+    end
+end
+
+// Settle an expression that goes to a place with this need.
+proc expression(need: byte)
+    room = most_sums
+    gather()
+    agree()
+    for i = 1 to count
+        node = i - 1
+        measure()
+        needs[node] = n_all
+    end
+    needs[count - 1] = need
+    if first_text != 0
+        // It is still needed.
+        bound = first_text
+    end
+    node = count
+    while node != 0
+        node -= 1
+        demand()
+    end
+    for i = 1 to count
+        node = i - 1
+        write_node()
+    end
+    bound = from
+end
+
+// No procedure may be open here.
+proc outside()
+    if open_ != 0
+        fail(5)
+    end
+end
+
+proc segment_()
+    outside()
+    if own != 0
+        out(t_library)
+    end
+    own = 1
+    copy(1)
+end
+
+proc text()
+    copy(1)
+    if t != 0
+        copy(1)
+        copy(t + 1)
+        return
+    end
+    // Assembly. What is left of its text goes.
+    copy(1)
+    byte left = t + 1
+    next()
+    left -= t
+    copy(t + 1)
+    while left != 0
+        next()
+        left -= 1
+    end
+end
+
+// Statements that become others
+
+proc into(token: byte)
+    zone[zi] = token
+    zi += 1
+    if zi == 0
+        fail(2)
+    end
+end
+
+proc into2(a: byte, b: byte)
+    into(a)
+    into(b)
+end
+
+// Another statement in the same line
+proc join()
+    into2(t_line, t_joined)
+end
+
+// Take over an expression up to the end of the line or of an argument.
+proc move_expression()
+    byte calls = 0
+    while t != t_line
+        byte n = 1
+        if t == t_open
+            calls += 1
+        else if t == t_call or t == t_wide_call or t == t_void
+            calls -= 1
+        else if calls == 0 and t >= t_argument and t <= t_wide_arg
+            break
+        end
+        if t == t_number or t == t_index or t == t_wide_index or t == t_open
+            n = 2
+        else if t == t_wide_number
+            n = 3
+        else if t == t_text
+            for i = 0 to 1
+                into(t)
+                next()
+            end
+            n = t + 1
+        end
+        while n != 0
+            into(t)
+            next()
+            n -= 1
+        end
+    end
+    next()
+end
+
+proc variable(name: byte, kind: byte)
+    if kind >= 16
+        into(t_signed)
+    end
+    if (kind and 1) != 0
+        into(t_wide)
+    end
+    into(name)
+end
+
+proc limit_of(block: byte)
+    for i = 1 to stack[block + row_extent]
+        into(stack[block + row_limit])
+        block += 32
+    end
+end
+
+// The counter goes one step on, or back before the first turn.
+proc step(name: byte, kind: byte, op: byte)
+    into2(t_set + (kind and 1), name)
+    variable(name, kind)
+    into2(t_digits + 1, op)
+end
+
+// Go on with the statements in the zone.
+proc begin_zone()
+    into(t_library)
+    after_t = t
+    after_p = from
+    after_i = fi
+    from = zone
+    fi = 0
+    next()
+end
+
+proc push_block(name: byte)
+    if blocks == 16
+        fail(8)
+    end
+    stack[blocks] = name
+    blocks += 1
+end
+
+// Close the innermost block. The result is 0 if none is open.
+proc pop_block(): byte
+    if blocks == 0
+        return 0
+    end
+    blocks -= 1
+    return stack[blocks]
+end
+
+// A loop from A to B becomes IF and REPEAT.
+proc count_loop()
+    next()
+    zi = 0
+    into2(t_set, 0)
+    move_expression()
+    join()
+    byte second = zi
+    into2(t_wide_set, 0)
+    move_expression()
+    byte way = t
+    next()
+    byte name = t
+    next()
+    byte kind = t
+    next()
+    byte limit = t
+    next()
+    byte limit_kind = t
+    next()
+    zone[0] = t_set + (kind and 1)
+    zone[1] = name
+    push_block(t_for)
+    byte block = blocks
+    push_block(name)
+    stack[block + row_kind] = kind
+    byte old = zi
+    byte from_i = second + 2
+    if (limit_kind and 8) == 0
+        zone[second + 1] = limit
+        if limit_kind == k_small
+            zone[second] = t_set
+        end
+        join()
+        // The tokens for the variable are written here once more, only to be kept.
+        second = zi
+        from_i = zi
+        if limit_kind == k_small
+            limit_kind = 0
+        else
+            limit_kind = limit_kind or 1
+        end
+        variable(limit, limit_kind)
+        old = zi
+    end
+    byte extent = old - from_i
+    stack[block + row_extent] = extent
+    zi = second
+    for i = 0 to extent - 1
+        stack[block + row_limit + i * 32] = zone[from_i + i]
+    end
+    byte more = t_at_most
+    byte forth = t_plus
+    byte back = t_minus
+    if way == t_downto
+        more = t_at_least
+        forth = t_minus
+        back = t_plus
+    end
+    into(t_if)
+    variable(name, kind)
+    limit_of(block)
+    into(more)
+    join()
+    step(name, kind, back)
+    join()
+    into(t_repeat)
+    join()
+    step(name, kind, forth)
+    into(t_line)
+    begin_zone()
+end
+
+// The last turn of a FOR loop is the one with both equal.
+proc end_loop(name: byte)
+    next()
+    zi = 0
+    into(t_until)
+    variable(name, stack[blocks + row_kind])
+    limit_of(blocks)
+    into(t_equal)
+    join()
+    into(t_end)
+    begin_zone()
+    blocks -= 1
+end
+
+// Does the statement fit the blocks around it? The result is 1 if others take its place.
+proc check_block(op: byte): byte
+    byte inner = 0
+    if op == t_if or op == t_while or op == t_repeat
+        push_block(op + chain)
+        chain = 0
+    else if op == t_else
+        inner = pop_block()
+        if inner != t_if and inner != t_if + chained
+            fail(5)
+        end
+        push_block(inner + 1)
+    else if op == t_until
+        if pop_block() != t_repeat
+            fail(5)
+        end
+    else if op == t_end
+        repeat
+            inner = pop_block()
+        until inner < chained or inner >= t_variables
+        if inner == t_repeat
+            fail(5)
+        end
+        if inner >= t_variables
+            end_loop(inner)
+            return 1
+        end
+        if inner == 0
+            if open_ == 0
+                fail(6)
+            end
+            open_ = 0
+        end
+    end
+    return 0
+end
+
+// Settle a statement. The result is 1 if a line may end behind it.
+proc statement(): byte
+    byte op = t
+    if from != zone
+        if check_block(op) != 0
+            return 0
+        end
+    end
+    if op == t_set or op == t_wide_set
+        copy(2)
+        expression(op - t_set)
+    else if op == t_store or op == t_wide_store
+        copy(2)
+        page extent_p = tp
+        byte extent_i = ti
+        byte whole = t
+        out(0)
+        next()
+        expression(whole)
+        byte extent = ti - extent_i
+        if tp != extent_p and ti >= extent_i
+            fail(2)
+        end
+        extent_p[extent_i] = extent
+        copy(1)
+        expression(op - t_store)
+    else if op == t_if or op == t_while or op == t_until
+        copy(1)
+        if t == t_true
+            copy(1)
+        else
+            expression(n_all)
+        end
+    else if op == t_return
+        copy(1)
+        unpack()
+        if t != t_line
+            expression(result - 1)
+        end
+    else if op == t_for
+        count_loop()
+        return 0
+    else if op == t_open
+        page open_p = tp
+        byte open_i = ti
+        expression(n_low)
+        open_p[open_i] = t_do
+        if t == t_plain_call
+            next()
+        end
+    else if op == t_proc
+        outside()
+        open_ = 1
+        copy(4)
+        result = t
+        copy(2)
+    else if op == t_table
+        copy(1)
+        copy(t + 1)
+    else if op == t_array
+        copy(4)
+    else if op == t_text
+        text()
+    else if op == t_segment
+        segment_()
+    else if op == t_skip
+        copy(1)
+        for i = 1 to t
+            next_line()
+        end
+        copy(1)
+        return 0
+    else
+        copy(1)
+        unpack()
+        if op == t_else and t != t_line
+            // IF follows in the same line, and has no END of its own.
+            chain = chained
+            out(t_joined)
+            return 0
+        end
+    end
+    return 1
+end
+
+proc main()
+    names = pool + 1
+    kinds_ = pool + 2
+    spans = pool + 3
+    signs = pool + 4
+    lows = pool + 5
+    highs = pool + 6
+    below = pool + 7
+    needs = pool + 8
+    widths = pool + p_widths
+    line = 1
+    hundreds = 0
+    // The tokens stand at the end of RAM.
+    from = bound
+    next()
+    while t != 0
+        if statement() != 0
+            // Only what another statement follows keeps a token for that.
+            unpack()
+            if t == t_line
+                next()
+            end
+            if t == t_library
+                // Nothing is left in the zone.
+                t = after_t
+                from = after_p
+                fi = after_i
+            end
+            if t == t_joined
+                copy(1)
+            else
+                next_line()
+            end
+        end
+    end
+    outside()
+    out(t_library)
+    bound = ram_end
+    out(0)
+    restart
+end
+
+// The ninth segment follows the calls. It finds out how deep they go and what each segment
+// uses of the library.

@@ -1,0 +1,105 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The build adds the tokens of library.fast, for each procedure their number and then they
+// themselves. IN_LIBRARY reads them.
+
+// The place in the tables, and in what the segment before has written
+byte part = 0
+byte spot = 0
+// How many numbers wait in the stack
+byte waits = 0
+page from = 0
+byte fi = 0
+
+proc raw(): byte
+    byte token = in_library()
+    spot += 1
+    if spot == 224
+        spot = 0
+        part += 1
+    end
+    return token
+end
+
+// Some numbers stand for two others, which often follow each other. Their own numbers may
+// do so too. Behind 255 a number stands for itself.
+proc next(): byte
+    byte token = 0
+    if waits != 0
+        waits -= 1
+        token = stack[waits]
+    else
+        token = raw()
+    end
+    while token >= library_pair
+        if token == 255
+            return raw()
+        end
+        token -= library_pair
+        stack[waits] = library_right[token]
+        waits += 1
+        token = library_left[token]
+    end
+    return token
+end
+
+// The next byte of what the segment before has written
+proc ready(): byte
+    byte token = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+    end
+    return token
+end
+
+proc main()
+    page uses = firsts
+    page last = uses + zone[0]
+    from = np
+    fi = ni
+    np = tp
+    ni = ti
+    repeat
+        uses += 1
+        byte extent = ready()
+        while extent != 0
+            while extent != 0
+                out(ready())
+                extent -= 1
+            end
+            extent = ready()
+        end
+        part = 0
+        spot = 0
+        byte helper = p_library
+        byte end_ = p_rare
+        while helper != end_
+            extent = next()
+            byte used = 0
+            if helper < first_own
+                used = uses[helper]
+            end
+            if helper == p_put and printing != 0
+                // SEND is there already.
+                used = 0
+            end
+            while extent != 0
+                byte token = next()
+                if used != 0
+                    out(token)
+                end
+                extent -= 1
+            end
+            helper += 1
+            if helper == p_rare and fractional == 2
+                // Those for LONG, FIXED and DECIMAL follow.
+                helper = p_fractions
+                end_ = p_borrow
+            end
+        end
+        out(t_library)
+    until uses == last
+    restart
+end
+
+// The twelfth segment goes over the tokens and records the program.

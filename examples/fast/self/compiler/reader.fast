@@ -1,0 +1,1775 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The words of the source that never become tokens, and what else waits with the operators
+const t_bracket = 2
+const t_const = 18
+const t_clear = 21
+const t_append = 22
+const t_constant = 23
+const t_wide_constant = 24
+const t_value = 25
+const t_false = 57
+const t_length = 60
+const t_to = 8
+// These may begin a line that shares a token with the end of the one before. The last two
+// need no token for that end.
+table begins = 53, 23, 5, 8, 25, 3, 2
+// Signs, each with its token alone and before =.
+table signs = 94, 50, 0, 43, 44, 0, 45, 45, 0, 42, 47, 0, 47, 48, 0, 61, 0, 35, 33, 0, 36, 62, 39, 37, 60, 38, 40, 0
+// The characters of a word from 0 to z, with capital letters for small ones
+table of_words = "0123456789", 0, 0, 0, 0, 0, 0, 0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 0, 0, 0, 0, 127, 0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+// How strongly the operators from SLT to MOD bind.
+table ranks = 5, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 7, 7, 8, 8, 8, 8, 9
+
+// The first variables get the registers, so those with the most uses come first.
+// The character that is read, and the one behind it.
+byte c = 0
+byte ahead = 10
+// The token and the value of the word that was found.
+byte found = 0
+// How many operators and brackets wait.
+byte on = 0
+// The entry that was found.
+page fp = 0
+byte ei = 0
+byte kind = 0
+byte fresh = 0
+// The place in the zone of the character behind those two.
+byte next_c = 0
+// The end of the global names.
+page gp = 0
+byte gi = 0
+// The number that was read, and whether it is below 0.
+byte low = 0
+byte high = 0
+byte negative = 0
+// 1 if the last line ends with a value
+byte valued = 0
+// 1 if T_LINE for that is the last token
+byte held = 0
+// 1 if this line has left tokens
+byte begun = 0
+byte skipped = 0
+// How many more lines the statement has
+byte behind = 0
+byte inside = 0
+byte ended = 0
+// The last token of an expression, if it is a call or a part of an array, or T_END. The word
+// behind it.
+byte last = 0
+byte ender = 0
+// 1 in an imported file
+byte filed = 0
+// Conditions may jump at AND and OR.
+byte conditional = 0
+// The sign of an assignment is read.
+byte updating = 0
+// The token for the next call
+byte opening = t_open
+// The next variable, and the first one that is not global.
+byte variable_ = t_variables
+byte local = 0
+byte arrays = t_arrays
+byte procs = t_arrays
+byte tables = t_tables
+byte wides = 0
+byte records = 127
+byte local_wide = 0
+// 1 if the last number had a point or an exponent, and 2 if it is whole but no word
+byte real = 0
+// What all segments share ends here. 0 pages are before the first segment.
+page common_np = 0
+byte common_ni = 0
+byte common_variable = 0
+byte common_arrays = 0
+byte common_procs = 0
+byte common_tables = 0
+
+// Rows of the stack: operators, their ranks and the places in the tokens behind them.
+const row_rank = 32
+const row_p = 64
+const row_i = 96
+// The digits of a number before its point, and the nine bytes of a fraction
+const row_digits = 128
+const row_value = 152
+
+table questions = "SOURCE TAPE", 13, 10, 0, "COMPILER TAPE", 13, 10, 0
+
+// Show the text that begins there and wait for a key.
+proc ask(place_: byte)
+    while questions[place_] != 0
+        send(questions[place_])
+        place_ += 1
+    end
+    answer()
+end
+
+proc next_zone()
+    load_zone()
+    zones += 1
+end
+
+// Go to the next character.
+proc advance()
+    c = ahead
+    if c != 0
+        if next_c == 0
+            next_zone()
+        end
+        ahead = zone[next_c]
+        next_c += 1
+    end
+end
+
+// Go over spaces and a comment.
+proc skip()
+    while c == 32
+        advance()
+    end
+    if c == 47 and ahead == 47
+        while ahead != 10 and ahead != 0
+            if next_c == 0
+                next_zone()
+            end
+            ahead = zone[next_c]
+            next_c += 1
+        end
+        advance()
+    end
+end
+
+// A comma has been read. A line that ends with one goes on in the next line.
+proc comma()
+    skip()
+    while c == 10
+        advance()
+        next_line()
+        behind += 1
+        skip()
+    end
+end
+
+proc wanted(sign: byte)
+    skip()
+    if c != sign
+        fail(1)
+    end
+    advance()
+    if sign == 44
+        comma()
+    end
+end
+
+// Capital letters count as small ones.
+proc letter(): byte
+    return byte((c or 32) - 97) < 26
+end
+
+proc digit(): byte
+    return byte(c - 48) < 10
+end
+
+// A digit of a fraction. The first ones are the upper halves of their bytes.
+proc keep_digit(n: byte, d: byte)
+    if n < 16
+        byte at_ = row_value + 4 - (n shr 1)
+        if n >= 8
+            at_ += 8
+        end
+        if (n and 1) == 0
+            d = d shl 4
+        end
+        stack[at_] = stack[at_] + d
+    end
+end
+
+// A number with a point or an exponent. So many digits stand before that.
+proc pointed(count: byte)
+    // The exponent of ten of the first digit
+    byte exponent = 255
+    byte digits = 0
+    byte i = 0
+    byte behind = 0
+    real = 1
+    for n = row_value to row_value + 8
+        stack[n] = 0
+    end
+    if count == 0 and byte(ahead - 48) > 9
+        fail(1)
+    end
+    while true
+        byte d = 10
+        if i < count
+            d = stack[row_digits + i]
+            i += 1
+        else
+            if digit() != 0
+                d = c - 48
+            else if c != 46 or behind != 0
+                break
+            end
+            advance()
+        end
+        if d == 10
+            behind = 1
+        else if digits == 0 and d == 0
+            exponent -= behind
+        else
+            exponent += 1 - behind
+            keep_digit(digits, d)
+            digits += digits < 16
+        end
+    end
+    if (c or 32) == 101
+        advance()
+        byte minus = c == 45
+        if minus != 0 or c == 43
+            advance()
+        end
+        if digit() == 0
+            fail(1)
+        end
+        byte power = 0
+        while digit() != 0
+            if power > 9
+                fail(3)
+            end
+            power = power * 10 + c - 48
+            advance()
+        end
+        if minus != 0
+            power = 0 - power
+        end
+        exponent += power
+    end
+    if digits != 0
+        if byte(exponent + 64) > 127
+            fail(3)
+        end
+        stack[row_value] = exponent and 127
+    end
+end
+
+// A number behind 0X or 0B. An underscore may stand between its digits.
+proc based(base: byte)
+    byte many = 0
+    advance()
+    while true
+        advance()
+        byte d = c - 48
+        if d > 9
+            d = (c or 32) - 87
+            if d < 10
+                d = base
+            end
+        end
+        if d < base
+            many = 1
+            if base == 2
+                if high >= 128
+                    fail(3)
+                end
+                high += high + (low >= 128)
+                low += low
+            else
+                if high >= 16
+                    fail(3)
+                end
+                high = (high shl 4) + (low shr 4)
+                low = low shl 4
+            end
+            low += d
+        else if c != 95 or many == 0
+            break
+        end
+    end
+    if many == 0
+        fail(1)
+    end
+end
+
+// Read a number into high and low, or a fraction.
+proc number_()
+    low = 0
+    high = 0
+    negative = 0
+    real = 0
+    if c == 48
+        byte mark = ahead or 32
+        if mark == 120
+            based(16)
+            return
+        end
+        if mark == 98
+            based(2)
+            return
+        end
+    end
+    byte many = 0
+    byte count = 0
+    while true
+        byte d = c - 48
+        if d > 9
+            if c == 95 and count != 0
+                advance()
+                continue
+            end
+            break
+        end
+        if count == 24
+            fail(3)
+        end
+        stack[row_digits + count] = d
+        count += 1
+        if high == 0 and low < 25
+            byte twice = low + low
+            low = (twice shl 2) + twice + d
+        else
+            word n = (high shl 8) + low
+            if n > 6553 or n == 6553 and d > 5
+                many = 1
+            end
+            n = n * 10 + d
+            low = n
+            high = n shr 8
+        end
+        advance()
+    end
+    if c == 46 or count != 0 and (c or 32) == 101
+        pointed(count)
+        fractional = fractional or 1
+    else if count == 0
+        fail(1)
+    else if many != 0
+        pointed(count)
+        real = 2
+        wide = wide or 1
+        if stack[row_value] > 15
+            fail(3)
+        end
+    end
+end
+
+// It has to be a word.
+proc small_number()
+    if real != 0
+        fail(real + real - 1)
+    end
+end
+
+proc numeral()
+    number_()
+    small_number()
+end
+
+// Read a number that may have a minus.
+proc signed_number()
+    skip()
+    byte minus = 0
+    if c == 45
+        advance()
+        skip()
+        minus = 1
+    end
+    number_()
+    if minus != 0
+        negative = low != 0
+        if high != 0
+            negative = 1
+        end
+        low = 0 - low
+        high = 0 - high
+        if low != 0
+            high -= 1
+        end
+        if real != 0 and stack[row_value + 4] != 0
+            stack[row_value] = stack[row_value] + 128
+        end
+    end
+end
+
+// Forget the names from there on.
+proc forget(start_p: page, start_i: byte)
+    np = start_p
+    ni = start_i
+    bound = np
+    for n = 0 to rows - 1
+        page p = kinds[n]
+        // Newer names stand in lower pages.
+        if p <= start_p
+            byte i = kinds[n + rows]
+            while p != 0 and p < start_p or p == start_p and i >= start_i
+                i += p[i]
+                byte before = p[i + 3]
+                i = p[i + 4]
+                p = before
+            end
+            kinds[n] = p
+            kinds[n + rows] = i
+        end
+    end
+end
+
+// Is the entry at fp and ei the name that was read last?
+proc same(): byte
+    for i = 1 to size
+        if np[ni + i] != fp[ei + i]
+            return 0
+        end
+    end
+    return 1
+end
+
+// Write one more letter of a name behind the last one.
+proc add_letter(small: byte)
+    size += 1
+    np[ni + size] = small
+    row += row + small
+end
+
+// Find the name that stands behind the last one.
+proc find()
+    np[ni] = size
+    row = row and rows - 1
+    fp = kinds[row]
+    ei = kinds[row + rows]
+    fresh = 0
+    while fp != 0
+        byte n = fp[ei]
+        if n == size
+            if same() != 0
+                break
+            end
+        end
+        ei += n
+        n = fp[ei + 3]
+        ei = fp[ei + 4]
+        fp = n
+    end
+    if fp == 0
+        fresh = 1
+        found = 0
+        return
+    end
+    ei += size
+    found = fp[ei + 1]
+    kind = fp[ei + 2]
+end
+
+// Read a word and find it. It is written behind the last name, and only keep makes it stay.
+// The search begins with the last name, so those of this procedure come first. The name of a
+// field begins with the number of its record.
+proc read_name(record_: byte)
+    if letter() == 0
+        fail(1)
+    end
+    size = 0
+    row = 0
+    if record_ != 0
+        add_letter(record_)
+    end
+    while true
+        byte small = c
+        if byte(c - 97) > 25
+            small = c - 48
+            if small > 74
+                break
+            end
+            small = of_words[small]
+            if small == 0
+                break
+            end
+            small = small or 32
+        end
+        if size == 15
+            fail(12)
+        end
+        add_letter(small)
+        advance()
+    end
+    find()
+    if found == t_record and c == 40
+        // It is a procedure further down.
+        found = t_extra
+    end
+end
+
+proc read_word()
+    read_name(0)
+    if found == t_wide_constant and c == 46
+        if words[kind + 2] == 5
+            advance()
+            read_name(words[kind])
+            if fresh != 0
+                fail(7)
+            end
+        end
+    end
+end
+
+proc next_word()
+    skip()
+    read_word()
+end
+
+proc new_name()
+    next_word()
+    if fresh == 0
+        // What has the same name elsewhere is hidden, if it is no word that FAST Interactive
+        // knows as well. Outside the procedures only a word can be hidden, and is forgotten.
+        byte word_ = 0
+        if found == t_clear or found == t_append or found == t_length or found <= t_record
+            word_ = 1
+        else if inside == 0 or found < t_constant or found == t_not
+            fail(12)
+        end
+        if inside != 0
+            // The names of the procedure are the last ones, in the lowest pages.
+            if fp < gp or fp == gp and byte(ei - size) >= gi
+                fail(12)
+            end
+        end
+        if found > t_wide_constant and found < t_procedure
+            fail(12)
+        end
+        if inside == 0
+            fp[ei] = 0
+        end
+    end
+end
+
+proc outside()
+    if inside != 0
+        fail(6)
+    end
+end
+
+// Expressions become tokens in the order in which they are worked out.
+
+// Write a number of one byte.
+proc byte_number(n: byte)
+    if n >= 4
+        out(t_number)
+    else
+        n += t_digits
+    end
+    out(n)
+end
+
+// Write the number in high and low.
+proc literal()
+    if negative != 0
+        out(t_signed)
+    end
+    if high == 0
+        byte_number(low)
+    else
+        out2(t_wide_number, low)
+        out(high)
+    end
+end
+
+// One of BEGINS for the first token of a line. The end of the line before goes with it.
+proc first(which: byte): byte
+    byte op = begins[which]
+    if held != 0
+        held = 0
+        step_back()
+        if which < 5
+            return s_first + which
+        end
+    end
+    return op
+end
+
+proc push_operator(op: byte, rank: byte)
+    if on == 32
+        fail(8)
+    end
+    stack[on] = op
+    stack[on + row_rank] = rank
+    stack[on + row_p] = tp
+    stack[on + row_i] = ti
+    on += 1
+end
+
+// Give all operators their operands back to the last open bracket.
+proc settle(rank: byte)
+    while on != 0
+        if stack[on - 1 + row_rank] < rank
+            return
+        end
+        on -= 1
+        out(stack[on])
+        last = 0
+    end
+end
+
+// An operator, or 0 for anything else.
+proc operator(): byte
+    ender = 0
+    skip()
+    if letter() != 0
+        read_word()
+        if fresh != 0
+            fail(1)
+        end
+        if found >= t_slt and found <= t_power
+            return found
+        end
+        ender = found
+        return 0
+    end
+    if c < 33 or c == 41
+        // The usual end of an expression
+        return 0
+    end
+    byte i = 0
+    while signs[i] != 0
+        if signs[i] == c
+            byte op = signs[byte(i + 1)]
+            byte longer = signs[byte(i + 2)]
+            if ahead == 61
+                if longer != 0
+                    op = longer
+                    advance()
+                else if updating == 0
+                    // This is += or the like, which ends the element before it.
+                    return 0
+                end
+            end
+            if op != 0
+                advance()
+            end
+            return op
+        end
+        i += 3
+    end
+    return 0
+end
+
+proc new_procedure()
+    procs -= 1
+    if procs < p_own
+        fail(13)
+    end
+    if procs < first_own
+        first_own = procs
+    end
+    keep(t_procedure, procs)
+end
+
+// Write what stands up to the next quotation mark or the end of the line, and before it its
+// length.
+proc letters(last_c: byte): byte
+    page count_p = tp
+    byte count_i = ti
+    out(0)
+    byte count = 0
+    advance()
+    while c != last_c
+        if c < 32
+            fail(1)
+        end
+        out(c)
+        count += 1
+        if count == 121
+            fail(2)
+        end
+        advance()
+    end
+    if last_c == 34
+        advance()
+    end
+    count_p[count_i] = count
+    return count
+end
+
+// The type that the last word names, or 0
+proc type_word(): byte
+    if found == t_exact and fresh == 0
+        if kind == s_long
+            wide = wide or 1
+        else if kind == s_fixed
+            wide = wide or 2
+        else
+            wide = wide or 4
+        end
+        return kind
+    end
+    if found >= t_byte and found <= t_word or found >= t_page and found <= t_integer
+        return found
+    end
+    return 0
+end
+
+// Bytes from WORDS on, or the value of a fraction that was read
+proc out_words(i: byte, count: byte)
+    while count != 0
+        out(words[i])
+        i += 1
+        count -= 1
+    end
+end
+
+// A name with facts in WORDS: a number that is no byte with 0 or 1 behind it, the place
+// and the page of a fraction with 2, the same of an array with 3 and its size, a constant
+// fraction, whose other bytes follow 4, the number of a record with 5, or a whole number that
+// is no word with 6.
+proc wide_name(): byte
+    byte type_ = words[kind + 2]
+    if type_ < 2
+        low = words[kind]
+        high = words[kind + 1]
+        negative = type_
+        literal()
+        return 1
+    end
+    if type_ == 4 or type_ == 6
+        byte token = s_real
+        if type_ == 6
+            token = s_large
+        end
+        out(token)
+        out_words(kind, 2)
+        out_words(kind + 3, 7)
+        return 1
+    end
+    if type_ == 5
+        fail(7)
+    end
+    out(s_fraction + type_ - 2)
+    out_words(kind, 2)
+    if type_ == 2
+        return 1
+    end
+    if c != 91
+        fail(7)
+    end
+    advance()
+    out(words[kind + 3])
+    push_operator(s_fractions, 0)
+    return 0
+end
+
+// An operand that begins with a word. The result is 0 if more of it follows.
+proc name_(): byte
+    byte name = found
+    last = 0
+    if fresh != 0
+        if c != 40
+            fail(7)
+        end
+        new_procedure()
+        name = t_procedure
+        kind = procs
+    end
+    if name >= t_variables
+        if c == 91
+            advance()
+            out2(s_index, name)
+            push_operator(s_index, 0)
+            return 0
+        end
+        out(name)
+        return 1
+    end
+    if name == t_constant
+        low = kind
+        high = 0
+        negative = 0
+        literal()
+        return 1
+    end
+    if name == t_wide_constant
+        return wide_name()
+    end
+    if name == t_function
+        if kind == 0
+            fail(1)
+        end
+        wanted(40)
+        fractional = 3
+        push_operator(kind, 0)
+        return 0
+    end
+    if name == t_not
+        push_operator(name, 9)
+        return 0
+    end
+    if name == t_length
+        wanted(40)
+        next_word()
+        wanted(41)
+        out2(s_length, found)
+        return 1
+    end
+    if name == t_true or name == t_false
+        out(name - t_true + s_true)
+        return 1
+    end
+    byte type_ = type_word()
+    if type_ != 0
+        wanted(40)
+        out2(s_convert, type_)
+        push_operator(s_convert, 0)
+        return 0
+    end
+    if name == t_value
+        wanted(40)
+        out(s_number)
+        push_operator(s_number, 0)
+        return 0
+    end
+    if name == t_extra
+        if kind >= p_fractions
+            wide = wide or 1
+        end
+        // From here on it cannot be anything else.
+        name = t_procedure
+        fp[ei + 1] = name
+    end
+    if name == t_procedure
+        name = kind
+        if inside == 0
+            fail(6)
+        end
+    else if name < t_io
+        fail(1)
+    else
+        name -= t_io - p_io
+    end
+    wanted(40)
+    out2(opening, name)
+    opening = t_open
+    skip()
+    if c == 41
+        advance()
+        out(t_call)
+        last = t_call
+        return 1
+    end
+    push_operator(t_call, 0)
+    return 0
+end
+
+// A bracket or a comma ends something. The result is 0 if another operand follows.
+proc close(): byte
+    byte end_ = c
+    advance()
+    on -= 1
+    byte op = stack[on]
+    if op == s_index or op == s_fractions
+        if end_ == 58 and op == s_index
+            // These are several elements. Their number follows.
+            page p = stack[on + row_p]
+            byte i = stack[on + row_i] - 2
+            if i >= 254
+                p -= 1
+            end
+            p[i] = s_part
+            out(s_colon)
+            push_operator(s_part_end, 0)
+            return 0
+        end
+        if end_ != 93
+            fail(1)
+        end
+        out(s_index_end)
+        last = 0
+        return 1
+    end
+    if op == s_part_end
+        if end_ != 93
+            fail(1)
+        end
+        out(op)
+        last = s_part_end
+        return 1
+    end
+    if op == s_number and last != s_part_end
+        fail(1)
+    end
+    if op == t_call
+        if end_ == 44
+            out(t_argument)
+            on += 1
+            comma()
+            return 0
+        end
+        out(s_last)
+        last = t_call
+    end
+    if end_ != 41
+        fail(1)
+    end
+    if op == s_convert
+        out(s_convert_end)
+    else if op >= p_fractions
+        out2(s_function, op)
+    end
+    if op != t_call
+        // A part of an array in the brackets does not count behind them.
+        last = 0
+    end
+    return 1
+end
+
+// Read an expression up to anything that does not belong to it. With 1 its first word
+// has been read.
+proc expression(known_: byte)
+    on = 0
+    byte compared = 0
+    while true
+        byte complete = 1
+        if known_ == 0
+            skip()
+            if letter() != 0
+                read_word()
+                known_ = 1
+            end
+        end
+        if known_ != 0
+            known_ = 0
+            complete = name_()
+        else if c == 40
+            advance()
+            push_operator(t_bracket, 0)
+            complete = 0
+        else if c == 45
+            advance()
+            out(s_zero)
+            push_operator(s_negate, 9)
+            complete = 0
+        else if c == 34
+            page text_p = tp
+            byte text_i = ti
+            out(t_text)
+            if letters(34) == 1 and compared == 0
+                // One character is a number. It stands behind its length.
+                tp -= ti == 0
+                low = tp[byte(ti - 1)]
+                high = 0
+                negative = 0
+                tp = text_p
+                ti = text_i
+                literal()
+            end
+            last = 0
+        else
+            number_()
+            if real != 0
+                if real == 1
+                    out(s_real)
+                else
+                    out(s_large)
+                end
+                for i = row_value to row_value + 8
+                    out(stack[i])
+                end
+            else
+                literal()
+            end
+            last = 0
+        end
+        while complete != 0
+            byte op = operator()
+            if op != 0
+                byte rank = ranks[byte(op - t_slt)]
+                // What follows is compared with a part of an array, before anything else.
+                compared = last == s_part_end
+                if on != 0 and stack[on - 1 + row_rank] == 10
+                    // It has been already.
+                    compared = 0
+                end
+                if compared != 0
+                    rank = 10
+                end
+                settle(rank)
+                last = 0
+                if op == t_slt
+                    out(s_slt)
+                end
+                if conditional != 0 and on == 0 and rank < 5
+                    // OR, XOR and AND
+                    out(op - t_or + s_then_or)
+                else
+                    push_operator(op, rank)
+                end
+                complete = 0
+            else
+                settle(1)
+                if on == 0
+                    valued = 1
+                    return
+                end
+                if ender != 0
+                    fail(1)
+                end
+                complete = close()
+            end
+        end
+    end
+end
+
+// Lines
+
+// Nothing but a comment may follow.
+proc ending()
+    skip()
+    if c != 0 and c != 10 or ender != 0
+        fail(1)
+    end
+end
+
+// Does the line end here?
+proc over(): byte
+    skip()
+    return c == 0 or c == 10
+end
+
+proc condition()
+    conditional = 1
+    expression(0)
+    conditional = 0
+end
+
+// Write the sign of an assignment, or nothing for = alone, and the value.
+proc assignment()
+    byte op = 0
+    skip()
+    if c != 61
+        if ahead != 61
+            fail(1)
+        end
+        updating = 1
+        op = operator()
+        updating = 0
+        if op < t_plus or c != 61
+            fail(1)
+        end
+    end
+    advance()
+    if op != 0
+        out(op)
+    end
+    expression(0)
+end
+
+// The place of an element ends with a line of its own.
+proc set_element()
+    out(first(4))
+    expression(1)
+    out(t_line)
+    assignment()
+end
+
+// Declarations
+
+// The last word is a new variable.
+proc declare()
+    keep(variable_, 0)
+    variable_ += 1
+    if variable_ > v_library
+        fail(13)
+    end
+end
+
+proc new_variable(type_: byte)
+    new_name()
+    if c == 91
+        // Arrays have elements of the other types only.
+        if type_ == t_page or type_ == t_bool or type_ == t_sbyte or type_ == s_long or type_ == s_fixed
+            fail(1)
+        end
+        advance()
+        skip()
+        numeral()
+        wanted(93)
+        out2(t_array, type_)
+        out2(low, high)
+        if arrays == t_tables
+            fail(4)
+        end
+        keep(arrays, 0)
+        arrays += 1
+        skip()
+        if c == 61
+            // The library fills it with a word.
+            advance()
+            signed_number()
+            small_number()
+            literal()
+        end
+        return
+    end
+    if type_ == t_string
+        fail(1)
+    end
+    declare()
+    out2(first(3), type_)
+    skip()
+    if c == 61
+        advance()
+        expression(0)
+    end
+end
+
+// The last word has these facts.
+proc keep_wide(a: byte, b: byte, type_: byte)
+    if wides > 246
+        fail(13)
+    end
+    keep(t_wide_constant, wides)
+    words[wides] = a
+    words[wides + 1] = b
+    words[wides + 2] = type_
+    wides += 3
+end
+
+proc constant()
+    new_name()
+    wanted(61)
+    signed_number()
+    if real != 0
+        keep_wide(stack[row_value], stack[row_value + 1], 2 + real + real)
+        for i = row_value + 2 to row_value + 8
+            words[wides] = stack[i]
+            wides += 1
+        end
+    else if high == 0 and negative == 0
+        keep(t_constant, low)
+    else
+        keep_wide(low, high, negative)
+    end
+end
+
+proc type_name()
+    next_word()
+    byte type_ = type_word()
+    if type_ == 0 or type_ == t_string
+        fail(1)
+    end
+    out(type_)
+end
+
+// Each field is a variable, and all of them are declared in one line.
+proc new_record()
+    new_name()
+    // No letter has such a number.
+    records += 1
+    if records == 0
+        fail(13)
+    end
+    keep_wide(records, 0, 5)
+    wanted(40)
+    while true
+        skip()
+        read_name(records)
+        if fresh == 0
+            fail(12)
+        end
+        declare()
+        wanted(58)
+        out(s_declare)
+        type_name()
+        skip()
+        if c == 41
+            advance()
+            return
+        end
+        wanted(44)
+    end
+end
+
+// The line leaves tokens. Before them stands how many lines did not.
+proc begin_line()
+    begun = 1
+    held = valued
+    valued = 0
+    if skipped != 0
+        out2(first(6), skipped)
+        skipped = 0
+    end
+end
+
+// A fraction gets a place, or an array of them does. None crosses the end of a page.
+proc new_fraction()
+    byte extent = 5
+    byte elements = 0
+    fractional = 3
+    new_name()
+    if c == 91
+        outside()
+        advance()
+        skip()
+        numeral()
+        wanted(93)
+        if high != 0 or low == 0 or low > 50
+            fail(3)
+        end
+        elements = low
+        extent = low * 5
+        skip()
+        if c == 61
+            // They are 0 anyway.
+            advance()
+            skip()
+            numeral()
+            if high != 0 or low != 0
+                fail(3)
+            end
+        end
+    end
+    byte at_ = fraction_at
+    fraction_at += extent
+    if fraction_at < at_
+        fraction_page += 1
+        at_ = 0
+        fraction_at = extent
+    end
+    if elements != 0
+        keep_wide(at_, fraction_page, 3)
+        words[wides] = elements
+        wides += 1
+        return
+    end
+    keep_wide(at_, fraction_page, 2)
+    skip()
+    if c == 61
+        advance()
+        skip()
+        if common_np == 0 and inside == 0
+            if c == 48 and ahead == 10
+                // It is 0 when the program begins.
+                advance()
+                return
+            end
+        end
+        begin_line()
+        out2(s_set_fraction, at_)
+        out(fraction_page)
+        expression(0)
+    end
+end
+
+proc values()
+    outside()
+    new_name()
+    keep(tables, 0)
+    tables += 1
+    if tables == 0
+        fail(4)
+    end
+    skip()
+    byte type_ = t_byte
+    if c == 58
+        advance()
+        next_word()
+        type_ = found
+        if type_ != t_byte and type_ != t_sbyte
+            fail(1)
+        end
+    end
+    wanted(61)
+    out2(t_table, type_)
+    // Numbers stand behind how many of them follow each other.
+    page count_p = 0
+    byte count_i = 0
+    byte count = 224
+    while true
+        skip()
+        if c == 34
+            if letters(34) == 0
+                fail(1)
+            end
+            count = 224
+        else
+            signed_number()
+            if type_ == t_sbyte
+                high += low >= 128
+            end
+            small_number()
+            if high != 0
+                fail(3)
+            end
+            if count == 224
+                count_p = tp
+                count_i = ti
+                out(0)
+                count = 0
+            end
+            out(low)
+            count += 1
+            count_p[count_i] = count
+        end
+        skip()
+        if c != 44
+            break
+        end
+        wanted(44)
+    end
+    // Nothing more
+    out(0)
+end
+
+// The last procedure ends. Forget the names of its variables.
+proc leave_names()
+    if inside != 0
+        variable_ = local
+        wides = local_wide
+        // Procedures that are defined further down keep theirs.
+        page from_p = gp
+        byte from_i = gi
+        page end_p = np
+        byte end_i = ni
+        forget(gp, gi)
+        while from_p != end_p or from_i != end_i
+            byte extent = from_p[from_i]
+            if extent == 0
+                from_p -= 1
+                from_i = 0
+            else
+                size = 0
+                row = 0
+                while size != extent
+                    from_i += 1
+                    add_letter(from_p[from_i])
+                end
+                byte value_ = from_p[from_i + 2]
+                if from_p[from_i + 1] == t_procedure
+                    np[ni] = size
+                    row = row and rows - 1
+                    keep(t_procedure, value_)
+                end
+                from_i += 5
+            end
+        end
+    end
+end
+
+proc procedure()
+    if ended != 0
+        fail(6)
+    end
+    leave_names()
+    local = variable_
+    local_wide = wides
+    inside = 1
+    gp = np
+    gi = ni
+    next_word()
+    byte name = p_main
+    if fresh != 0 or found == t_extra
+        new_procedure()
+        name = procs
+    else if found == t_main
+        ended = 1
+    else
+        // It may have been called before.
+        name = kind
+        if found != t_procedure
+            fail(12)
+        end
+    end
+    out2(t_proc, name)
+    gp = np
+    gi = ni
+    skip()
+    if c == 40
+        advance()
+        skip()
+        while c != 41
+            new_name()
+            declare()
+            skip()
+            if c == 58
+                // The type comes after the name.
+                advance()
+                type_name()
+                skip()
+            else
+                out(t_word)
+            end
+            if c != 41
+                wanted(44)
+                skip()
+                if c == 41
+                    fail(1)
+                end
+            end
+        end
+        advance()
+        skip()
+    end
+    out(0)
+    if c == 58
+        advance()
+        type_name()
+    end
+end
+
+// Bring back what stood before the first segment.
+proc segment_()
+    leave_names()
+    if common_np == 0
+        if ended != 0
+            fail(6)
+        end
+        common_np = np
+        common_ni = ni
+        common_variable = variable_
+        common_arrays = arrays
+        common_procs = procs
+        common_tables = tables
+    else
+        if ended == 0
+            fail(6)
+        end
+        forget(common_np, common_ni)
+        variable_ = common_variable
+        arrays = common_arrays
+        procs = common_procs
+        tables = common_tables
+    end
+    inside = 0
+    ended = 0
+    out(t_segment)
+end
+
+// The counter is a new variable, unless there is one of that name.
+proc count_loop()
+    next_word()
+    byte name = found
+    if fresh != 0 or found == t_extra
+        name = variable_
+        declare()
+    else if found < t_variables or found >= t_arrays
+        fail(12)
+    end
+    wanted(61)
+    out2(t_for, name)
+    expression(0)
+    if ender != t_to and ender != t_downto
+        fail(1)
+    end
+    out2(t_line, ender)
+    expression(0)
+end
+
+// Statements for the screen and the keyboard have a list of operands.
+proc say(what: byte)
+    out2(s_say, what)
+    if what == 11
+        printing = 1
+    else if what >= 8
+        paged = 1
+    end
+    if what == 12
+        // The seventh segment reads the assembly.
+        if c != 32
+            fail(1)
+        end
+        out(t_text)
+        letters(10)
+        last = 0
+        valued = 0
+        return
+    end
+    while over() == 0
+        if c == 34
+            out(t_text)
+            letters(34)
+            last = 0
+            valued = 0
+        else
+            expression(0)
+        end
+        skip()
+        if c == 58
+            advance()
+            out(s_colon)
+            expression(0)
+            skip()
+        end
+        if c != 44
+            break
+        end
+        out(s_comma)
+        wanted(44)
+        if over() != 0
+            fail(1)
+        end
+    end
+end
+
+// The name of a file, without its folder and its type. An imported file stands on the tape
+// before the program and begins with EXPORT and its name, which IMPORT looks for.
+proc file_name(exports: byte)
+    outside()
+    wanted(34)
+    byte sign = 0
+    repeat
+        size = 0
+        row = 0
+        // No letter has this number.
+        add_letter(1)
+        while c > 47
+            if size == 15
+                fail(12)
+            end
+            add_letter(c or 32)
+            advance()
+        end
+        sign = c
+        advance()
+    until sign != 47
+    while sign != 34
+        if sign < 32
+            fail(1)
+        end
+        sign = c
+        advance()
+    end
+    find()
+    if exports != 0
+        filed = 1
+        keep(0, 0)
+    else if fresh != 0
+        fail(7)
+    end
+end
+
+proc statement()
+    read_word()
+    byte name = found
+    ender = 0
+    if fresh != 0 and c != 40
+        fail(7)
+    end
+    if name == t_const
+        constant()
+        return
+    end
+    if name == t_function
+        if kind != 0
+            fail(1)
+        end
+        new_fraction()
+        return
+    end
+    if name == t_say and kind > 12
+        byte exports = kind - 13
+        skip()
+        if exports == 0 or c == 34
+            file_name(exports)
+            return
+        end
+        next_word()
+        name = found
+        if name != t_proc
+            fail(1)
+        end
+    else if name == t_proc and filed != 0
+        // It needs EXPORT.
+        fail(1)
+    end
+    begin_line()
+    if name >= t_proc and name <= t_segment
+        if name == t_proc
+            procedure()
+        else if name == t_segment
+            segment_()
+        else
+            values()
+        end
+        return
+    end
+    byte type_ = type_word()
+    if type_ != 0
+        new_variable(type_)
+        return
+    end
+    if name == t_record
+        new_record()
+        return
+    end
+    if inside == 0
+        fail(6)
+    end
+    if name == t_poll and c != 40
+        name = t_say
+        kind = 7
+    end
+    if name == t_say
+        say(kind)
+    else if name >= t_variables
+        if c == 91
+            set_element()
+        else
+            if name >= t_arrays
+                fail(7)
+            end
+            out2(first(1), name)
+            assignment()
+        end
+    else if name == t_wide_constant
+        type_ = words[kind + 2]
+        if type_ == 3
+            set_element()
+        else if type_ == 2
+            out(s_set_fraction)
+            out_words(kind, 2)
+            assignment()
+        else
+            fail(1)
+        end
+    else if fresh != 0 or name == t_procedure or name == t_extra or name >= t_io
+        opening = first(0)
+        expression(1)
+        if last != t_call
+            fail(1)
+        end
+    else if name == t_append or name == t_clear
+        wanted(40)
+        next_word()
+        out2(name - t_clear + s_clear, found)
+        if name == t_append
+            wanted(44)
+            expression(0)
+        end
+        wanted(41)
+    else if name == t_for
+        count_loop()
+    else if name == t_end
+        out(first(2))
+        last = t_end
+    else
+        if name == t_if
+            name = first(5)
+        end
+        out(name)
+        if name == t_if or name == t_while or name == t_until
+            condition()
+        else if name == t_else
+            if over() == 0
+                read_word()
+                if found != t_if
+                    fail(1)
+                end
+                out(t_if)
+                condition()
+            end
+        else if name == t_return
+            if over() == 0
+                expression(0)
+            end
+        else if name < t_if or name > t_restart
+            fail(1)
+        end
+    end
+end
+
+// A line that leaves no tokens
+proc blank()
+    skipped += 1
+    if skipped == 255
+        begin_line()
+    end
+end
+
+proc read_line()
+    if over() == 0
+        last = 0
+        begun = 0
+        statement()
+        ending()
+        if begun == 0
+            blank()
+        else if last == t_call
+            // The end of a call goes with that of the line.
+            step_back()
+            out(s_done + (tp[ti] == s_last))
+            valued = 0
+        else if last != t_end
+            out(t_line)
+        end
+        while behind != 0
+            behind -= 1
+            blank()
+        end
+    else if c != 0
+        blank()
+    end
+    if c != 0
+        advance()
+        next_line()
+    end
+end
+
+// Its first zone is there.
+proc begin_file()
+    ahead = zone[0]
+    next_c = 1
+    advance()
+end
+
+// An imported file ends. Its names stay, but those of its last procedure go.
+proc next_file()
+    leave_names()
+    if ended != 0 or common_np != 0
+        fail(6)
+    end
+    inside = 0
+    filed = 0
+    valued = 0
+    // The next segments find the place by that.
+    out2(t_skip, 0)
+    next_zone()
+    begin_file()
+end
+
+proc main()
+    // The next segments come before the source.
+    for i = 3 to segments
+        skip_program()
+    end
+    // The source follows, or it is on a cassette of its own. A program has its version in
+    // the place of this character.
+    byte apart = 0
+    missing = 1
+    load_zone()
+    missing = 0
+    if zone[4] == 1
+        apart = 1
+        ask(0)
+        rewind_()
+        load_zone()
+    end
+    zones = 1
+    begin_file()
+    while c != 0
+        read_line()
+        if c == 0 and filed != 0
+            next_file()
+        end
+    end
+    if ended == 0
+        fail(6)
+    end
+    out(0)
+    if apart != 0
+        // No source is in the way of the new program.
+        zones = 0
+        ask(14)
+    end
+    // Start the next segment.
+    rewind_()
+    skip_program()
+    skip_program()
+    restart
+end
+
+// The third segment writes calls of the library for all that works with fractions, as if the
+// source had them. An expression with a fraction leaves its value where the library keeps F.
+// The left operand of an operator is F and the right one is G, so a value that has to wait
+// goes to a place behind the fractions of the program. Without any the segment does nothing.

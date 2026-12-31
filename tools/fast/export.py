@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .projects import build, libraries, read_files
+from .selfhost import source
 from .targets import TARGETS
 
 
@@ -45,13 +46,16 @@ def lessons():
     ]:
         paths = [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]
         settings = dict(*more)
+        files = {}
         if name := settings.get("data"):
-            paths += [(root / entry).with_name(name), root / "projects/imports.fast"]
+            # The build writes the compiler, and these are what it can compile.
+            files[Path(entry).name] = source()
+            paths = [(root / entry).with_name(name), root / "projects/imports.fast"]
         base = dict(version=1, opt=2, kib=4, args=args)
         yield dict(
             title=title,
             entry=Path(entry).name,
-            files=read_files(paths),
+            files=files | read_files(paths),
             **{**base, **settings},
         )
 

@@ -1964,10 +1964,13 @@ class Compiler(unittest.TestCase):
         self.assertEqual(selfhost.compile_and_run(text)["result"], on_host(text))
 
     def test_library(self):
-        """The compiler has the tokens of library.fast, and only what a program uses."""
-        text = (selfhost.HERE / "self/compiler.fast").read_text()
-        for table in selfhost.library():
-            self.assertIn(table, text)
+        """The compiler that makes the tokens of the library makes the same ones with it in
+        place, and a program gets only what it uses."""
+        parts = selfhost.made()
+        selfhost.built()
+        selfhost.made.cache_clear()
+        with patch.object(selfhost, "front", selfhost.built):
+            self.assertEqual(selfhost.made(), parts)
         made = selfhost.compile_and_run(LIBRARY)["result"]
         self.assertEqual(made, on_host(LIBRARY))
         plain, product = (

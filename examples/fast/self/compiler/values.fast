@@ -1,0 +1,1064 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+const t_divide = 48
+const t_mod = 49
+// What a comparison from = to <= asks of the library: 1 for equal, 2 for less and 4 for more
+table orders = 1, 6, 5, 2, 4, 3
+
+// The type of a value. A FIXED is a word like any other here, but a number is not.
+const k_plain = 0
+const k_fixed = 1
+const k_long = 2
+const k_decimal = 3
+
+// The current token and the place of the next one
+byte t = 0
+byte fi = 0
+page from = 0
+// The type of the next value
+byte said = 0
+// How many values and how many brackets wait
+byte tn = 0
+byte cn = 0
+// The first value in the innermost bracket that the next segment sees too, and how many of
+// them are open
+byte base = 0
+byte deep = 0
+// 1 if the calls of an expression are statements, and 1 once the line has one
+byte direct = 0
+byte chained = 0
+// The statement, if it has something to do behind its value, with a variable or an array
+byte ending = 0
+byte place = 0
+// What the procedure gives, how many blocks are open in it, and whether its end is never
+// reached
+byte gives = 0
+// How many values it has to take from RAM, with their types in the stack, and the variable of
+// the first one
+byte waiting = 0
+byte first = 0
+byte blocks = 0
+byte returned = 0
+// The number that was read: its digits stand in a row of the stack. For a word also this
+word number_ = 0
+byte negative = 0
+byte point = 0
+byte exponent = 0
+
+// Rows of the stack
+const row_digits = 32
+const row_kind = 48
+const row_ending = 80
+const row_name = 112
+const row_base = 144
+const row_deep = 176
+const row_tops = 208
+const row_types = 224
+// About each open block: 1 if what stands around it has returned, with 2 if all its parts but
+// the last one have, and with 4 for an ELSE
+page outers = pool
+
+// What a bracket is
+const e_plain = 0
+const e_call = 1
+const e_element = 2
+const e_place = 3
+// Its values wait in RAM and belong to what stands around the bracket. The second one is a
+// procedure of the program.
+const e_fold = 4
+const e_ram = 5
+
+proc next()
+    t = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+        bound = from
+    end
+end
+
+proc copy(n: byte)
+    while n != 0
+        out(t)
+        next()
+        n -= 1
+    end
+end
+
+// Write a number of one byte.
+proc byte_number(n: byte)
+    if n >= 4
+        out(t_number)
+    else
+        n += t_digits
+    end
+    out(n)
+end
+
+// Write a word that may have a sign.
+proc word_number(n: word, signed: byte)
+    if signed != 0 and n >= 32768
+        out(t_signed)
+    end
+    if n < 256
+        byte_number(n)
+        return
+    end
+    out2(t_wide_number, n)
+    out(n shr 8)
+end
+
+// Calls
+
+// The next statement. All of a line are joined.
+proc chain()
+    if chained != 0
+        out(s_joined)
+    end
+    chained = 1
+end
+
+proc begin_call(name: byte)
+    if direct != 0 and deep == 0
+        chain()
+    end
+    out2(t_open, name)
+end
+
+proc argument(n: byte)
+    byte_number(n)
+    out(t_argument)
+end
+
+// A call ends whose value waits in RAM. One that is there already belongs to the same.
+proc end_call()
+    if direct != 0 and deep == 0
+        out(t_call)
+        return
+    end
+    out(s_void)
+    if tn > base
+        if stack[tn - 1] >= k_long
+            out(s_join)
+        end
+    end
+end
+
+// A call ends that takes values from there and gives a word.
+proc end_value()
+    out2(t_call, s_join)
+end
+
+proc push_kind(kind: byte)
+    if tn == 32
+        fail(8)
+    end
+    stack[tn] = kind
+    tn += 1
+end
+
+// How many words has a value of this type?
+proc words_of(kind: byte): byte
+    if kind == k_decimal
+        return 4
+    end
+    return 2
+end
+
+// The next one of the words that wait
+proc pop_word()
+    out2(t_open, p_w_pop)
+end
+
+// Numbers
+
+// Divide all digits by ten, so to say.
+proc digits_down()
+    for i = 15 downto 1
+        stack[i + row_digits] = stack[i - 1 + row_digits]
+    end
+    stack[row_digits] = 0
+end
+
+// Read a number. The first digit is that of ten to the power of EXPONENT.
+proc read_number()
+    negative = 0
+    point = 0
+    if t == s_real or t == s_large
+        point = 1 + (t == s_large)
+        next()
+        negative = t shr 7
+        exponent = t and 127
+        for i = 0 to 7
+            next()
+            // The first four bytes have the first digits, each time from the last ones on.
+            byte at_ = row_digits + 6 - (i and 3) - (i and 3)
+            if i >= 4
+                at_ += 8
+            end
+            stack[at_] = t shr 4
+            stack[at_ + 1] = t and 15
+        end
+        next()
+        return
+    end
+    if t == t_signed
+        next()
+        negative = 1
+    end
+    number_ = t - t_digits
+    if t < t_digits
+        byte op = t
+        next()
+        number_ = t
+        if op == t_wide_number
+            next()
+            number_ += t shl 8
+        end
+    end
+    next()
+end
+
+proc push_word(n: word)
+    begin_call(p_w_push)
+    word_number(n, 0)
+    out(t_argument)
+    end_call()
+end
+
+// A minus follows, so this number may be larger by one.
+proc below_zero(): byte
+    return t == s_negate or negative != 0
+end
+
+proc fixed_number()
+    word n = number_
+    if point != 0
+        if point == 2 or exponent != 0 and exponent < 64
+            fail(3)
+        end
+        while exponent != 0 and exponent != 90
+            digits_down()
+            exponent = (exponent + 1) and 127
+        end
+        n = stack[row_digits]
+        for k = 1 to 12
+            byte more = 0
+            for i = 15 downto 1
+                byte d = stack[i + row_digits]
+                d += d + more
+                more = d > 9
+                if more != 0
+                    d -= 10
+                end
+                stack[i + row_digits] = d
+            end
+            n += n + more
+        end
+        if n > 32767 + below_zero()
+            fail(3)
+        end
+        if negative != 0
+            n = 0 - n
+        end
+    else
+        if negative != 0
+            if n < 65528
+                fail(3)
+            end
+        else if n > 7 + below_zero()
+            fail(3)
+        end
+        n = n shl 12
+    end
+    word_number(n, 1)
+    push_kind(k_plain)
+end
+
+// The last digit is that of ones.
+proc whole_digits()
+    while exponent != 15
+        if exponent > 15
+            fail(3)
+        end
+        digits_down()
+        exponent += 1
+    end
+end
+
+proc long_number()
+    word n = number_
+    word upper = 0
+    if point != 0
+        whole_digits()
+        // Each half of the number gives a bit.
+        byte rest = 0
+        for k = 1 to 32
+            rest = 0
+            for i = 0 to 15
+                byte d = stack[i + row_digits] + rest
+                rest = 0
+                if (d and 1) != 0
+                    rest = 10
+                end
+                stack[i + row_digits] = d shr 1
+            end
+            n = (n shr 1) + (upper shl 15)
+            upper = upper shr 1
+            if rest != 0
+                upper += 32768
+            end
+        end
+        rest = 0
+        for i = 0 to 15
+            rest = rest or stack[i + row_digits]
+        end
+        if rest != 0
+            fail(3)
+        end
+        if upper >= 32768
+            if upper > 32768 or n != 0 or below_zero() == 0
+                fail(3)
+            end
+        end
+        if negative != 0
+            n = 0 - n
+            upper = 65535 - upper + (n == 0)
+        end
+    else if negative != 0
+        upper = 65535
+    end
+    push_word(n)
+    push_kind(k_long)
+    push_word(upper)
+end
+
+proc decimal_number()
+    if negative != 0 or point == 1
+        fail(7)
+    end
+    if point == 0
+        for i = 15 downto 0
+            stack[i + row_digits] = number_ mod 10
+            number_ = number_ / 10
+        end
+        exponent = 15
+    end
+    whole_digits()
+    byte at_ = row_digits + 12
+    for i = 1 to 4
+        word n = 0
+        for k = at_ to at_ + 3
+            n = (n shl 4) + stack[k]
+        end
+        push_word(n)
+        if i == 1
+            push_kind(k_decimal)
+        end
+        at_ -= 4
+    end
+end
+
+// Values
+
+proc variable(n: byte, kind: byte)
+    if kind < k_long
+        out(n)
+        push_kind(k_plain)
+        return
+    end
+    byte count = words_of(kind)
+    for i = count - 1 downto 0
+        begin_call(p_w_push)
+        out2(n + i, t_argument)
+        end_call()
+        if i == count - 1
+            // The others belong to it.
+            push_kind(kind)
+        end
+    end
+end
+
+proc push_bracket(what: byte, name: byte)
+    if cn == 32
+        fail(8)
+    end
+    stack[cn + row_ending] = what
+    stack[cn + row_name] = name
+    stack[cn + row_base] = base
+    stack[cn + row_deep] = deep
+    stack[cn + row_tops] = tn
+    cn += 1
+    if what < e_fold
+        base = tn
+        deep += 1
+    end
+end
+
+proc operand()
+    byte op = t
+    if op >= t_digits and op < t_variables or op == t_number or op == t_wide_number or op == t_signed or op == s_real or op == s_large
+        if said == k_plain
+            if op == t_signed
+                copy(1)
+                op = t
+            end
+            copy(1 + (op == t_number) + (op == t_wide_number) + (op == t_wide_number))
+            push_kind(k_plain)
+            return
+        end
+        read_number()
+        if said == k_fixed
+            fixed_number()
+        else if said == k_long
+            long_number()
+        else
+            decimal_number()
+        end
+        return
+    end
+    next()
+    if op >= t_variables
+        variable(op, said)
+        return
+    end
+    if op == s_true or op == s_false
+        out(op)
+        push_kind(k_plain)
+        return
+    end
+    if op == t_text
+        out(op)
+        copy(t + 1)
+        push_kind(k_plain)
+        return
+    end
+    if op == s_length
+        out(op)
+        copy(1)
+        push_kind(k_plain)
+        return
+    end
+    if op == s_number
+        out(op)
+        return
+    end
+    byte name = t
+    next()
+    byte size_ = said
+    byte what = e_plain
+    if op == s_call
+        what = e_ram
+    else if op == t_open
+        what = e_call
+        if said >= k_long
+            if name >= p_abs and name <= p_isqrt
+                what = e_fold
+            else
+                begin_call(name)
+            end
+        else if name == p_l_cut or name == p_d_digit or name == p_d_carry or name == p_borrow
+            what = e_fold
+        else
+            out2(op, name)
+        end
+    else if op == s_convert
+        if name == s_long
+            begin_call(p_l_from)
+        else if name == s_decimal
+            begin_call(p_d_from)
+        else if name == s_ram
+            begin_call(p_w_push)
+        else
+            out2(op, name and 63)
+        end
+    else if said == k_decimal
+        begin_call(p_d_load)
+        what = e_element
+        size_ = t
+        next()
+    else
+        out2(op, name)
+    end
+    push_bracket(what, name)
+    stack[cn - 1 + row_kind] = size_
+end
+
+// Operators
+
+// A call of the library with one small number takes the values that wait.
+proc act(name: byte, n: byte)
+    begin_call(name)
+    argument(n)
+end
+
+proc operator(op: byte)
+    tn -= 1
+    byte kind = stack[tn]
+    if kind == k_plain
+        out(op)
+        return
+    end
+    tn += 1
+    byte far = kind == k_decimal
+    if op >= t_equal and op < t_norm
+        byte what = orders[byte(op - t_equal)]
+        if far == 0
+            act(p_l_compare, what)
+        else
+            act(p_d_compare, what)
+        end
+        end_value()
+        tn -= 2
+        push_kind(k_plain)
+        return
+    end
+    if op == t_plus or op == t_minus
+        if far == 0
+            act(p_l_add, op - t_plus)
+        else
+            act(p_d_add, op - t_plus)
+        end
+    else if op == t_divide or op == t_mod
+        if far == 0
+            act(p_l_ratio, op - t_divide)
+        else
+            act(p_d_ratio, op - t_divide)
+        end
+    else if op == t_shl or op == t_shr
+        act(p_l_shift, op - t_shl)
+    else if op <= t_and
+        // OR is 1 for the library, XOR 2 and AND 0.
+        if op == t_and
+            op = t_or - 1
+        end
+        act(p_l_logic, op + 1 - t_or)
+    else if far == 0
+        begin_call(p_l_times)
+    else
+        begin_call(p_d_times)
+    end
+    end_call()
+    tn -= 1
+end
+
+// An argument ends. What waits in RAM needs nothing.
+proc end_argument()
+    next()
+    if stack[cn - 1 + row_ending] < e_fold
+        out(t_argument)
+        tn -= 1
+    else if stack[cn - 1 + row_name] == p_d_digit
+        if stack[tn - 1] == k_decimal
+            out2(t_open, p_d_digit)
+            base = tn
+            deep += 1
+        else
+            out(t_argument)
+            tn -= 1
+        end
+    end
+end
+
+proc pop_bracket()
+    cn -= 1
+    base = stack[cn + row_base]
+    deep = stack[cn + row_deep]
+end
+
+// The end of a call
+proc end_name()
+    next()
+    pop_bracket()
+    byte name = stack[cn + row_name]
+    byte kind = stack[cn + row_kind]
+    if stack[cn + row_ending] == e_call
+        if kind >= k_long
+            end_call()
+        else
+            out(t_call)
+            kind = k_plain
+        end
+        push_kind(kind)
+        return
+    end
+    if stack[cn + row_ending] == e_ram
+        tn = stack[cn + row_tops]
+        begin_call(name)
+        byte inner = direct == 0 or deep != 0
+        if kind >= k_long and inner != 0
+            out(s_void)
+        else
+            out(t_call)
+        end
+        if inner != 0
+            // Its values have been waiting there.
+            out(s_join)
+        end
+        if kind < k_long
+            kind = k_plain
+        end
+        push_kind(kind)
+        return
+    end
+    // Its values wait in RAM.
+    if kind < k_long
+        tn -= 1
+        if name == p_l_cut
+            out2(t_open, name)
+        else if name != p_d_digit
+            tn -= 1
+            out2(t_open, p_d_carry)
+            argument(name == p_borrow)
+        end
+        end_value()
+        push_kind(k_plain)
+        return
+    end
+    if name == p_abs
+        if kind == k_decimal
+            return
+        end
+        begin_call(p_l_abs)
+        end_call()
+    else if name == p_isqrt
+        begin_call(p_l_root)
+        end_call()
+    else
+        name = 3 + (name == p_max) + (name == p_max)
+        if kind == k_long
+            act(p_l_pick, name)
+        else
+            act(p_d_pick, name)
+        end
+        end_call()
+        tn -= 1
+    end
+end
+
+// The index of an element that gets a value is complete. With += and the like it waits then.
+proc end_place()
+    byte size_ = stack[row_name]
+    out(t_argument)
+    argument(size_)
+    tn = 0
+    if stack[row_kind] != 0
+        out2(place, t_argument)
+        out2(t_call, t_argument)
+        argument(size_)
+        push_kind(k_decimal)
+    end
+    base = tn
+end
+
+// The end of an index, of a part or of a conversion
+proc end_bracket()
+    byte op = t
+    next()
+    byte kind = stack[tn - 1]
+    if stack[cn - 1 + row_ending] == e_place
+        end_place()
+        return
+    end
+    pop_bracket()
+    byte what = stack[cn + row_ending]
+    byte name = stack[cn + row_name]
+    byte size_ = stack[cn + row_kind]
+    tn = stack[cn + row_tops]
+    if what == e_element
+        out(t_argument)
+        argument(size_)
+        out2(name, t_argument)
+        end_call()
+        push_kind(k_decimal)
+        return
+    end
+    if op == s_convert_end
+        if name == s_long or name == s_decimal or name == s_ram
+            out(t_argument)
+            if name == s_long
+                out2(s_sign, t_argument)
+            end
+            end_call()
+            push_kind(k_long + (name == s_decimal))
+            return
+        end
+        if kind == k_long
+            out2(t_open, p_l_low)
+            end_value()
+        else if kind == k_decimal
+            out2(t_open, p_d_word)
+            if name == t_byte + 192
+                byte_number(255)
+            else
+                word_number(65535, 0)
+            end
+            out(t_argument)
+            end_value()
+        end
+    end
+    out(op)
+    push_kind(k_plain)
+end
+
+// Statements
+
+// Write the value that waits into the words of a variable.
+proc keep_words()
+    for i = place to place + words_of(ending) - 1
+        chain()
+        out2(t_set, i)
+        pop_word()
+        out(t_call)
+    end
+end
+
+proc open_block()
+    if blocks == 255
+        fail(8)
+    end
+    outers[blocks] = returned + 2
+    blocks += 1
+    returned = 0
+end
+
+// The next part of an IF begins, and maybe its last one.
+proc otherwise(last: byte)
+    byte i = blocks - 1
+    byte before = outers[i] and 3
+    if returned == 0
+        before = before and 1
+    end
+    outers[i] = before + last
+    returned = 0
+end
+
+proc end_block()
+    if blocks == 0
+        if gives >= k_long and returned == 0
+            fail(6)
+        end
+        return
+    end
+    blocks -= 1
+    byte before = outers[blocks]
+    if returned == 0 or before < 6
+        returned = before and 1
+    end
+end
+
+// The operator of an assignment
+proc sign()
+    if t >= t_plus and t <= t_power
+        copy(1)
+    end
+end
+
+// What stands before the first expression
+proc begin_statement()
+    byte op = t
+    if op == s_declare
+        while t == s_declare
+            copy(2)
+        end
+        if t != s_keep
+            return
+        end
+        out(s_joined)
+        op = t
+    end
+    if op == s_kind
+        next()
+        said = t
+        next()
+        op = t
+    end
+    if op == t_open or op == s_call
+        // Nothing takes the value of a call.
+        direct = op == s_call
+        if said >= k_long
+            direct = 1
+            ending = t_open
+        end
+        return
+    end
+    if op == s_keep or op == s_place
+        next()
+        ending = t
+        next()
+        place = t
+        next()
+        if op == s_keep
+            // Each step of the value is a statement, so the line may go on on another page.
+            direct = 1
+            if t != 0
+                variable(place, ending)
+            end
+            next()
+            return
+        end
+        // The place comes first, and the value with the last argument.
+        byte size_ = place
+        place = ending
+        ending = s_place
+        chain()
+        out2(t_open, p_d_store)
+        push_bracket(e_place, size_)
+        stack[row_kind] = t
+        if t != 0
+            out2(t_open, p_d_fetch)
+        end
+        next()
+        return
+    end
+    if op == s_give
+        next()
+        returned = 1
+        direct = 1
+        ending = s_give
+        return
+    end
+    copy(1)
+    if op == t_proc
+        copy(1)
+        first = t
+        byte in_ram = 0
+        next()
+        while t != 0
+            stack[row_types + waiting] = t
+            waiting += 1
+            if waiting == 32
+                fail(8)
+            end
+            if t == s_long or t == s_decimal
+                in_ram = 1
+            end
+            next()
+        end
+        if in_ram == 0
+            for i = 1 to waiting
+                out(stack[row_types + i - 1])
+            end
+            waiting = 0
+        end
+        copy(1)
+        gives = k_plain
+        if t == s_long or t == s_decimal
+            gives = k_long
+            next()
+        else if t != t_line
+            copy(1)
+        end
+        returned = 0
+        blocks = 0
+    else if op == t_table
+        copy(1)
+        while t != 0
+            copy(t + 1)
+        end
+        copy(1)
+    else if op == t_array
+        copy(3)
+    else if op == s_say or op == s_append or op == s_clear or op == t_set
+        copy(1)
+        if op == t_set
+            sign()
+        end
+    else if op == t_for
+        ending = op
+        copy(1)
+        open_block()
+    else if op == t_store
+        ending = op
+    else if op == t_return or op == t_restart
+        returned = 1
+    else if op == t_while or op == t_if or op == t_repeat
+        open_block()
+    else if op == t_else
+        if t == t_if
+            copy(1)
+            otherwise(0)
+        else
+            otherwise(4)
+        end
+    else if op == t_until
+        end_block()
+    end
+end
+
+// The procedure takes its values from RAM, the last one first.
+proc take_values()
+    byte name = first
+    for i = row_types to row_types + waiting - 1
+        byte type_ = stack[i]
+        byte n = 1
+        if type_ == s_long or type_ == s_decimal
+            n = 2 + (type_ == s_decimal) + (type_ == s_decimal)
+            type_ = t_word
+        end
+        name += n
+        while n != 0
+            out2(s_declare, type_)
+            n -= 1
+        end
+    end
+    out(s_joined)
+    while waiting != 0
+        waiting -= 1
+        type_ = stack[row_types + waiting]
+        if type_ == s_long or type_ == s_decimal
+            ending = k_long + (type_ == s_decimal)
+            name -= words_of(ending)
+            place = name
+            keep_words()
+            chained = 0
+        else
+            name -= 1
+            out2(t_set, name)
+            out2(s_convert, type_)
+            pop_word()
+            out2(t_call, s_convert_end)
+        end
+        out(s_joined)
+    end
+    ending = 0
+end
+
+// Behind the last expression of a line
+proc end_statement()
+    if ending == s_place
+        out2(place, s_join)
+        out2(t_argument, t_call)
+    else if ending == s_give
+        chain()
+        out(t_return)
+    else if ending == t_open
+        for i = 1 to words_of(stack[0]) shr 1
+            chain()
+            out2(t_open, p_l_low)
+            out(t_call)
+        end
+    else if ending != 0
+        keep_words()
+    end
+    ending = 0
+end
+
+// Go over a line, or a part of one that stands for a statement.
+proc read_line()
+    chained = 0
+    direct = 0
+    deep = 0
+    base = 0
+    tn = 0
+    cn = 0
+    begin_statement()
+    while true
+        byte op = t
+        if op == t_line
+            if ending == t_store
+                copy(1)
+                sign()
+                ending = 0
+            else if ending == t_for
+                copy(2)
+                ending = 0
+            else
+                end_statement()
+                return
+            end
+            tn = 0
+        else if op == s_kind
+            next()
+            said = t
+            next()
+        else if op == s_then_and or op == s_then_or or op == s_then_or + 1 or op == s_comma
+            copy(1)
+            tn = 0
+        else if op == s_joined
+            end_statement()
+            return
+        else if op == s_negate
+            if stack[tn - 1] < k_long
+                copy(1)
+            else
+                next()
+                begin_call(p_l_negate)
+                end_call()
+            end
+        else if op == s_colon or op == s_zero or op == t_slt or op == t_not
+            copy(1)
+        else if op >= t_or and op <= t_power
+            next()
+            operator(op)
+        else if op == t_argument
+            end_argument()
+        else if op == t_call
+            end_name()
+        else if op == s_index_end or op == s_part_end or op == s_convert_end
+            end_bracket()
+        else
+            operand()
+        end
+    end
+end
+
+proc main()
+    if fractional != 2
+        restart
+    end
+    line = 1
+    hundreds = 0
+    move_up()
+    // What the kinds of these procedures and of their parameters are
+    byte parameter = own_parameter
+    byte i = 0
+    while wide_signatures[i] != 0
+        byte name = wide_signatures[i]
+        kinds[name] = wide_signatures[byte(i + 1)]
+        byte count = wide_signatures[byte(i + 2)]
+        sizes[name] = count
+        firsts[name] = parameter
+        called[name] = 0
+        i += 3
+        while count != 0
+            params[parameter] = wide_signatures[i]
+            parameter += 1
+            i += 1
+            count -= 1
+        end
+    end
+    from = bound
+    next()
+    while t != 0
+        if t == t_skip
+            copy(1)
+            for i = 1 to t
+                next_line()
+            end
+            copy(1)
+        else
+            byte more = 1
+            chained = 0
+            if waiting != 0
+                take_values()
+            end
+            while more != 0
+                more = 0
+                if t == t_end
+                    end_block()
+                else
+                    read_line()
+                    more = t == s_joined
+                end
+                copy(1)
+            end
+            next_line()
+        end
+    end
+    out(0)
+    bound = ram_end
+    restart
+end
+
+// The sixth segment knows what everything means. It gives each part of an expression a
+// kind, finds the cells of the variables and makes calls of what the library does.

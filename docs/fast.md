@@ -428,16 +428,19 @@ The saved image and byte map describe the original build.
 ### A text behind the program
 
 A program can read a text from its own cassette. `--data` puts a file there, in whole
-zones and with a zero byte at its end:
+zones and with a zero byte at its end. The first command here writes the text of the
+[compiler](unharvard.md#compile-fast-on-the-iskra), which reads such a text:
 
 ```sh
-python3 -m tools.fast run examples/fast/self/compiler.fast --target unharvard --kib 32 -O s --data examples/fast/self/gcd.fast --key 1
+python3 -m tools.fast.selfhost
+python3 -m tools.fast run build/fast/self/compiler.fast --target unharvard --kib 32 -O s --data examples/fast/self/gcd.fast --key 1
 ```
 
-In a project, `"data"` names one of its files, and any other FAST file that the program
-does not import may take its place. The files that such a text imports go before it. The monitor stops the tape right behind the program,
-so `io` or the [tape library](../examples/fast/lib/tape.asm) continues with the text. In
-DAC, **Behind the program** chooses the file.
+In a project, `"data"` names one of its files, and any other FAST file that the
+program does not import may take its place. The files that such a text imports go
+before it. The monitor stops the tape right behind the program, so `io` or the [tape
+library](../examples/fast/lib/tape.asm) continues with the text. In DAC, **Behind the
+program** chooses the file.
 
 ### Segments
 
