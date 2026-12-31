@@ -366,7 +366,7 @@ class Parser:
     @staticmethod
     def pointed(s):
         """Whether this is a number with a point or an exponent."""
-        plain = s[:2] not in ("0x", "0b") and (s[0].isdigit() or s[0] == ".")
+        plain = s[:2].lower() not in ("0x", "0b") and (s[0].isdigit() or s[0] == ".")
         return plain and s != "." and not s.replace("_", "").isdigit()
 
     def function(self, s):

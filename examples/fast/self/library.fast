@@ -538,6 +538,64 @@ proc abs_(n: word): word
     return n
 end
 
+// With SIGN both have one. Moving them up by half their range keeps their order.
+proc min_(a: word, b: word, sign: byte): word
+    if sign != 0
+        if word(a + 32768) < word(b + 32768)
+            return a
+        end
+        return b
+    end
+    if a < b
+        return a
+    end
+    return b
+end
+
+proc max_(a: word, b: word, sign: byte): word
+    if min_(a, b, sign) == a
+        return b
+    end
+    return a
+end
+
+// The square root without its fraction, two bits of the number for each of its own
+proc isqrt_(n: word, sign: byte): byte
+    // It stops here if the number is below 0.
+    while sign != 0 and n >= 32768
+    end
+    word left_ = 0
+    word root = 0
+    byte k = 16
+    repeat
+        left_ += left_
+        if n >= 32768
+            left_ += 1
+        end
+        n += n
+        k -= 1
+        if (k and 1) == 0
+            root += root
+            word more = root + root + 1
+            if left_ >= more
+                left_ -= more
+                root += 1
+            end
+        end
+    until k == 0
+    return root
+end
+
+proc peek_(place_: word): byte
+    page p = byte(place_ shr 8)
+    return p[byte(place_)]
+end
+
+proc poke_(place_: word, value: byte)
+    page p = byte(place_ shr 8)
+    p[byte(place_)] = value
+end
+
 // The next character of a part, or a space behind it
 proc next_letter(): byte
     if rest == 0

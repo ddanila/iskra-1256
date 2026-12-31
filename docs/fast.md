@@ -319,7 +319,8 @@ and results remain JSON integers.
 Signed storage is little-endian two's complement. Values wrap to the
 destination width, including the minimum value under negation or `abs`.
 Use `min(a,b)`, `max(a,b)` and `isqrt(n)` for the smaller value, larger
-value and floor of the square root. Negative square roots trap. Signed
+value and floor of the square root. If one of `a` and `b` has a sign, both are compared as
+signed numbers. Negative square roots trap. Signed
 division truncates toward zero and the remainder has the dividend's sign.
 Right shift extends the sign. Use an unsigned shift count.
 

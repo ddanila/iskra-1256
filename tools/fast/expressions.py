@@ -497,7 +497,8 @@ class Expressions:
             return None, ()
         d = self.scratch()
         if name == "peek":
-            self.move(d, (self.address(args[0]),))
+            _, addr = self.value(args[0])
+            self.move(d, (self.absolute(addr),))
         elif name == "poll":
             self.boolean(d, lambda yes: self.emit("POLL", "BW2 " + yes))
         else:

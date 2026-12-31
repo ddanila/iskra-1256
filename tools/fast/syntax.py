@@ -15,7 +15,7 @@ PREC = {
 TYPES = ("byte", "word", "bool", "page", "integer", "sbyte", "long", "fixed", "decimal")
 NAME = r"[A-Za-z_]\w*"
 LEX = re.compile(
-    r"0x[\da-fA-F]+(?:_[\da-fA-F]+)*|0b[01]+(?:_[01]+)*|\d+\.\d+|\d+(?:_\d+)*"
+    r"0[xX][\da-fA-F]+(?:_[\da-fA-F]+)*|0[bB][01]+(?:_[01]+)*|\d+\.\d+|\d+(?:_\d+)*"
     r'|[A-Za-z_]\w*|==|!=|<>|<=|>=|"[^"]*"|\S'
 )
 # Operators keep one spelling in the tree, whatever the source notation.
@@ -67,7 +67,7 @@ def expr(text):
         elif "." in op:
             x = ("fraction", op)
         elif op[0].isdigit():
-            x = int(op.replace("_", ""), 0 if op[:2] in ("0x", "0b") else 10)
+            x = whole(op)
             if x >= 10**16:
                 raise ValueError("literal exceeds decimal")
         elif re.fullmatch(NAME, op):
@@ -174,6 +174,15 @@ def logical_lines(source):
         yield held
 
 
+WHOLE = r"(?:0[xX][\da-fA-F_]+|0[bB][01_]+|\d[\d_]*)"
+
+
+def whole(text):
+    """A whole number, decimal, hexadecimal or binary."""
+    digits = text.replace("_", "").lower()
+    return int(digits, 0 if "x" in digits or "0b" in digits else 10)
+
+
 def table_values(text, kind):
     low, high = (-128, 127) if kind == "sbyte" else (0, 255)
     values = []
@@ -182,11 +191,11 @@ def table_values(text, kind):
         if re.fullmatch(r'"[^"]+"', item):
             values += map(character, item[1:-1])
             continue
-        if not re.fullmatch(r"-?(0x[\da-fA-F_]+|0b[01_]+|\d[\d_]*)", item):
+        if not re.fullmatch(rf"-?{WHOLE}", item):
             raise ValueError(
                 "expected a number in the table, got " + (item or "nothing")
             )
-        n = int(item, 0 if "x" in item or "b" in item else 10)
+        n = whole(item)
         if not low <= n <= high:
             hint = ", declare it as name: sbyte" if n < 0 and kind != "sbyte" else ""
             raise ValueError(f"table value {n} is outside {low}..{high}{hint}")
@@ -286,7 +295,8 @@ def parse(source):
                 typ = "signed_table" if m[2] == "sbyte" else "table"
                 item = ("decl", m[1], typ, table_values(m[3], m[2]), None)
             elif m := re.fullmatch(
-                r"(byte|word|bool|page|const|integer|sbyte|long|fixed|decimal|string) (\w+)(?:\[([\d, ]+)\])?(?:\s*=\s*(.+))?",
+                r"(byte|word|bool|page|const|integer|sbyte|long|fixed|decimal|string) (\w+)(?:\[(%s(?:\s*,\s*%s)*)\])?(?:\s*=\s*(.+))?"
+                % (WHOLE, WHOLE),
                 s,
             ):
                 typ, name, size, val = m.groups()
@@ -294,9 +304,9 @@ def parse(source):
                     "decl",
                     name,
                     typ,
-                    tuple(map(int, size.split(",")))
+                    tuple(map(whole, size.replace(" ", "").split(",")))
                     if size and "," in size
-                    else int(size)
+                    else whole(size)
                     if size
                     else None,
                     expr(val) if val else None,

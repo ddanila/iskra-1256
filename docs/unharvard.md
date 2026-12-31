@@ -176,9 +176,10 @@ machine code. Each shows the same screens as the program that was typed.
 * Variables hold a `byte`, a `word`, a `bool`, a page as `page p = data`, or a number with a
   sign: `sbyte` from -128 to 127 and `integer` from -32768 to 32767. Arrays are
   `byte data[256]`, with the sizes that native FAST allows, `word data[128]` and
-  `integer data[128]`. `const` and `table` stand before the procedures. A constant is one
-  number, and a table has up to 224 numbers and characters without a sign.
-  All elements of an array may begin with one number, as in `byte data[256] = 32`.
+  `integer data[128]`. An array in a procedure
+  keeps its values between calls, unless it begins with one. `table` stands before the
+  procedures and has up to 224 numbers and characters, or numbers with a sign as in
+  `table steps: sbyte = -1, 1`. A `const` is one number. All elements of an array may begin with one number, as in `byte data[256] = 32`.
 * A `string` with `append`, `length` and `clear_string`. `text[0]` is one of its characters.
 * Procedures take and return any of these types, but return no page. A parameter without a
   type is a word. One that gives a result has to stand before its calls. One that gives none
@@ -198,17 +199,16 @@ machine code. Each shows the same screens as the program that was typed.
 * Expressions have `+`, `-`, `*`, `/`, `mod`, `shl`, `shr`, `and`, `or`, `xor`, `not`, the
   comparisons, `^`, `qmul`, `norm`, `slt`, `true`, `false`, brackets and the conversions
   `byte(x)`, `word(x)`, `sbyte(x)` and `integer(x)`. A text of one character is its
-  number. [Arithmetic has 16 bits](fast.md#whole-numbers), as
-  everywhere in FAST.
+  number, and `0x1F` and `0b1010` are numbers too. [Arithmetic has 16
+  bits](fast.md#whole-numbers), as everywhere in FAST.
+* `min`, `max`, `isqrt`, `peek` and `poke`. A program may use these names for something else.
 * `=`, `+=`, `-=`, `*=` and `/=`, for variables and elements.
-* An argument behind the first one may only call what is defined before the procedure
-  that gets it.
+* A line that ends with a comma goes on in the next one.
 * `segment` splits a program that is longer than the card.
 * `io(command)`, `xchg(output)` and `poll()` drive the devices.
 
-These are missing: `long`, `fixed` and `decimal`, records, arrays inside
-procedures, tables with a sign, hexadecimal and binary numbers, statements that go on in the
-next line, `peek`, `poke`, `min`, `max`, `isqrt` and `mulwide`, imports and assembly.
+These are missing: `long`, `fixed` and `decimal` with `mulwide`, records, imports and
+assembly.
 
 The processor has no instruction for a product, a shift or the bits of two variables, and
 the screen and the keyboard need several each. Procedures of a
@@ -352,7 +352,7 @@ A zero byte ends the source on tape, and more zeros fill the zone.
 
 While the source is read, tokens fill RAM from one end and names from the other. An argument,
 the end of its call and the end of the line often follow each other, so they share one byte
-until the next segment. When the compiler reads itself, 8 KB stay free between tokens and
+until the next segment. When the compiler reads itself, 6 KB stay free between tokens and
 names.
 
 The first 13 global variables have cells from the first one up, most of them registers. The
@@ -364,17 +364,19 @@ its page or a statement runs over the end of one, the compiler notes that and re
 procedure from its beginning. The library comes first, so most calls know their address the
 first time, and two passes over a program are the rule. The letters of a name give one of 64
 numbers. The last name with each number is known, and leads to the one before. The last argument of a call
-goes over in ACC, so that the procedure stores it once for all its callers.
+goes over in ACC, so that the procedure stores it once for all its callers. In `f(a, g(b))`
+the call of `g` comes between the arguments of `f`. If `g` may lead to `f` again, which the
+seventh segment knows, `a` waits in a cell of the caller until `g` is done.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 244.7 KB |
-| Segments by the Python compiler | 1,461, 7,151, 6,418, 7,006, 2,306, 7,661, 3,875, 4,750, 3,204 and 8,118 bytes |
-| Segments by the Iskra | 2,297, 7,186, 5,555, 7,162, 2,911, 7,786, 4,827, 5,686, 4,118 and 7,943 bytes |
-| Data RAM written | 65,302 bytes |
+| Source | 250.6 KB |
+| Segments by the Python compiler | 1,551, 7,588, 6,414, 7,123, 2,306, 7,661, 4,234, 4,750, 3,471 and 8,087 bytes |
+| Segments by the Iskra | 2,072, 7,369, 5,564, 7,162, 2,779, 7,786, 5,083, 5,430, 4,151 and 8,133 bytes |
+| Data RAM written | 65,300 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 252 s of processor time |
-| Zones read and recorded | 1,402 and 232 |
+| From power-on to `OK` | 267 s of processor time |
+| Zones read and recorded | 1,433 and 231 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

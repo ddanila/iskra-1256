@@ -148,6 +148,9 @@ CODE, DATA, PLACE, PARAMETER, CALLED = 28, 1, 2, 3, 4
 HEAD = 19
 # The token of the words that work with fractions. Their numbers follow.
 FRACTION_WORD = 26
+# That of the words that name procedures of the library, and of those that a program may
+# use as names of its own
+CALL_WORD, EXTRA_WORD = 58, 1
 
 
 class Routine:
@@ -293,11 +296,24 @@ fr_negate fr_abs fr_not fr_or fr_and fr_add fr_sub fr_mul fr_div fr_pow fr_sqrt 
 fr_sin fr_cos fr_tan fr_atan fr_tenths""".split()
 # The tokens never call this one of library.fast, so its number is behind theirs.
 INNER = "sign_of"
+# The compiler calls these by other names than P_ and their own.
+OTHER_NAMES = dict(
+    show_signed="signed",
+    poll_="next",
+    tape_name="name",
+    tape_letter="letters",
+    tape_save="save",
+    tape_rewind="rewind",
+    sign_of="own",
+)
 # What else a source can call: IO, XCHG and POLL, and from the library RANDOM, ABS and
 # DEVICE. Each has its kind and those of its parameters.
 KINDS = dict(byte=0, word=1, page=4)
 CALLABLE = {21: (0, 0), 22: (0, 0), 23: (2,)}
 CALLABLE |= dict(random_=(1, 1), abs_=(17, 1), device_=(1, 0, 0, 0))
+# The compiler adds whether an argument has a sign to these three.
+CALLABLE |= dict(min_=(1, 1, 1), max_=(1, 1, 1), isqrt_=(0, 1))
+CALLABLE |= dict(peek_=(0, 1), poke_=(4, 1, 0))
 
 
 @lru_cache
@@ -388,9 +404,15 @@ def library():
         count += len(params)
     words = [("fraction", 0), *((f, numbers["fr_" + f]) for f in FUNCTIONS)]
     known = (f'{len(w)}, "{w.upper()}", {FRACTION_WORD}, {n}' for w, n in words)
+    named = {w: CALL_WORD for w in ("random", "abs", "device")}
+    named |= {w: EXTRA_WORD for w in ("min", "max", "isqrt", "peek", "poke")}
+    called = (
+        f'{len(w)}, "{w.upper()}", {t}, {numbers[w + "_"]}' for w, t in named.items()
+    )
     return [
         listed("signatures", [*signatures, 0]),
         f"table known_fractions = {', '.join(known)}, 0\n",
+        f"table known_calls = {', '.join(called)}, 0\n",
         listed("calls", sum(pairs[many:], ()) + (0,)),
         listed("last_calls", sum(pairs[half:many], ()) + (0,)),
         listed("first_calls", sum(pairs[:half], ()) + (0,)),
@@ -400,15 +422,21 @@ def library():
         f"const p_end = {FIRST + len(numbers)}\n",
         f"const own_parameter = {own_parameter}\n",
         f"const first_parameter = {count}\n",
-        *(
-            f"const p_{name} = {numbers[name]}\n"
-            for name in FRACTIONS
-            if f"const p_{name} =" in source()
-        ),
+        *constants(numbers),
         stored("rare", joined(range(rare, last))),
         stored("library", joined(range(FIRST, rare))),
         stored("fraction", joined(range(last, FIRST + len(numbers)))),
     ]
+
+
+def constants(numbers):
+    """The numbers of the procedures that the compiler knows by name."""
+    for name, number in numbers.items():
+        # An underscore only tells it from a word of the language.
+        plain = name if name.rstrip("_") in numbers else name.rstrip("_")
+        known = OTHER_NAMES.get(name, plain)
+        if f"\nconst p_{known} = " in source():
+            yield f"const p_{known} = {number}\n"
 
 
 def listed(name, numbers):

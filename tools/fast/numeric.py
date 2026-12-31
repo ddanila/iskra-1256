@@ -371,7 +371,7 @@ class Numeric:
                 t, a = self.value(args[0])
                 a = self.preserve(a, args[1])
                 other, b = self.value(args[1])
-                if len(b) > len(a):
+                if len(b) > len(a) or t == "bool":
                     t = other
                 a, b = (self.widened(x, v, width(t)) for x, v in zip(args, (a, b)))
                 a, b = extend(a, width(t)), extend(b, width(t))

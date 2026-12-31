@@ -547,9 +547,7 @@ class Meaning:
         elif name == "poke" and len(args) == 2:
             args = [self.into(args[0], "word"), self.low(args[1])]
         elif name == "peek" and len(args) == 1:
-            x = args[0]
-            plain = isinstance(x, tuple) and x[0] == "index"
-            args = [self.index(x) if plain else self.into(x, "word")]
+            args = [self.into(args[0], "word")]
         elif name == "append" and len(args) == 2:
             args = [args[0], self.low(args[1])]
         elif name not in ("length", "clear_string"):
@@ -580,7 +578,8 @@ class Meaning:
 
     def extreme(self, name, x, y):
         sign = self.signed(x) or self.signed(y)
-        a, b = self.value(x, sign), self.value(y, sign)
+        # Like any argument, each settles its own sign first.
+        a, b = (self.exact(("own", v), sign) for v in (x, y))
         pick = min if name == "min" else max
         low, high = pick(a.low, b.low), pick(a.high, b.high)
         if a.constant and b.constant:
@@ -591,6 +590,8 @@ class Meaning:
             kind = "sbyte" if kinds == {"sbyte"} and small else "integer"
         else:
             kind = "word" if "word" in (a.kind, b.kind) else "byte"
+            if a.kind == b.kind == "bool":
+                kind = "bool"
         if kind in SIGNED:
             a, b = (v._replace(e=cast(v, kind)) for v in (a, b))
         return Value(("call", name, a.e, b.e), kind, low, high)

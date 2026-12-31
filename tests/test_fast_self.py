@@ -4,6 +4,7 @@ import random
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from math import isqrt
 from pathlib import Path
 from unittest.mock import patch
 
@@ -93,8 +94,9 @@ class Program:
 
     An expression is a tree first. Its nodes are ("number", n) with its text behind it if
     that is not n, ("variable", name, key, kind), ("text", FAST, Python, kind) for what is
-    ready, ("cast", kind, x), ("not", x), ("-", x) and (operator, x, y). A kind is the
-    place of the type in TYPES. A comparison is a BOOL, and the last two have a sign.
+    ready, ("cast", kind, x), ("not", x), ("-", x), ("isqrt", x) and (operator, x, y), where
+    MIN and MAX count as operators. A kind is the place of the type in TYPES. A comparison
+    is a BOOL, and the last two have a sign.
     Types mix freely, since every operation has 16 bits.
     """
 
@@ -110,7 +112,7 @@ class Program:
         self.pages, self.procs, self.lists, self.strings = [], [], {}, {}
         self.scope, self.kept, self.names, self.loops = "", [], 0, []
         self.shared, self.fresh, self.last, self.starts = self.variables, {}, True, []
-        self.fresh_lists = {}
+        self.fresh_lists, self.rows = {}, 0
         self.heading()
         self.procedures()
         if self.chance(0.3):
@@ -139,6 +141,7 @@ class Program:
             self.fresh, self.fresh_lists = {}, {}
         self.python.append("    pass")
         self.starts.append(f"start{len(self.starts)}")
+        self.rows = 0
         self.heading(1)
         # Tables stand in the text of the model, too.
         self.procedures()
@@ -180,7 +183,7 @@ class Program:
 
         space = dict(V={}, M=[[0] * 256 for _ in range(32)], step=step)
         space.update(W={}, S={}, at=at, put=put, wrap=wrap, div=div, rem=rem)
-        space.update(read=read, store=store)
+        space.update(read=read, store=store, isqrt=isqrt)
         exec("\n".join(self.python), space)
         for start in self.starts[:-1]:
             space[start]()
@@ -209,6 +212,17 @@ class Program:
             (0, 1, 2, 5, 127, 128, 254, 255, self.random.randrange(256))
         )
 
+    def literal(self, n):
+        """A number in one of its notations"""
+        if n < 0 or self.chance(0.8):
+            return str(n)
+        text = self.random.choice((f"0x{n:x}", f"0X{n:04X}", f"0b{n:b}", f"0b{n:_b}"))
+        return self.random.choice((text, f"{n:_}"))
+
+    def comma(self):
+        """A line may end behind it."""
+        return self.random.choice((", ", ",")) + (self.chance(0.08) and "\n  " or "")
+
     def heading(self, depth=0):
         """Global names. The model sets those of a segment in a function."""
         prefix = self.starts[-1] if self.starts else ""
@@ -226,9 +240,13 @@ class Program:
         for _ in range(self.random.randint(0, 2)):
             name, text = self.name(), self.random.choice(("AB // 5", "?", "GO="))
             values = [self.byte() for _ in range(self.random.randint(16, 40))]
-            row = ", ".join(map(str, values))
-            self.write(0, f'table {name} = {row}, "{text}"')
-            self.tables[name] = f"{prefix}{name}"
+            kind = self.random.choice((1, 1, 3))
+            if kind == 3:
+                values = [(n + 128) % 256 - 128 for n in values]
+            row = "".join(self.literal(n) + self.comma() for n in values)
+            of = ": sbyte" if kind == 3 else self.random.choice(("", ": byte"))
+            self.write(0, f'table {name}{of} = {row}"{text}"')
+            self.tables[name] = f"{prefix}{name}", kind
             values += text.encode()
             self.python.append(f"{'    ' * depth}global {prefix}{name}")
             self.python.append(f"{'    ' * depth}{prefix}{name} = {values}")
@@ -316,8 +334,8 @@ class Program:
         tree = self.number(kind)
         return self.minus(tree) if kind == 1 and self.chance(0.15) else tree
 
-    # Calls is the number of procedures that a tree may call. Without them it does not
-    # divide by a variable either, and it reads no string.
+    # Calls is the number of procedures that a tree may call. Without them it has no MIN,
+    # MAX and ISQRT and does not divide by a variable, and it reads no string.
 
     def tree(self, kind, depth=0, calls=99):
         """A whole number of any type, or for kind 0 only something true or false"""
@@ -337,8 +355,13 @@ class Program:
             return self.minus(self.tree(kind, again, calls))
         if share < 0.49:
             return self.truth(calls, again)
+        if share < 0.51 and calls:
+            # It never ends for a number below 0.
+            return "isqrt", ("cast", 2, self.tree(kind, again, calls))
         left, right = (self.tree(kind, again, calls) for _ in "ab")
-        if share < 0.6:
+        if share < 0.55 and calls:
+            return self.random.choice(("min", "max")), left, right
+        if share < 0.62:
             if self.chance(0.6):
                 right = self.number(self.random.randrange(1, 5))
             return self.random.choice(("and", "or", "xor")), left, right
@@ -377,6 +400,8 @@ class Program:
             return tree[3] > 2
         if name == "cast" and tree[1]:
             return tree[1] > 2
+        if name == "isqrt":
+            return False
         parts = tree[2:] if name == "cast" else tree[1:]
         return name == "-" and len(tree) == 2 or any(map(self.signed, parts))
 
@@ -400,7 +425,7 @@ class Program:
         """The tree in FAST, with the brackets that it needs and sometimes more."""
         name = tree[0]
         if name == "number":
-            text = str(tree[-1])
+            text = tree[2] if len(tree) > 2 else self.literal(tree[1])
             own = 8 if text[0] == "-" else 9
         elif name in ("variable", "text"):
             text, own = tree[1], 9
@@ -408,6 +433,9 @@ class Program:
             text, own = self.show(tree[2]), 9
             if tree[1]:
                 text = f"{self.TYPES[tree[1]]}({text})"
+        elif name in ("min", "max", "isqrt"):
+            text, own = self.comma().join(map(self.show, tree[1:])), 9
+            text = f"{name}({text})"
         elif len(tree) == 2:
             text, own = f"{name} {self.show(tree[1], 8)}", 8
         else:
@@ -430,6 +458,13 @@ class Program:
             if not tree[1]:
                 return self.model(tree[2])
             return self.fit(self.fit(self.model(tree[2]), tree[1]), whole)
+        if name == "isqrt":
+            return f"isqrt({self.model(tree[1])})"
+        if name in ("min", "max"):
+            # Each operand settles its own sign. If one has it, both are compared with it.
+            own = 4 if self.signed(tree) else 2
+            parts = ", ".join(self.fit(self.model(x), own) for x in tree[1:])
+            return self.fit(f"{name}({parts})", whole)
         first, *rest = (self.model(x, sign) for x in tree[1:])
         if name == "not":
             return f"({first} == 0)"
@@ -463,7 +498,8 @@ class Program:
         if self.tables and kind < 3 and share < 0.2:
             name = self.random.choice(list(self.tables))
             fast, python = self.masked(depth, calls)
-            return "text", f"{name}[{fast}]", f"{self.tables[name]}[{python}]", 1
+            key, own = self.tables[name]
+            return "text", f"{name}[{fast}]", f"{key}[{python}]", own
         if self.strings and kind < 3 and share < 0.3:
             name = self.random.choice(list(self.strings))
             return "text", f"length({name})", f"len(S['{self.strings[name][0]}'])", 1
@@ -520,14 +556,9 @@ class Program:
         ]
         if not choice:
             return None
-        name, kinds, gives, key = proc = self.random.choice(choice)
-        # A later argument may only call what stands before the procedure.
-        below = min(calls, self.procs.index(proc))
-        given = [
-            self.tree(k, depth + 1, below if i else calls) for i, k in enumerate(kinds)
-        ]
-        gap = self.random.choice((", ", ","))
-        fast = f"{name}({gap.join(map(self.show, given))})"
+        name, kinds, gives, key = self.random.choice(choice)
+        given = [self.tree(k, depth + 1, calls) for k in kinds]
+        fast = f"{name}({self.comma().join(map(self.show, given))})"
         values = (self.given(tree, k) for tree, k in zip(given, kinds))
         return "text", fast, f"{key}({', '.join(values)})", gives
 
@@ -826,12 +857,28 @@ class Program:
         for p, k in zip(parameters, kinds):
             self.python.append(f"    V['{key + p}'] = {p}")
             self.variables[k].append((p, key + p))
+        own_row = self.rows < 3 and self.chance(0.2) and self.row()
         self.block(1, self.random.randint(1, 4))
         if self.gives is not None:
             self.leave(1)
         self.write(0, "end")
+        if own_row:
+            del self.arrays[own_row]
         self.variables = list(map(list, self.shared))
         self.procs.append((name, kinds, self.gives, key))
+
+    def row(self):
+        """An array of the procedure, which gets its values each time"""
+        name, size, n = self.name(), self.random.choice((16, 100)), self.byte()
+        at = (28 if self.starts else 12) + self.rows
+        self.rows += 1
+        self.write(
+            1,
+            f"byte {name}[{self.literal(size)}] = {n}",
+            f"M[{at}][:{size}] = [{n}] * {size}",
+        )
+        self.arrays[name] = at, size
+        return name
 
     def main(self):
         self.gives, self.own, self.scope = (None, 1)[self.last], set(), "main"
@@ -1086,6 +1133,11 @@ class Compiler(unittest.TestCase):
         start = "byte a = 200\nbyte b = 9\nword w = 50000\nword v = 77\n"
         head = "word list[128]\nbyte long[1024]\nstring text[4]\n"
         head += "table steps = 4, 5, 7, 11\n"
+        head += "table below: sbyte = -128, 127, -1, 0b11,\n -0x10\n"
+        head += "proc rows(n: byte): byte\nbyte row[4] = 2\nword sums[3]\n"
+        head += (
+            "row[n] += n\nsums[1] = 300 + row[n]\nreturn row[n] + sums[1] / 100\nend\n"
+        )
         head += "proc wide(n: word, m: byte): word\nreturn n * m\nend\n"
         cases = {
             # Arithmetic has 16 bits, and a place keeps what fits.
@@ -1116,6 +1168,9 @@ class Compiler(unittest.TestCase):
             "b = 1\nb = steps[b + 1] - steps[b]\nreturn b": 2,
             "v = 3\nv = steps[v]\nreturn v": 11,
             "b = 5\nlong[5] = 6\nb = long[b]\nreturn b": 6,
+            "w = below[0] + below[1]\nreturn (w shr 8) + below[4] + (below[2] < 0)": 240,
+            "return rows(1) * 10 + rows(1)": 66,
+            "const k = 3\nconst m = 1000\nconst long = -2\nreturn m / k + long": 75,
             # A counter holds any limit.
             "v = 0\nfor i = 1 to 300\nv += i\nend\nreturn v / 256": 176,
             "v = 0\nfor i = w downto w - 9\nv += i mod 7\nend\nreturn v": 36,
@@ -1126,6 +1181,22 @@ class Compiler(unittest.TestCase):
             "list[b] = w\nlist[b] += 1\nreturn byte(list[b] / 256) + byte(list[b])": 20,
             "w = 700\nlong[w] = 5\nlong[w] *= 3\nreturn long[700]": 15,
             "w = wide(wide(2, 1) + 298, 3)\nreturn byte(w / 10)": 90,
+            # A call may stand in a later argument of the same procedure.
+            "w = wide(b, wide(2, wide(3, 4)))\nreturn w": 216,
+            "w = wide(b, max(3, min(v, wide(1, 5)))) + wide(1, wide(1, 1))\nreturn w": 46,
+            "b = max(1, max(b, min(3, max(2, b))))\nreturn b": 9,
+            # Numbers with other bases, and lines that go on
+            "w = 0xFf_01 - 0XFF00 + 0b1_01 + 1_0\nreturn w": 16,
+            "w = wide(3, // three\n\n  4)\nreturn w": 12,
+            # The smaller and the greater number, with a sign if one of both has it
+            "integer i = -5\nsbyte s = -3\nreturn min(i, w) + max(s, i) + 20": 97,
+            "return byte(min(w, 40000) shr 8) + max(-b, -20)": 147,
+            "return min(-1, w mod 255)": 255,
+            "return isqrt(w) + isqrt(65535) - isqrt(b)": 219,
+            # The names of the library may have another use.
+            "byte min = 4\nbyte peek = min\nreturn peek": 4,
+            "poke(0x0FF0, a)\nw = 0x0FF0\nreturn peek(w) + peek(0x0FF0)": 144,
+            "poke(4000, 1)\nlist[2] = 4000\nreturn peek(list[2])": 1,
             # A call ends an index, a first value, an argument or a line.
             "long[wide(2, 1)] = 5\nreturn long[wide(1, 2)]": 5,
             "word n = wide(b, 3) + steps[byte(wide(1, 2))]\nreturn n": 34,
@@ -1393,7 +1464,6 @@ class Compiler(unittest.TestCase):
         """Wrong programs show the code and the line. The Python compiler refuses
         them too, unless it knows more of the language or has no such limit."""
         body = HEAD + START + "byte a = 1\n{}\nreturn a\nend\n"
-        two = HEAD + "proc two(x: byte, y: byte): byte\nreturn x\nend\n" + START
         whole = START + "return 1\nend\n"
         refused = {
             "a = b": 7,
@@ -1419,6 +1489,18 @@ class Compiler(unittest.TestCase):
             "f(1, 2)": 6,
             "a = f(a": 1,
             "a = f(1) f(2)": 1,
+            "a = 0x": 1,
+            "a = 0b12": 1,
+            "word w = 0x1_0000": 3,
+            "word w = 0b1_0000_0000_0000_0000": 3,
+            "a = min(1)": 6,
+            "a = max(1, 2, 3)": 6,
+            "a = isqrt()": 6,
+            "peek = 1": 1,
+            "a = poke(1, 2)": 7,
+            "byte arr[4]\nbyte arr[5]": (12, 15),
+            "const k = 1\nconst k = 2": (12, 15),
+            "const k = 1000\nbyte k = 2": (12, 15),
             "tab[1] = 2": 7,
             "g = tab": 7,
             "a = g[1]": 1,
@@ -1480,10 +1562,7 @@ class Compiler(unittest.TestCase):
             "byte not = 2": 12,
             "\ta = 1": 1,
             "length(text)": 1,
-            "a = 0x10": 1,
             "arr[f(a)] += 1": 6,
-            "const k = 1": 6,
-            "byte big[16]": 6,
         }
         cases = [
             (body.format(x), *(n if isinstance(n, tuple) else (n, 14)), both)
@@ -1491,7 +1570,6 @@ class Compiler(unittest.TestCase):
             for x, n in wrong.items()
         ]
         cases += [
-            (two + "return two(1, two(2, 3))\nend\n", 6, 16, False),
             (START + "byte a = 1\nif a == 1\nuntil a == 1\n", 5, 4, True),
             (START + "repeat\nend\nreturn 1\nend\n", 5, 3, True),
             (START + "end\n", 6, 2, True),
@@ -1505,6 +1583,12 @@ class Compiler(unittest.TestCase):
             ("byte a[0]\n" + whole, 3, 1, True),
             ("byte a[7937]\n" + whole, 3, 1, True),
             ('table a = "AB\n' + whole, 1, 1, True),
+            ("table a = 1, -1\n" + whole, 3, 1, True),
+            ("table a: sbyte = 1,\n 128\n" + whole, 3, 2, True),
+            ("table a: word = 1\n" + whole, 1, 1, True),
+            ("table a = 1,\n\n2 3\n" + whole, 1, 3, True),
+            (START + "byte a = min(1,\n\n2)\nreturn b\nend\n", 7, 5, True),
+            ("proc f()\nbyte a[4]\nend\nproc main()\na[1] = 1\nend\n", 7, 5, True),
             ("\n", 6, 2, False),
             (START + 1000 * "\n" + "a = 1\n", 7, 1002, True),
             (START + f"byte {'a' * 16} = 1\nreturn 1\nend\n", 12, 2, False),
