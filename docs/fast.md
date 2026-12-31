@@ -478,8 +478,8 @@ end
 
 * What stands before the first `segment` belongs to all of them. Its variables and arrays
   keep their places and values, and each segment holds a copy of its procedures and tables.
-* The first segment sets the first values of these variables. A segment sets those of its
-  own variables when it starts.
+* The first segment sets the first values of these variables, and leaves those without one as
+  they are. A segment sets those of its own variables when it starts.
 * Whatever else stands in a segment is unknown to the others, so the same name may return.
 * Each segment ends with its own `main`. `restart` loads what comes next on the cassette,
   so a program that has moved the tape must first bring it to the right place. The result
@@ -660,7 +660,8 @@ fractional zeroes into a 16-bit remainder. No shifted remainder exceeds
 wide operations can share a procedure-local helper with a disjoint
 33-byte workspace. Variable bit operations can be expensive.
 
-O2 can reuse a local result cell, transfer simple arguments directly and
+O2 can reuse a local result cell, transfer arguments directly unless a call follows in the
+same list, end a procedure at each `return` without a jump, and
 rotate a pair of byte registers across two iterations of a countdown loop.
 A shift by a constant copies whole bytes and half-bytes where it can. A shift
 by a variable loops.

@@ -55,6 +55,23 @@ proc learn_known()
 end
 
 proc main()
+    // Is this another round?
+    if note_1 != 21071 or note_2 != 20033 or next_most == 0
+        first_part = 1
+        next_most = 255
+        note_1 = 21071
+        note_2 = 20033
+    end
+    most_parts = next_most
+    if most_parts != 255
+        // The round begins again. If it had many segments, leave out some more.
+        most_parts -= byte(most_parts - first_part) shr 3
+    end
+    if byte(most_parts - first_part) > 13
+        // CALLS has pages for 14 segments.
+        most_parts = first_part + 13
+    end
+    next_most = 0
     // How much RAM is there?
     repeat
         ram_end[0] = 90

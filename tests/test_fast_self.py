@@ -2327,6 +2327,87 @@ class Compiler(unittest.TestCase):
             selfhost.compile_and_run(text, execute=False, kib=selfhost.LEAST)
         self.assertEqual(selfhost.compile_and_run(text)["result"], 701 & 255)
 
+    def test_rounds(self):
+        """With less RAM a long program takes more rounds and comes out the same."""
+        text = selfhost.long_program(6, 100)
+        alone = selfhost.source_zones(text)
+        made = selfhost.compile_and_run(text)
+        want = {n: made[n] for n in ("result", "tape")}
+        before = len(selfhost.input_tape(text)), len(selfhost.generation(1))
+        ask = ["SOURCE TAPE", "COMPILER TAPE"]
+
+        def compiled(kib):
+            found = selfhost.compile_and_run(text, kib=kib)
+            return found["rounds"], {n: found[n] for n in want}
+
+        def same_cassette(kib):
+            result, tape = selfhost.compile_and_go(text, kib=kib)
+            return dict(result=result, tape=tape[before[0] :])
+
+        def apart(answer):
+            stops, tape = selfhost.two_cassettes(alone, answer, kib=16)
+            return [s.shown.strip() for s in stops], tape
+
+        with ThreadPoolExecutor(6) as pool:
+            found = pool.map(compiled, (64, 24, 16, 8))
+            same = pool.map(same_cassette, (64, 16))
+            new, old = pool.map(apart, (selfhost.YES, selfhost.NO))
+            rounds, results = zip(*found)
+            self.assertEqual((made["rounds"], *rounds), (1, 1, 1, 2, 6))
+            self.assertEqual([*results, *same], 6 * [want])
+        self.assertEqual((new[1], old[1][before[1] :]), 2 * (want["tape"],))
+        # A round has room for the tables of 14 segments.
+        text = selfhost.long_program(30, 3)
+        made = selfhost.compile_and_run(text)
+        self.assertEqual((made["rounds"], made["result"]), (3, on_host(text)))
+        # A round may begin again before it records, and then asks for both once more.
+        for shown, more, last in (
+            (new[0], ["PROGRAM TAPE"], ["OK", ""]),
+            (old[0], [], [""]),
+        ):
+            first = shown.index("NEW TAPE Y/N")
+            self.assertEqual(shown[:first], first // 2 * ask)
+            end = len(shown) - len(more + last)
+            self.assertEqual(shown[end:], more + last)
+            self.assertEqual(shown[end - 2 : end], ask)
+
+    def test_stages(self):
+        """The stages for the Verilog model reach from power-on to the result."""
+        text = selfhost.long_program()
+        with tempfile.TemporaryDirectory() as name:
+            found = selfhost.stages(text, selfhost.LEAST, Path(name))
+            files = {p.name for p in Path(name).glob("*.ram")}
+        self.assertEqual(files, {f"{n}.ram" for n in range(len(found) + 1)})
+        # The key comes in one of them, and others follow.
+        keys = [n for n, actions, *_ in found if len(actions) > 1]
+        self.assertEqual(len(keys), 1)
+        self.assertLess(keys[0], len(found) - 1)
+
+    def test_errors_in_rounds(self):
+        """Lines count from the start of the source, whatever a round leaves out."""
+        text = selfhost.long_program(6, 100)
+        lines = text.split("\n")
+        for at, wrong, code in (
+            (lines.index("return byte(total + small)"), "return byte(total + smal)", 7),
+            (len(lines) - 5, "add(1, 2)", 20),
+            (lines.index("add(14)", 1200), "bool b = 5", 23),
+        ):
+            with self.subTest(wrong):
+                changed = "\n".join([*lines[:at], wrong, *lines[at + 1 :]])
+                for kib in (8, 16, 64):
+                    with self.assertRaises(selfhost.Error) as found:
+                        selfhost.compile_and_run(changed, kib=kib)
+                    error = found.exception
+                    self.assertEqual((error.code, error.line), (code, at + 1), kib)
+
+    def test_common_words(self):
+        """A round that keeps few segments may not judge a word that others use too."""
+        text = selfhost.long_program()
+        text = text.replace("small += 3\n", "small = small * 200\n")
+        text = text.replace("byte(total + small)", "byte(total + small / 256)")
+        found = [selfhost.compile_and_run(text, kib=kib)["result"] for kib in (64, 8)]
+        self.assertEqual(found, 2 * [on_host(text)])
+
     def shown(self, tape, *more):
         """What the Iskra shows with this cassette, or at last after more actions."""
         with tempfile.NamedTemporaryFile() as file:

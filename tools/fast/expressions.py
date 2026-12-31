@@ -182,6 +182,12 @@ class Expressions:
         n = self.constant(e)
         return literal(n, w) if isinstance(n, int) and n < 0 and len(v) < w else v
 
+    def truth_place(self, dest):
+        """Where 0 or 1 goes. The condition is worked out before anything is written."""
+        if self.opt == 2 and dest and dest[0] in ("bool", "byte", "word"):
+            return dest[1][:1]
+        return self.scratch()
+
     def value(self, e, dest=None):
         base = self.temp
 
@@ -263,15 +269,15 @@ class Expressions:
             and self.hint(e[2]) == "bool"
             and self.skippable(e[2])
         ):
-            d = self.scratch()
+            d = self.truth_place(dest)
             self.boolean(d, lambda target: self.branch(e, target, True))
             return finish("bool", d)
         if op in CMP:
-            d = self.scratch()
+            d = self.truth_place(dest)
             self.boolean(d, lambda target: self.branch(e, target, True))
             return finish("bool", d)
         if op == "not" and self.hint(e[1]) != "bool":
-            d = self.scratch()
+            d = self.truth_place(dest)
             self.boolean(d, lambda target: self.branch(e[1], target, False))
             return finish("bool", d)
         operands = e[1:]
@@ -379,20 +385,20 @@ class Expressions:
             vals = []
             direct = self.hides and all(isinstance(a, (int, str)) for a in args)
             for i, (a, (dt, d)) in enumerate(zip(args, f["args"])):
-                # Nothing can disturb the last argument on its way.
-                last = (
+                # Only a call in this argument or a later one can disturb the parameter.
+                ready = (
                     self.hides
                     and not direct
-                    and i == len(args) - 1
-                    and dt == "byte"
-                    and self.hint(a) == "byte"
-                    and not any(x and x[0] == "call" for x in walk(a))
+                    and dt in ("byte", "word")
+                    and self.hint(a) == dt
+                    and not any(x and x[0] == "call" for b in args[i:] for x in walk(b))
                 )
+                start = self.temp
                 if dt == "decimal":
                     t, v = dt, self.decimal_operand(a)
                 elif dt in SIGNED:
                     t, v = dt, self.operand(a, dt)
-                elif last:
+                elif ready:
                     t, v = self.value(a, (dt, d))
                 else:
                     t, v = self.value(a)
@@ -402,11 +408,13 @@ class Expressions:
                 if direct:
                     vals.append((t, v))
                     continue
-                if last:
+                if ready:
                     vals.append((t, d))
                     continue
-                tmp = self.scratch(len(v))
-                self.move(tmp, v)
+                tmp = v
+                if self.opt < 2 or not set(v) <= set(self.free[start : self.temp]):
+                    tmp = self.scratch(len(v))
+                    self.move(tmp, v)
                 vals.append((t, tmp))
             if direct and args:
                 self.decisions.append("direct argument transfer")

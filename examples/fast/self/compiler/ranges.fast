@@ -650,6 +650,12 @@ proc main()
     while t != 0
         find()
     end
+    if first_part != 1 or last_kept != parts
+        // Other rounds may need all of a word that is common to all segments.
+        for i = t_variables to common_cell - 1
+            widths[i] = widths[i] or w_word
+        end
+    end
     if places != places_end
         repeat
             grown = 0

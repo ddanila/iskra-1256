@@ -157,94 +157,108 @@ def _project(spec, expanded, check):
                 frame["declarations"][key] = locations[line][1]
     else:
         frames = {}
-    far = {name: set() for name in ["", *modules]}
-    positions = {name: 0 for name in modules}
     cache = {}
-    for attempt in range(64):
-        blocks = {}
-        links = {}
-        prepared = {}
-        for name, body in [("", fixed), *((k, m.body) for k, m in modules.items())]:
-            if not body:
-                continue
-            key = (name, tuple(sorted(far[name])))
-            if key not in cache:
-                cache[key] = probe(body, modules, far[name], check, name, shared)
-            prepared[name], addresses, links[name] = cache[key]
-            if name:
-                blocks[name] = max(addresses, default=-1) + 1
-            else:
-                reserved = addresses
-        if not fixed:
-            reserved = set()
-        if (
-            fast
-            and fixed
-            and reserved
-            and not any(r["text"].lower().startswith(".org ") for r in fixed)
-        ):
-            fail(fixed[0], "fixed code alongside FAST needs .org")
-        rows = []
-        if fast:
-            generated, origins = render(c.groups, positions, reserved, base)
-            owner = "startup"
-            for i, text in enumerate(generated.splitlines(), 1):
-                if text.startswith("fn_") and text.endswith(":"):
-                    owner = text[3:-1]
-                origin = origins[i].copy()
-                file, origin["line"] = locations[origin["line"]]
-                if origin.get("original"):
-                    original, origin["original"] = locations[origin["original"]]
-                    if original != file:
-                        origin["originalFile"] = original
-                rows.append(dict(file=file, text=text, proc=owner, **origin))
-            fake = [
-                dict(r, text="CALL13 0")
-                if r["text"].strip().startswith("CALL13 ")
-                or r["text"].strip().removeprefix("CALL ") in modules
-                and r["text"].strip().startswith("CALL ")
-                else r
-                for r in rows
-            ]
-            provisional, _ = assemble(fake, check)
-            used = set(map(int, provisional["lines"]))
-            if used & reserved:
-                raise ValueError("fixed ROM overlaps FAST image")
-            reserved = reserved | used
-        # Vote by static call sites. Ties prefer the lower bank.
-        votes = {name: [0, 0] for name in modules}
-        if fast:
-            for pc, n in provisional["lines"].items():
-                call = re.fullmatch(
-                    r"CALL(?:13)? (\w+)(?: & \$1FFF)?", rows[n - 1]["text"].strip()
-                )
-                if call and call[1] in votes:
-                    votes[call[1]][int(pc) // 8192] += 1
-        for name, calls in links.items():
-            for offset, callee in calls.values():
-                votes[callee][(positions.get(name, 0) + offset) // 8192] += 2
-        # A module moves its callers, which can send it back. After a while
-        # keep its half of the ROM and its greatest length, and avoid every
-        # address used since.
-        if attempt < 16:
-            preference = {k: int(b > a) for k, (a, b) in votes.items()}
-            avoid = set()
-            longest = {}
-        avoid |= reserved
-        if attempt >= 16:
-            blocks = {k: max(n, longest.get(k, 0)) for k, n in blocks.items()}
-            longest = blocks
-        placed = place(avoid, blocks, preference, target)
-        newfar = {name: set() for name in far}
-        for name, calls in links.items():
-            for index, (offset, callee) in calls.items():
-                if (placed.get(name, 0) + offset) // 8192 != placed[callee] // 8192:
-                    newfar[name].add(index)
-        if placed == positions and far == newfar:
-            break
-        positions, far = placed, newfar
-    else:
-        raise ValueError("unstable ROM placement")
+
+    def settled(start):
+        """Place the modules, beginning as if all of them stood there."""
+        far = {name: set() for name in ["", *modules]}
+        positions = dict.fromkeys(modules, start)
+        for attempt in range(64):
+            blocks = {}
+            links = {}
+            prepared = {}
+            for name, body in [("", fixed), *((k, m.body) for k, m in modules.items())]:
+                if not body:
+                    continue
+                key = (name, tuple(sorted(far[name])))
+                if key not in cache:
+                    cache[key] = probe(body, modules, far[name], check, name, shared)
+                prepared[name], addresses, links[name] = cache[key]
+                if name:
+                    blocks[name] = max(addresses, default=-1) + 1
+                else:
+                    reserved = addresses
+            if not fixed:
+                reserved = set()
+            if (
+                fast
+                and fixed
+                and reserved
+                and not any(r["text"].lower().startswith(".org ") for r in fixed)
+            ):
+                fail(fixed[0], "fixed code alongside FAST needs .org")
+            rows = []
+            if fast:
+                generated, origins = render(c.groups, positions, reserved, base)
+                owner = "startup"
+                for i, text in enumerate(generated.splitlines(), 1):
+                    if text.startswith("fn_") and text.endswith(":"):
+                        owner = text[3:-1]
+                    origin = origins[i].copy()
+                    file, origin["line"] = locations[origin["line"]]
+                    if origin.get("original"):
+                        original, origin["original"] = locations[origin["original"]]
+                        if original != file:
+                            origin["originalFile"] = original
+                    rows.append(dict(file=file, text=text, proc=owner, **origin))
+                fake = [
+                    dict(r, text="CALL13 0")
+                    if r["text"].strip().startswith("CALL13 ")
+                    or r["text"].strip().removeprefix("CALL ") in modules
+                    and r["text"].strip().startswith("CALL ")
+                    else r
+                    for r in rows
+                ]
+                provisional, _ = assemble(fake, check)
+                used = set(map(int, provisional["lines"]))
+                if used & reserved:
+                    raise ValueError("fixed ROM overlaps FAST image")
+                reserved = reserved | used
+            # Vote by static call sites. Ties prefer the lower bank.
+            votes = {name: [0, 0] for name in modules}
+            if fast:
+                for pc, n in provisional["lines"].items():
+                    call = re.fullmatch(
+                        r"CALL(?:13)? (\w+)(?: & \$1FFF)?", rows[n - 1]["text"].strip()
+                    )
+                    if call and call[1] in votes:
+                        votes[call[1]][int(pc) // 8192] += 1
+            for name, calls in links.items():
+                for offset, callee in calls.values():
+                    votes[callee][(positions.get(name, 0) + offset) // 8192] += 2
+            # A module moves its callers, which can send it back. After a while
+            # keep its half of the ROM and its greatest length, and avoid every
+            # address used since.
+            if attempt < 16:
+                preference = {k: int(b > a) for k, (a, b) in votes.items()}
+                avoid = set()
+                longest = {}
+            avoid |= reserved
+            if attempt >= 16:
+                blocks = {k: max(n, longest.get(k, 0)) for k, n in blocks.items()}
+                longest = blocks
+            placed = place(avoid, blocks, preference, target)
+            newfar = {name: set() for name in far}
+            for name, calls in links.items():
+                for index, (offset, callee) in calls.items():
+                    if (placed.get(name, 0) + offset) // 8192 != placed[callee] // 8192:
+                        newfar[name].add(index)
+            if placed == positions and far == newfar:
+                break
+            positions, far = placed, newfar
+        else:
+            raise ValueError("unstable ROM placement")
+        length = sum(blocks.values()) + (
+            sum(map(bool, provisional["kind"])) if fast else 0
+        )
+        return length, positions, rows, prepared, links
+
+    found = settled(0)
+    if len({at // 8192 for at in found[1].values()}) > 1:
+        # A call to the other half takes a byte more, and how many there are depends on where
+        # the search begins.
+        found = min(found, settled(8192), key=lambda x: x[0])
+    _, positions, rows, prepared, links = found
     rows.extend(dict(r, proc="entry") for r in prepared.get("", []))
     for name, addr in positions.items():
         m = modules[name]

@@ -35,8 +35,8 @@ OUT = Path("build/fast/self")
 STOP, RESULT = 0x2002, 32
 # Contacts of Y and N, which answer whether there is a new cassette.
 YES, NO = 184, 177
-# With this much data RAM the compiler can compile itself. Short programs need only
-# LEAST.
+# With this much data RAM the compiler compiles itself in one round, and with half of it in
+# several. Short programs need only LEAST.
 KIB, LEAST = 64, 8
 
 
@@ -126,14 +126,21 @@ def joined(names, items):
                 procedures = [proc + rest, *procedures] if proc else procedures
         if first:
             first = f"// From the library\n{first}\n"
-        # They stand before the first procedure and its comment, but behind those that they
-        # call. A call further on would cost the last segment another round.
-        at = re.search(r"(?m)^(?://.*\n)*proc ", text).start()
-        for own in re.finditer(r"(?ms)^proc (\w+)\(.*?^end\n\n?", text):
-            if own[1] in calls("".join(procedures)):
-                at = own.end()
-        added = "".join(f"{part}\n" for part in procedures)
-        made.append(first + text[:at] + added + text[at:])
+        # Each stands before the first procedure and its comment, or behind the last one that
+        # it calls. A call further on would cost the last segment another round.
+        begin = re.search(r"(?m)^(?://.*\n)*proc ", text).start()
+        ends = {
+            own[1]: own.end()
+            for own in re.finditer(r"(?ms)^proc (\w+)\(.*?^end\n\n?", text)
+        }
+        added = {}
+        for part in procedures:
+            at = max([begin, *(ends[name] for name in calls(part) & ends.keys())])
+            ends[re.search(r"(?m)^proc (\w+)", part)[1]] = at
+            added[at] = added.get(at, "") + f"{part}\n"
+        for at in sorted(added, reverse=True):
+            text = text[:at] + added[at] + text[at:]
+        made.append(first + text)
     return "\nsegment\n".join(made)
 
 
@@ -178,18 +185,68 @@ def generation(n):
     return compile_and_run(source(), execute=False, by=n - 1)["tape"]
 
 
+class Machine:
+    """One machine that stays on while its cassettes and keys change."""
+
+    def __enter__(self):
+        pipes = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.PIPE)
+        self.process = subprocess.Popen([CHANGER, "-"], **pipes)
+        self.process.stdin.write(loader())
+        return self
+
+    def __exit__(self, *_):
+        self.process.kill()
+        self.process.communicate()
+
+    def __call__(self, *actions):
+        """Carry out the actions of cosim/changer.c and return its runs."""
+        stops = []
+        for action in actions:
+            try:
+                self.process.stdin.write(f"{action}\n".encode())
+                self.process.stdin.flush()
+            except BrokenPipeError:
+                pass
+            if action == "run" and (row := self.process.stdout.readline().decode()):
+                _, why, *numbers, shown = row.split()
+                text = bytes.fromhex(shown[:-1]).decode()
+                stops.append(Stop(why, *map(int, numbers), text))
+        return stops
+
+    def finish(self):
+        """Wait until all is done."""
+        error = self.process.communicate()[1]
+        if self.process.returncode:
+            raise ValueError(error.decode().strip() or "the machine failed")
+
+    def attend(self, tapes, answer=YES):
+        """Go on, and put in each cassette that the compiler asks for.
+
+        TAPES has a file for each one, which also keeps what is recorded there. Return the
+        runs, each up to a question or the end.
+        """
+        inside = "compiler"
+        stops = self("run")
+        while stops and stops[-1].why == "key":
+            asked = stops[-1].shown.split()
+            key, wanted = YES, asked[-2].lower() if len(asked) > 1 else inside
+            if asked[-1:] == ["Y/N"]:
+                key, wanted = answer, "program" if answer == YES else inside
+            if wanted != inside:
+                self(f"save={tapes[inside]}")
+                new = tapes[wanted]
+                self(f"insert={new if new.exists() else ''}")
+                inside = wanted
+            stops += self(f"key={key}", "run")
+        self(f"save={tapes[inside]}")
+        return stops
+
+
 def machine(*actions):
-    """Carry out the actions of cosim/changer.c and return its runs."""
-    done = subprocess.run(
-        [CHANGER, *actions], input=loader(), capture_output=True, check=False
-    )
-    if done.returncode:
-        raise ValueError(done.stderr.decode().strip())
-    stops = []
-    for row in done.stdout.decode().splitlines():
-        _, why, *numbers, shown = row.split()
-        text = bytes.fromhex(shown[:-1]).decode()
-        stops.append(Stop(why, *map(int, numbers), text))
+    """Switch a machine on, carry out the actions and return its runs."""
+    with Machine() as iskra:
+        stops = iskra(*actions)
+        iskra.finish()
     return stops
 
 
@@ -755,27 +812,30 @@ def compile_and_run(text, seed=1, execute=True, by=1, kib=KIB):
     The result holds the runs, the recorded cassette, the data RAM that the compiler left,
     and both memories at the end.
     """
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory() as folder, Machine() as iskra:
         tape, made, left, ram, program = (
             Path(folder, n) for n in ("in", "out", "left", "ram", "code")
         )
         tape.write_bytes(input_tape(text, by))
-        actions = [f"kib={kib}", f"insert={tape}", f"power={seed}", "run"]
-        stops = machine(*actions)
-        if stops[0].why != "key":
-            if stops[0].shown.startswith("?"):
-                raise Error(stops[0].shown)
-            raise ValueError(f"the compiler stopped: {stops[0]}")
-        actions += ["insert=", f"key={YES}", "run", f"save={made}", f"ram={left}"]
+        iskra(f"kib={kib}", f"insert={tape}", f"power={seed}")
+        runs = iskra.attend(dict(compiler=tape, program=made))
+        # With several rounds the parts before a wrong one have been recorded.
+        if runs[-1].shown.strip().startswith("?"):
+            raise Error(runs[-1].shown.strip())
+        if runs[-1].why != "stop" or runs[-1].shown != "OK":
+            raise ValueError(f"the compiler stopped: {runs[-1]}")
+        stops = [runs[0], runs[-1]]
+        iskra(f"ram={left}")
         if execute:
-            actions += ["reset", "run", f"ram={ram}", f"program={program}"]
-        stops = machine(*actions)
-        if stops[1].shown.startswith("?"):
-            # A later segment is wrong, and the ones before it have been recorded.
-            raise Error(stops[1].shown)
-        if stops[1].why != "stop" or stops[1].shown != "OK":
-            raise ValueError(f"the compiler stopped: {stops[1]}")
-        result = dict(stops=stops, tape=made.read_bytes(), left=left.read_bytes())
+            stops += iskra("reset", "run", f"ram={ram}", f"program={program}")
+        iskra.finish()
+        result = dict(
+            stops=stops,
+            tape=made.read_bytes(),
+            left=left.read_bytes(),
+            # Each round but the last one ends with the question for the compiler.
+            rounds=1 + sum("COMPILER" in r.shown for r in runs),
+        )
         if execute:
             if stops[2].why != "stop" or stops[2].pc != STOP:
                 raise ValueError(f"the program stopped: {stops[2]}")
@@ -813,17 +873,16 @@ def two_cassettes(source, answer=YES, seed=1, by=1, kib=KIB):
     The Iskra asks for that cassette and then for its own again. With NO the program lands
     behind the compiler. Return the runs and the cassette with the program.
     """
-    with tempfile.TemporaryDirectory() as folder:
-        compiler, tape = Path(folder, "compiler"), Path(folder, "tape")
-        compiler.write_bytes(generation(by))
-        tape.write_bytes(source)
-        actions = [f"kib={kib}", f"insert={compiler}", f"power={seed}", "run"]
-        actions += [f"insert={tape}", f"key={YES}", "run"]
-        actions += [f"insert={compiler}", f"key={YES}", "run"]
-        actions += ["insert="] if answer == YES else []
-        actions += [f"key={answer}", "run", f"save={tape}"]
-        actions += ["reset", "run"] if answer == YES else []
-        return machine(*actions), tape.read_bytes()
+    with tempfile.TemporaryDirectory() as folder, Machine() as iskra:
+        tapes = {n: Path(folder, n) for n in ("compiler", "source", "program")}
+        tapes["compiler"].write_bytes(generation(by))
+        tapes["source"].write_bytes(source)
+        iskra(f"kib={kib}", f"insert={tapes['compiler']}", f"power={seed}")
+        stops = iskra.attend(tapes, answer)
+        if answer == YES:
+            stops += iskra("reset", "run")
+        iskra.finish()
+        return stops, tapes["program" if answer == YES else "compiler"].read_bytes()
 
 
 def one_cassette(text, seed=1, by=1, kib=KIB):
@@ -871,6 +930,8 @@ def stages(text, kib, folder, seed=1):
     starts = []
     while (at := folder / f"{len(starts)}.at").exists():
         starts.append(tuple(map(int, at.read_text().split())))
+    if starts[-1][0] != end.instructions:
+        raise ValueError("the stages end before the program does")
     shown = (asked.shown + end.shown).encode()
     found = []
     for n, (first, following) in enumerate(pairwise(starts)):
@@ -956,6 +1017,25 @@ def figures(made):
     )
 
 
+def long_program(segments=3, lines=60):
+    """A program that takes a round for each segment with LEAST"""
+    text = "word total = 1000\nbyte n = 0\nword small = 5\n"
+    text += "proc add(a: byte)\ntotal += a\nn += 1\nend\n"
+    for k in range(1, segments + 1):
+        last = k == segments
+        text += f"segment\nbyte own = {k}\nproc main(){': byte' if last else ''}\n"
+        for i in range(lines):
+            text += f"add({(7 * k + i) % 50})\nif n == {i % 9}\ntotal += {i % 5}\nend\n"
+        text += f"total += own\nsmall += {k}\n"
+        text += "return byte(total + small)\nend\n" if last else "restart\nend\n"
+    return text
+
+
+def cassettes(text):
+    """What the slower models compile, and with how much data RAM"""
+    return [(text, LEAST), (long_program(), LEAST), (source(), KIB)]
+
+
 def report(text):
     """Compile the compiler twice on the Iskra, and a program with the result."""
     links = [part["link"] for part in [built(), *built()["segments"]]]
@@ -968,6 +1048,13 @@ def report(text):
         ),
         generationsMatch=generation(2) == generation(3),
     )
+    less = compile_and_run(source(), execute=False, kib=KIB // 2)
+    found["lessRam"] = dict(
+        kib=KIB // 2,
+        rounds=less["rounds"],
+        same=less["tape"] == made["tape"],
+        milliseconds=figures(less)["milliseconds"],
+    )
     made = compile_and_run(text, by=2, kib=LEAST)
     last = made["stops"][-1]
     found["program"] = dict(
@@ -976,9 +1063,9 @@ def report(text):
         runMilliseconds=round(last.ticks / 10000, 1),
     )
     # The whole way with one cassette, from power-on until the program has begun or ended.
-    cassettes = [(text, LEAST), (source(), KIB)]
-    with ThreadPoolExecutor(2) as pool:
-        found["circuitDifferences"] = list(pool.map(on_circuit, *zip(*cassettes)))
+    with ThreadPoolExecutor(3) as pool:
+        jobs = zip(*cassettes(text))
+        found["circuitDifferences"] = list(pool.map(on_circuit, *jobs))
     return made, found
 
 
@@ -1010,8 +1097,7 @@ def main():
         parser.exit(1, f"{args.source}: {exc}\n")
     text = list(files.values())
     if args.rtl:
-        cassettes = [(text, LEAST), (source(), KIB)]
-        found = compare_rtl(cassettes)
+        found = compare_rtl(cassettes(text))
         print(json.dumps(dict(rtlDifferences=found)))
         if any(found):
             parser.exit(1, "the Verilog model differs\n")
@@ -1028,7 +1114,7 @@ def main():
     (args.o / "input.tap").write_bytes(input_tape(text, 2))
     (args.o / f"{args.source.stem}.tap").write_bytes(made["tape"])
     print(json.dumps(found, indent=2))
-    if not found["generationsMatch"]:
+    if not found["generationsMatch"] or not found["lessRam"]["same"]:
         parser.exit(1, "the compiler does not reproduce itself\n")
 
 

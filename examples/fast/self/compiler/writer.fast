@@ -1,7 +1,7 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 // This segment goes over the tokens and records the program.
 
-table question = "NEW TAPE Y/N"
+table questions = "NEW TAPE Y/N", 0, 13, 10, "COMPILER TAPE", 0, 13, 10, "PROGRAM TAPE", 0
 table magic = "FAST", 1, 0, 32, 0, 32
 
 // The current token and the place of the next one.
@@ -30,9 +30,8 @@ byte new_kind = 0
 // of them until no other address changes. Then one more pass records the program.
 byte changed = 0
 byte recording = 0
-// Which segment this is, and the key that tells whether there is a new cassette
+// Which segment of this round it is
 byte which = 0
-byte key_ = 0
 // 1 while a statement leaves nothing
 byte quiet = 0
 // In the first pass new pages are cleared.
@@ -1836,6 +1835,9 @@ proc begin()
     tables = t_tables
     chain = 0
     kept = facts[next_]
+    if first_part != 1
+        kept = 1
+    end
     bases[globals] = facts[row_globals + which]
     set_early(bases[globals])
     first_values()
@@ -1939,14 +1941,21 @@ proc skip_source()
     end
 end
 
-// The first segment is about to be recorded.
+// The first segment of this round is about to be recorded, behind those of the last ones.
 proc new_tape()
-    for i = 0 to 11
-        send(question[i])
+    // From here on the round cannot begin again.
+    fewer = 0
+    if first_part == 1
+        key_ = ask(0)
+    else if key_ != 177
+        ask(29)
+        rewind_()
     end
-    key_ = answer()
     if key_ == 177
         skip_source()
+    end
+    for i = 2 to first_part
+        skip_program()
     end
     xchg(8)
     io(0)
@@ -1965,7 +1974,7 @@ proc compile()
             go_over()
             clearing = 0
         until changed == 0
-        if key_ == 0
+        if which == 0
             new_tape()
         end
         recording = 1
@@ -1981,6 +1990,16 @@ end
 proc main()
     mark(library)
     compile()
+    if last_kept != parts
+        // Another round follows.
+        first_part = last_kept + 1
+        next_most = 255
+        if key_ != 177
+            ask(13)
+        end
+        rewind_()
+        restart
+    end
     rewind_()
     if key_ == 177
         // Go behind the compiler and the source on the same cassette, and start.

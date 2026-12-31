@@ -77,7 +77,6 @@ byte lowest = p_own
 byte below = 0
 // What all segments share ends here.
 byte common_space = 0
-byte common_cell = 0
 byte common_variable = 0
 byte common_arrays = 0
 byte common_own = 0

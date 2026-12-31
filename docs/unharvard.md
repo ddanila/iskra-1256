@@ -95,8 +95,9 @@ result compiles it again to the same bytes. The Python compiler takes part only 
 build the first copy. `make fast-self` repeats the whole chain in simulation and then
 compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
-Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 64. The
-programs that it makes run with 4 KiB unless their arrays need more. The compiler is longer
+Short programs need 8 KiB of data RAM to compile. A long one with segments takes [more
+rounds](#a-program-that-needs-more-ram) if there is less RAM, and the compiler itself needs
+one in 64 KiB. The programs that it makes run with 4 KiB unless their arrays need more. The compiler is longer
 than the card, so it consists of [segments](fast.md#segments). Each has a [file of its
 own](../examples/fast/self/compiler), and the [build tool](../tools/fast/selfhost.py) joins
 them with the library to the text on the tape. It gives each segment only those of the
@@ -138,6 +139,30 @@ them with the library to the text on the tape. It gives each segment only those 
 11. With `N` the same cassette stays in. The program goes **behind its source and over
     whatever follows there**. Then the tape winds to its start, the compiler skips itself
     and the source, and the program starts by itself.
+
+### A program that needs more RAM
+
+All segments of a program are in RAM as tokens at the same time, and only the common part
+has to be. So if RAM does not hold them all, the compiler takes several rounds. Each reads
+the whole source and checks it, but keeps the tokens of the next few segments only. It
+records those behind the ones of the rounds before. The cassette comes out the same, byte by
+byte, whatever the RAM.
+
+* With one cassette nothing changes but the time. The compiler asks its question once and
+  winds the tape itself.
+* With separate cassettes it asks for them again in each round, by name: `COMPILER TAPE`,
+  `SOURCE TAPE`, and `PROGRAM TAPE` for the one that has the first segments already.
+* The largest segment and the common part have to fit. For the compiler that is 24 KiB.
+* `reader` finds the errors in names, statements and brackets of all segments in the first
+  round. An error in types or arguments shows in the round of its segment, when the ones
+  before it are on the cassette. Compile again from the start then.
+* A word that is common to all segments stays a word, as no round sees [all of its
+  values](#words-that-need-only-a-byte).
+
+`reader` guesses how many segments fit from the length of their tokens, which may grow later.
+If RAM runs out before the round has recorded anything, it begins again with fewer
+segments. The numbers for the next round stay in variables without a first value, which the
+[first segment leaves alone](fast.md#segments). A round has up to 14 segments, and a program up to 254.
 
 ### From the keyboard to a program
 
@@ -283,15 +308,13 @@ together, where a word counts twice. A segment has room for 151 procedures, 12 a
 tables, and a program for 83 fractions outside arrays. A name takes its length and 5 bytes
 more at the end of RAM. Blocks may be 16 deep, where a `for` counts twice and each `else if`
 once more. With 8 KiB of data RAM the source may have about 420 short statements like `a +=
-1`.
+1` in one segment.
 
-An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and the
-line. Code 2 stands for a statement with more than 253 bytes of code. A step with a `long`
+[Code](#errors) 2 stands for a statement with more than 253 bytes of code. A step with a `long`
 or `decimal` is a call or two, so a long line with them gets there first. Two lines are the
-way out. Code 4 stands also for a program that is too long, 6 also for a missing `return` or a wrong number of arguments, 8 also for
-more than 16 nested calls, 12 also for a name that is a word of the language, and 16 for a
-tape without a source or one that ends before the source does. A program with a `decimal`
-and a fraction, or with too many variables of four and eight bytes, gives 13. An index that turns out to be
+way out. Code 16 stands for a
+tape without a source or one that ends before the source does. A program with too many
+variables of four and eight bytes gives 13. An index that turns out to be
 outside a string or an array of several pages stops the program, and so does a division by
 zero.
 
@@ -448,8 +471,8 @@ A zero byte ends the source on tape, and more zeros fill the zone.
 While the source is read, tokens fill RAM from one end and names from the other. An argument,
 the end of its call and the end of the line often follow each other, and most lines begin
 with one of five tokens. So such neighbours share a byte until the next segment. When the
-compiler reads itself, 2.0 KB stay free between tokens and names. Its own tables for the
-library are packed in the same way.
+compiler reads itself in 64 KiB, tokens and names nearly meet. If its source grows, it takes
+two rounds and about 100 s more. Its own tables for the library are packed in the same way.
 
 The first 13 global variables have cells from the first one up, most of them registers. The
 next cells belong to the procedures. Two procedures share them if neither runs while the
@@ -470,13 +493,13 @@ the call of `g` comes between the arguments of `f`. If `g` may lead to `f` again
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 328.6 KB |
-| Segments by the Python compiler | 1,228, 8,120, 7,925, 8,032, 8,094, 3,317, 7,867, 4,134, 4,626, 4,415 and 8,104 bytes |
-| Segments by the Iskra | 1,689, 7,750, 7,711, 7,342, 7,648, 3,419, 7,744, 4,748, 5,014, 4,828 and 7,772 bytes |
-| Data RAM written | 65,060 bytes |
+| Source | 335.6 KB |
+| Segments by the Python compiler | 1,423, 8,068, 7,830, 7,876, 7,761, 3,558, 7,636, 4,126, 4,622, 4,413 and 7,995 bytes |
+| Segments by the Iskra | 1,840, 7,879, 7,837, 7,342, 7,826, 3,636, 7,609, 4,813, 5,035, 4,854 and 7,840 bytes |
+| Data RAM written | 65,065 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 301 s of processor time |
-| Zones read and recorded | 1,844 and 273 |
+| From power-on to `OK` | 298 s of processor time |
+| Zones read and recorded | 1,869 and 275 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
@@ -484,16 +507,18 @@ zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
 language, with two generations of the compiler and with the Python compiler. They check
-segments, the errors, the limits, incomplete tapes, the tokens of the library and the ways with
+segments, rounds, the errors, the limits, incomplete tapes, the tokens of the library and the ways with
 one cassette and with a source on another one. RAM holds random bytes at power-on.
 
-The [circuit model](circuit-boot.md) repeats the way with one cassette for GCD, from
+`make fast-self` also lets the compiler compile itself in 32 KiB, which takes three rounds and
+500 s, and expects the same cassette. The [circuit model](circuit-boot.md) repeats the way
+with one cassette for GCD, from
 power-on to its result. It reads, compiles, takes the key, records, rewinds and starts the
 program, and agrees with the functional processor at every instruction and in the RAM and
-the cassette at the end. `make fast-self` does the same with the compiler as the program,
-in 64 KiB of data RAM.
+the cassette at the end. `make fast-self` does the same with a program that takes three
+rounds in 8 KiB and with the compiler in 64 KiB.
 
-`make fast-self-rtl` takes both programs through the [RTL CPU](../cosim/card_live.sv)
+`make fast-self-rtl` takes all three through the [RTL CPU](../cosim/card_live.sv)
 instead. The monitor starts every segment as if power had just come on, so each start
 divides the way. The functional processor writes out the data RAM and the cassette there,
 and the RTL CPU goes from every start to the next, all of them side by side. Each stretch

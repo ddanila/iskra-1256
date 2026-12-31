@@ -14,6 +14,7 @@
  *                 Nth one is PREFIXN.ram, PREFIXN.tap and PREFIXN.at, which has the
  *                 instructions so far, the position of the tape and the number of
  *                 characters displayed
+ *   -             go on with actions from stdin, one in each line
  * Each run prints why and where it stopped, its time in units of 0.1 us, the
  * instructions, the peak depth of the stack, the zones read and written, the
  * rewinds, the bytes of RAM written since the program at 2000 began, and what
@@ -36,7 +37,8 @@ static iskra_observation bus;
 static uint64_t start_ticks, start_steps;
 static unsigned depth, peak, loaded, recorded, rewinds, displayed;
 static bool guest, stocked;
-static const char *states;
+static bool stating;
+static char states[1000];
 static unsigned state_count;
 
 static FILE *file(const char *name, const char *mode) {
@@ -136,7 +138,7 @@ static void run(void) {
     }
     /* A jump clears ACC, so jumps alone that come back to an address never end.
      * Later addresses replace the first one, which may be before their circle. */
-    if(states && pc && !m.pc) state();
+    if(stating && pc && !m.pc) state();
     if(op!=I_JMP && op!=I_DISPATCH) jumps=0;
     else {
       if(m.pc==pc || (jumps && m.pc==through)) {why="stop"; break;}
@@ -150,6 +152,40 @@ static void run(void) {
          m.instructions-start_steps,peak,loaded,recorded,rewinds,touched);
   for(size_t i=0;i<length;i++) printf("%02x",(unsigned char)shown[i]);
   puts(".");
+  fflush(stdout);
+}
+
+static int act(char *name) {
+  char *value=strchr(name,'=');
+  if(value) *value++=0;
+  if(!strcmp(name,"run") && !value) run();
+  else if(!strcmp(name,"reset") && !value) {
+    m.pc=0x100;
+    m.bank=0;
+    count();
+  } else if(!value) return 2;
+  else if(!strcmp(name,"kib")) {
+    ram_size=(unsigned)atoi(value)*1024;
+    if(!ram_size || ram_size>sizeof m.ram) return 2;
+  } else if(!strcmp(name,"firmware")) {
+    FILE *f=file(value,"rb");
+    if(fread(firmware,1,sizeof firmware,f)!=sizeof firmware || fclose(f)) return 2;
+    stocked=true;
+  } else if(!strcmp(name,"power")) power((unsigned)atoi(value));
+  else if(!strcmp(name,"insert")) insert(value);
+  else if(!strcmp(name,"save")) dump(value,media,tape.length);
+  else if(!strcmp(name,"ram")) dump(value,m.ram,ram_size);
+  else if(!strcmp(name,"program")) dump(value,card.bytes,ISKRA_CARD_SIZE);
+  else if(!strcmp(name,"state")) {
+    /* A line from stdin does not outlive the next one. */
+    if(strlen(value)>=sizeof states) return 2;
+    strcpy(states,value);
+    stating=true;
+    state();
+  } else if(!strcmp(name,"key")) {
+    if(!iskra_tap(&m,(unsigned)atoi(value))) {fprintf(stderr,"the keyboard is off\n"); return 1;}
+  } else return 2;
+  return 0;
 }
 
 int main(int argc, char **argv) {
@@ -158,32 +194,16 @@ int main(int argc, char **argv) {
   insert("");
   power(0);
   for(int i=1;i<argc;i++) {
-    char *name=argv[i], *value=strchr(name,'=');
-    if(value) *value++=0;
-    if(!strcmp(name,"run") && !value) run();
-    else if(!strcmp(name,"reset") && !value) {
-      m.pc=0x100;
-      m.bank=0;
-      count();
-    } else if(!value) return 2;
-    else if(!strcmp(name,"kib")) {
-      ram_size=(unsigned)atoi(value)*1024;
-      if(!ram_size || ram_size>sizeof m.ram) return 2;
-    } else if(!strcmp(name,"firmware")) {
-      FILE *f=file(value,"rb");
-      if(fread(firmware,1,sizeof firmware,f)!=sizeof firmware || fclose(f)) return 2;
-      stocked=true;
-    } else if(!strcmp(name,"power")) power((unsigned)atoi(value));
-    else if(!strcmp(name,"insert")) insert(value);
-    else if(!strcmp(name,"save")) dump(value,media,tape.length);
-    else if(!strcmp(name,"ram")) dump(value,m.ram,ram_size);
-    else if(!strcmp(name,"program")) dump(value,card.bytes,ISKRA_CARD_SIZE);
-    else if(!strcmp(name,"state")) {
-      states=value;
-      state();
-    } else if(!strcmp(name,"key")) {
-      if(!iskra_tap(&m,(unsigned)atoi(value))) {fprintf(stderr,"the keyboard is off\n"); return 1;}
-    } else return 2;
+    int wrong=0;
+    if(strcmp(argv[i],"-")) wrong=act(argv[i]);
+    else {
+      static char line[1024];
+      while(!wrong && fgets(line,sizeof line,stdin)) {
+        line[strcspn(line,"\n")]=0;
+        wrong=act(line);
+      }
+    }
+    if(wrong) return wrong;
   }
   return fflush(stdout)!=0;
 }

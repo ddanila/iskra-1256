@@ -47,10 +47,60 @@ proc answer(): byte
     return xchg(0)
 end
 
+proc out(code: byte)
+    tp[ti] = code
+    ti += 1
+    if ti == 0
+        tp += 1
+        if tp == bound
+            fail(4)
+        end
+    end
+end
+
+proc out2(a: byte, b: byte)
+    out(a)
+    out(b)
+end
+
+// Move all tokens to the end of RAM, page by page, so that new ones may follow from TOKENS on.
+// They begin at BOUND then.
+proc move_up()
+    bound = ram_end
+    tp += 1
+    repeat
+        bound -= 1
+        tp -= 1
+        for i = 0 to 255
+            bound[i] = tp[i]
+        end
+    until tp == start
+    start = tokens
+    tp = tokens
+    ti = 0
+    if bound <= tokens
+        fail(4)
+    end
+end
+
+// Show the text that begins there and wait for a key.
+proc ask(place_: byte): byte
+    while questions[place_] != 0
+        send(questions[place_])
+        place_ += 1
+    end
+    return answer()
+end
+
 // Take back the last token.
 proc step_back()
     tp -= ti == 0
     ti -= 1
+end
+
+// Only READER can do something about it.
+proc full()
+    fail(4)
 end
 
 // Keep the last word as a name. An entry never crosses the end of a page.
@@ -71,7 +121,7 @@ proc keep(new_token: byte, new_value: byte)
         ni = 0
         bound = np
         if np == tp
-            fail(4)
+            full()
         end
     end
 end

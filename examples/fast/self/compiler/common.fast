@@ -313,6 +313,24 @@ byte crowded = 0
 byte fractional = 0
 byte fraction_page = 1
 byte fraction_at = 0
+// A program that needs more RAM than there is takes several rounds, each with some of its
+// segments. This one begins with FIRST_PART and ends with LAST_KEPT, and the program has so
+// many PARTS. If RAM does not suffice, it may begin again and end with FEWER, or 0 if there
+// is no way.
+byte last_kept = 0
+byte fewer = 0
+byte parts = 0
+byte most_parts = 0
+// These have no first value, so they keep what the last round has left. NEXT_MOST is 0, or
+// another round begins, which may have segments up to that one. KEY_ told whether there is a
+// new cassette. The two words show that all this is no accident.
+byte first_part
+byte next_most
+byte key_
+word note_1
+word note_2
+// The first variable that is not common to all segments
+byte common_cell = 0
 
 proc send(code: byte)
     xchg(5)
@@ -346,8 +364,15 @@ proc show_number(n: byte, shown: byte)
     send(n + 48)
 end
 
-// Show an error as FAST Interactive does and stop.
+// Show an error as FAST Interactive does and stop. But if RAM is full before anything of this
+// round is on tape, begin it again with fewer segments.
 proc fail(code: byte)
+    if code == 4 and fewer != 0
+        next_most = fewer
+        xchg(15)
+        io(11)
+        restart
+    end
     send(63)
     show_number(code, 0)
     send(32)
@@ -364,41 +389,5 @@ proc next_line()
     if line == 100
         line = 0
         hundreds += 1
-    end
-end
-
-proc out(code: byte)
-    tp[ti] = code
-    ti += 1
-    if ti == 0
-        tp += 1
-        if tp == bound
-            fail(4)
-        end
-    end
-end
-
-proc out2(a: byte, b: byte)
-    out(a)
-    out(b)
-end
-
-// Move all tokens to the end of RAM, page by page, so that new ones may follow from TOKENS on.
-// They begin at BOUND then.
-proc move_up()
-    bound = ram_end
-    tp += 1
-    repeat
-        bound -= 1
-        tp -= 1
-        for i = 0 to 255
-            bound[i] = tp[i]
-        end
-    until tp == start
-    start = tokens
-    tp = tokens
-    ti = 0
-    if bound <= tokens
-        fail(4)
     end
 end

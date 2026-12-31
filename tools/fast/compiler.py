@@ -230,6 +230,18 @@ class Compiler(
                     following.add(op[:-1])
                 else:
                     following.clear()
+        # A jump to RET is one.
+        ends, ahead = set(), None
+        for g in reversed(self.groups):
+            for op in reversed(g.ops):
+                if op.endswith(":"):
+                    if ahead == "RET":
+                        ends.add(op[:-1])
+                else:
+                    ahead = op
+        for g in self.groups:
+            if g.ops and g.ops[-1].startswith("JMP ") and g.ops[-1][4:] in ends:
+                g.ops[-1] = "RET"
         # If all explicit PAGE instructions have one constant value and
         # there are no external effects, select it once on entry to main.
         main = self.bodies["main"]

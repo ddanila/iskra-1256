@@ -187,7 +187,7 @@ class Statements:
                     raise ValueError("return type mismatch")
                 if self.result:
                     self.value(s[1], (self.proc.result, self.result))
-                self.emit("JMP " + self.exit)
+                self.emit("RET" if self.returning else "JMP " + self.exit)
                 if self.opt:
                     break
             elif op in ("break", "continue"):

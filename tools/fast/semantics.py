@@ -298,10 +298,12 @@ class Semantics:
             # quotient, remainder and one bit counter.
             self.kernel_base = self.temp = self.high = 8 * 4 + 1
         self.exit = self.label()
+        # RET is shorter than a jump to the last one.
+        self.returning = self.opt and name != "main"
         if not (self.safe and name == "main" and tail_loop(self, p.body)):
             self.block(p.body)
         self.line = p.line
-        if self.groups[-1].ops == ["JMP " + self.exit]:
+        if self.groups[-1].ops in (["JMP " + self.exit], ["RET"]):
             self.groups.pop()
         if self.safe and p.body and p.body[-1][1][0] == "return":
             self.line = p.body[-1][0]

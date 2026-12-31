@@ -91,6 +91,17 @@ byte common_variable = 0
 byte common_arrays = 0
 byte common_procs = 0
 byte common_tables = 0
+// Where the tokens of this segment of the program begin, or those of the first one that does
+// not belong to this round
+page cut_p = 0
+byte cut_i = 0
+// 1 if its tokens are dropped. It is still checked.
+byte dropped = 0
+// 1 if the source is on a cassette of its own
+byte apart = 0
+// The line of the first segment
+byte first_line = 0
+byte first_hundreds = 0
 
 // Rows of the stack: operators, their ranks and the places in the tokens behind them.
 const row_rank = 32
@@ -102,13 +113,45 @@ const row_value = 152
 
 table questions = "SOURCE TAPE", 13, 10, 0, "COMPILER TAPE", 13, 10, 0
 
-// Show the text that begins there and wait for a key.
-proc ask(place_: byte)
-    while questions[place_] != 0
-        send(questions[place_])
-        place_ += 1
+// Forget the tokens of what does not belong to this round.
+proc drop()
+    tp = cut_p
+    ti = cut_i
+    skipped = 0
+    valued = 0
+end
+
+// If RAM does not suffice, this round may have one segment less.
+proc may_wait()
+    if last_kept > first_part
+        fewer = last_kept - 1
     end
-    answer()
+end
+
+// RAM is full, so this segment has to wait for another round.
+proc full()
+    if dropped == 0 and parts > first_part
+        dropped = 1
+        drop()
+        return
+    end
+    // The names of a segment need RAM even if it waits.
+    may_wait()
+    if fewer != 0 and apart != 0
+        ask(14)
+    end
+    fail(4)
+end
+
+proc out(code: byte)
+    tp[ti] = code
+    ti += 1
+    if ti == 0
+        tp += 1
+        if tp == bound
+            full()
+        end
+    end
 end
 
 proc next_zone()
@@ -1449,6 +1492,19 @@ proc procedure()
     end
 end
 
+// A segment of the program ends. The next passes need 16 more pages than this one, and some
+// for tokens that become longer. If those are more than here, the round begins again.
+proc end_segment()
+    if parts > first_part and byte(ram_end - tp) < 24
+        dropped = 1
+    end
+    if dropped != 0
+        drop()
+    else
+        last_kept = parts
+    end
+end
+
 // Bring back what stood before the first segment.
 proc segment_()
     leave_names()
@@ -1462,6 +1518,8 @@ proc segment_()
         common_arrays = arrays
         common_procs = procs
         common_tables = tables
+        first_line = line
+        first_hundreds = hundreds
     else
         if ended == 0
             fail(6)
@@ -1472,8 +1530,28 @@ proc segment_()
         procs = common_procs
         tables = common_tables
     end
+    end_segment()
     inside = 0
     ended = 0
+    parts += 1
+    cut_p = tp
+    cut_i = ti
+    if parts == first_part
+        // The round begins here. Count the lines that it leaves out.
+        dropped = 0
+        skipped = line - first_line
+        if line < first_line
+            skipped += 100
+            first_hundreds += 1
+        end
+        while first_hundreds != hundreds
+            out2(t_skip, 100)
+            first_hundreds += 1
+        end
+        begin_line()
+    else if parts < first_part or parts > most_parts
+        dropped = 1
+    end
     out(t_segment)
 end
 
@@ -1719,6 +1797,9 @@ proc blank()
 end
 
 proc read_line()
+    if dropped != 0
+        drop()
+    end
     if over() == 0
         last = 0
         begun = 0
@@ -1776,7 +1857,6 @@ proc main()
     end
     // The source follows, or it is on a cassette of its own. A program has its version in
     // the place of this character.
-    byte apart = 0
     missing = 1
     load_zone()
     missing = 0
@@ -1797,6 +1877,8 @@ proc main()
     if ended == 0
         fail(6)
     end
+    end_segment()
+    may_wait()
     out(0)
     if apart != 0
         // No source is in the way of the new program.
