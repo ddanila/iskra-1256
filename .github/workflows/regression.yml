@@ -90,7 +90,8 @@ jobs:
     # The compiler on the Iskra compiles itself on the Verilog model.
     if: inputs.compiler
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # The last segment of the compiler is one stretch and takes about two hours by itself.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
