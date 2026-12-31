@@ -810,30 +810,20 @@ def on_rtl(stage, kib, folder):
     return [f"{name} {n}" for name, ok in same.items() if not ok]
 
 
-def compare_rtl(cassettes, part=1, parts=1):
+def compare_rtl(cassettes):
     """Take programs through the Verilog model, all stages side by side.
 
-    With several parts, each one takes stages that add up to about the same time. Return
-    for each program what is different from the functional processor.
+    Return for each what is different from the functional processor.
     """
     with tempfile.TemporaryDirectory() as name, ThreadPoolExecutor(cpu_count()) as pool:
-        every = []
+        jobs = []
         for number, (text, kib) in enumerate(cassettes):
             folder = Path(name, str(number))
             folder.mkdir()
             (folder / "monitor.hex").write_text(loader().hex("\n"))
-            every += [(number, s, kib, folder) for s in stages(text, kib, folder)]
-        loads = [0] * parts
-        jobs = []
-        for number, stage, *where in sorted(every, key=lambda x: -x[1][2][0]):
-            least = loads.index(min(loads))
-            loads[least] += stage[2][0]
-            if least == part - 1:
-                jobs.append((number, pool.submit(on_rtl, stage, *where)))
-        differences = [[] for _ in cassettes]
-        for number, job in jobs:
-            differences[number] += job.result()
-    return differences
+            found = stages(text, kib, folder)
+            jobs.append([pool.submit(on_rtl, s, kib, folder) for s in found])
+        return [[name for job in row for name in job.result()] for row in jobs]
 
 
 def on_circuit(text, kib):
@@ -910,9 +900,6 @@ def main():
         action="store_true",
         help="compare with the Verilog model, which is slow",
     )
-    parser.add_argument(
-        "--part", default="1/1", metavar="N/M", help="only the Nth of M parts of --rtl"
-    )
     args = parser.parse_args()
     try:
         files = in_order(args.source.name, read_files([args.source]))
@@ -921,7 +908,7 @@ def main():
     text = list(files.values())
     if args.rtl:
         cassettes = [(text, LEAST), (source(), KIB)]
-        found = compare_rtl(cassettes, *map(int, args.part.split("/")))
+        found = compare_rtl(cassettes)
         print(json.dumps(dict(rtlDifferences=found)))
         if any(found):
             parser.exit(1, "the Verilog model differs\n")

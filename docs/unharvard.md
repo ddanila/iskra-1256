@@ -466,9 +466,8 @@ divides the way. The functional processor writes out the data RAM and the casset
 and the RTL CPU goes from every start to the next, all of them side by side. Each stretch
 must take the same instructions and leave the same RAM, cassette and place of the tape as
 the next one begins with. Nothing passes the registers on, so this also shows that no
-segment depends on them. To repeat this on GitHub, select **compiler** when starting
-the [regression workflow](../.github/workflows/regression.yml). Four machines share the
-stretches there, as `make fast-self-rtl PART=1/4` does.
+segment depends on them. The compiler takes about half an hour, so CI leaves this out. Run
+it before pushing a change of the compiler.
 
 ## Monitor protocol
 

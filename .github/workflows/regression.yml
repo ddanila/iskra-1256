@@ -7,11 +7,6 @@ on:
   pull_request:
     paths-ignore: *prose
   workflow_dispatch:
-    inputs:
-      compiler:
-        description: Also compile the compiler on the Verilog model
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -80,37 +75,6 @@ jobs:
           yosys -V
           python3 -m pip install chess==2.1.0
           make -j"$(nproc)" -Otarget test-sanitize TRAINER_SIM=iverilog CIRCUIT_JOBS=2
-      - name: Summarize checks
-        if: always() && env.CI_STARTED != ''
-        env:
-          CI_STEPS: ${{ toJSON(steps) }}
-          CI_RESULT: ${{ job.status }}
-        run: python3 .github/summary.py
-  compiler:
-    # The compiler on the Iskra compiles itself on the Verilog model.
-    if: inputs.compiler
-    runs-on: ubuntu-24.04
-    # The last segment of the compiler is one stretch and takes about two hours by itself.
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ['1/4', '2/4', '3/4', '4/4']
-    steps:
-      - run: echo "CI_STARTED=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - id: sources
-        run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - id: compiler_on_rtl
-        run: |
-          sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends verilator
-          make fast-self-rtl PART=${{ matrix.part }}
       - name: Summarize checks
         if: always() && env.CI_STARTED != ''
         env:

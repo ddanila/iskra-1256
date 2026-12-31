@@ -571,11 +571,10 @@ fast-test: interpreter-tools circuit-library-tools
 .PHONY: fast-self fast-self-rtl
 fast-self: fast-tools circuit-library-tools
 	$(PYTHON) -m tools.fast.selfhost
-# The same on the Verilog model, where the compiler takes a quarter of an hour. PART=2/4
-# takes the second of four parts, for machines that work side by side.
-PART ?= 1/1
+# The same on the Verilog model, where the compiler takes about half an hour. Run it before
+# pushing a change of the compiler, as CI does not.
 fast-self-rtl: fast-tools build/slot/card2/Vcard_live build/slot/card16/Vcard_live
-	$(PYTHON) -m tools.fast.selfhost --rtl --part $(PART)
+	$(PYTHON) -m tools.fast.selfhost --rtl
 fast-bench: fast-tools functional
 	$(PYTHON) -m tools.fast.bench $(CORE)
 
