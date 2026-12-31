@@ -708,7 +708,6 @@ proc right_by(n: byte): byte
         return 0
     end
     // A byte may also go to the left first, and then by a whole byte to the right.
-    byte many = (back and 3) + (back >= 4)
     if n > 8
         places(t_shr, 8)
     end

@@ -114,9 +114,11 @@ paper](#п7-programs-in-fast-interactive). These are ideas in the order to try t
    listing](docs/unharvard.md#from-the-keyboard-to-a-program), but not one of [several
    files](docs/unharvard.md#files-that-a-program-imports). An editor in FAST that reads and
    writes source tapes would close that gap.
-3. **A smaller compiler.** It is close to its [limits of RAM and program
-   space](docs/unharvard.md#what-it-takes) when it compiles itself, so another feature of the
-   language has to begin with room. Keep that compilation under six minutes.
+3. **More RAM for the compiler.** Each of its segments has at least 400 bytes free, but its
+   own source [nearly fills the RAM](docs/unharvard.md#what-it-takes) when it compiles itself.
+   Another feature of the language has to begin there. If the tape ran through the compiler
+   once for each segment, only the largest one would have to fit. Keep the compilation of
+   itself under six minutes.
 4. **Assembly from other files on the Iskra.** The calculator and the chess program need it.
    It takes an assembler with labels in the compiler, and so the room of the step before.
 

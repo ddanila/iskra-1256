@@ -2,47 +2,15 @@
 // This segment writes behind these tokens what each segment uses of the library.
 
 // The build adds the tokens of library.fast, for each procedure their number and then they
-// themselves. IN_LIBRARY reads them.
+// themselves. NEXT_PART reads them.
 
-// The place in the tables, and in what the segment before has written
+// The place in the tables, and how many of their numbers wait in the stack
 byte part = 0
 byte spot = 0
-// How many numbers wait in the stack
 byte waits = 0
+// The place in what the segment before has written
 page from = 0
 byte fi = 0
-
-proc raw(): byte
-    byte token = in_library()
-    spot += 1
-    if spot == 224
-        spot = 0
-        part += 1
-    end
-    return token
-end
-
-// Some numbers stand for two others, which often follow each other. Their own numbers may
-// do so too. Behind 255 a number stands for itself.
-proc next(): byte
-    byte token = 0
-    if waits != 0
-        waits -= 1
-        token = stack[waits]
-    else
-        token = raw()
-    end
-    while token >= library_pair
-        if token == 255
-            return raw()
-        end
-        token -= library_pair
-        stack[waits] = library_right[token]
-        waits += 1
-        token = library_left[token]
-    end
-    return token
-end
 
 proc main()
     page uses = firsts
@@ -66,7 +34,7 @@ proc main()
         byte helper = p_library
         byte end_ = p_rare
         while helper != end_
-            extent = next()
+            extent = next_part()
             byte used = 0
             if helper < first_own
                 used = uses[helper]
@@ -76,7 +44,7 @@ proc main()
                 used = 0
             end
             while extent != 0
-                byte token = next()
+                byte token = next_part()
                 if used != 0
                     out(token)
                 end

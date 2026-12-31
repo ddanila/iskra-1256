@@ -423,7 +423,7 @@ A zero byte ends the source on tape, and more zeros fill the zone.
 While the source is read, tokens fill RAM from one end and names from the other. An argument,
 the end of its call and the end of the line often follow each other, and most lines begin
 with one of five tokens. So such neighbours share a byte until the next segment. When the
-compiler reads itself, 1.7 KB stay free between tokens and names. Its own tables for the
+compiler reads itself, 2.0 KB stay free between tokens and names. Its own tables for the
 library are packed in the same way.
 
 The first 13 global variables have cells from the first one up, most of them registers. The
@@ -445,13 +445,13 @@ the call of `g` comes between the arguments of `f`. If `g` may lead to `f` again
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 324.7 KB |
-| Segments by the Python compiler | 1,208, 7,843, 7,931, 7,916, 7,882, 3,294, 7,873, 4,379, 4,583, 4,388 and 8,082 bytes |
-| Segments by the Iskra | 1,689, 7,541, 7,603, 7,306, 7,595, 3,419, 7,609, 5,102, 4,990, 4,828 and 7,772 bytes |
+| Source | 324.6 KB |
+| Segments by the Python compiler | 1,208, 7,843, 7,931, 7,887, 7,882, 3,294, 7,837, 4,107, 4,583, 4,388 and 8,082 bytes |
+| Segments by the Iskra | 1,689, 7,541, 7,603, 7,306, 7,595, 3,419, 7,609, 4,748, 4,990, 4,828 and 7,772 bytes |
 | Data RAM written | 65,060 bytes |
 | Call depth | 16 of 16 |
 | From power-on to `OK` | 294 s of processor time |
-| Zones read and recorded | 1,827 and 271 |
+| Zones read and recorded | 1,825 and 270 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

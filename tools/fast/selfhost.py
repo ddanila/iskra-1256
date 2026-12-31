@@ -98,7 +98,8 @@ def calls(text):
 def joined(names, items):
     """The segments with what they need: the shared procedures that they call, and the
     constants, tables and procedures of the library that they name. Constants that more
-    than one of them names go to the common part."""
+    than one of them names go to the common part. Three segments have parts of the library,
+    each its own under the same names."""
     items = dict(items, segments=f"const segments = {len(names) - 1}\n")
     texts, used = [], []
     for name in names:
@@ -117,6 +118,8 @@ def joined(names, items):
         first = ""
         for name, item in items.items():
             common = name in used[0] or sum(name in w for w in used) > 1
+            if name == "in_part":
+                common, item = False, item.get(names[i])
             if common if i == 0 else name in used[i] and not common:
                 rows, proc, rest = item.partition("proc ")
                 first += rows
@@ -159,7 +162,7 @@ def front():
     """The segments that make tokens, without the library, which goes through them."""
     items = known() | {name: listed(name, [0]) for name in CALLS}
     # Nothing in it calls these parts, so they are empty.
-    items["in_rare"] = stored("rare", bytes(224))
+    items["in_part"] = {LAST: stored(bytes(224), 136)}
     names = PARTS[: PARTS.index(LAST) + 1]
     # Then it stops.
     end = "proc main()\n    while true\n    end\nend\n"
@@ -601,11 +604,12 @@ def library():
     items = known()
     for name, rows in zip(CALLS, calls, strict=True):
         items[name] = listed(name, [*chain.from_iterable(rows), 0])
-    # Each stands with its tables under the name of the procedure that reads them.
-    items["in_rare"] = stored("rare", lengths(parts, range(rare, last)))
-    items["in_library"] = stored("library", small, 136)
     fractions = lengths(parts, range(last, FIRST + len(numbers)))
-    items["in_fraction"] = stored("fraction", fractions, 208)
+    items["in_part"] = dict(
+        calls=stored(lengths(parts, range(rare, last)), 136),
+        fraction_library=stored(fractions, 208),
+        library=stored(small, 136),
+    )
     return items
 
 
@@ -721,28 +725,20 @@ def shortened(data, first):
     return bytes(chain.from_iterable(rows)), pairs
 
 
-def stored(name, data, first=None):
-    """Tables with this data, and a procedure that reads them. With FIRST the data is
-    shorter, and two more tables have the pairs."""
-    pairs = []
-    if first:
-        data, pairs = shortened(data, first)
+def stored(data, first):
+    """The shorter data in tables, two tables with the pairs, and a procedure that reads
+    the data."""
+    data, pairs = shortened(data, first)
     parts = [data[i : i + 224] for i in range(0, len(data), 224)]
-    rows = [
-        f"table {name}_{i} = {', '.join(map(str, part))}\n"
-        for i, part in enumerate(parts, 1)
-    ]
-    for side, numbers in zip(("left", "right"), zip(*pairs)):
-        rows.append(f"table {name}_{side} = {', '.join(map(str, numbers))}\n")
-    if first:
-        rows.append(f"const {name}_pair = {first}\n")
-    reads = [f"return {name}_{i}[spot]\n" for i in range(1, len(parts) + 1)]
+    rows = [listed(f"part_{i}", part) for i, part in enumerate(parts, 1)]
+    rows += map(listed, ("part_left", "part_right"), zip(*pairs))
+    reads = [f"return part_{i}[spot]\n" for i in range(1, len(parts) + 1)]
     chosen = [
         f"    if part == {i}\n        {read}    end\n"
         for i, read in enumerate(reads[:-1])
     ]
-    last = "    " + reads[-1]
-    return "".join([*rows, f"\nproc in_{name}(): byte\n", *chosen, last, "end\n"])
+    rows += f"const part_pair = {first}\n", "\nproc in_part(): byte\n"
+    return "".join([*rows, *chosen, "    " + reads[-1], "end\n"])
 
 
 class Error(ValueError):

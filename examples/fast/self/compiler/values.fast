@@ -759,11 +759,14 @@ proc end_name()
     else if name == p_isqrt
         act(p_l_root)
     else
-        name = 3 + (name == p_max) + (name == p_max)
+        byte relation = 3
+        if name == p_max
+            relation = 5
+        end
         if kind == k_long
-            act_with(p_l_pick, name)
+            act_with(p_l_pick, relation)
         else
-            act_with(p_d_pick, name)
+            act_with(p_d_pick, relation)
         end
         end_call()
         tn -= 1
@@ -1128,8 +1131,11 @@ proc take_values()
     for i = row_types to row_types + waiting - 1
         byte type_ = stack[i]
         byte n = 1
-        if type_ == s_long or type_ == s_decimal
-            n = 2 + (type_ == s_decimal) + (type_ == s_decimal)
+        if type_ == s_long
+            n = 2
+            type_ = t_word
+        else if type_ == s_decimal
+            n = 4
             type_ = t_word
         end
         name += n

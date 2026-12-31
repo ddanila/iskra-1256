@@ -32,9 +32,10 @@ byte inner = 0
 const row_page = 64
 const row_place = 128
 const row_waits = 192
-// The place in the tables of the library
+// The place in the tables of the library, and how many of its numbers wait in the stack
 byte part = 0
 byte spot = 0
+byte waits = 0
 
 proc next_token()
     t = from[fi]
@@ -213,9 +214,9 @@ proc walk(): byte
             // These begin no line.
             if t == t_argument or t == t_wide_arg
                 // It waits if one before it does.
-                byte waits = stack[inner - 1 + row_waits]
+                byte behind = stack[inner - 1 + row_waits]
                 push_inner(stack[inner - 1], token_page, token_place)
-                if waits != 0
+                if behind != 0
                     let_wait(inner - 1)
                 end
             else if t == t_number or t == t_index or t == t_wide_index
@@ -323,16 +324,6 @@ proc check_calls()
     end
 end
 
-proc next_rare(): byte
-    byte token = in_rare()
-    spot += 1
-    if spot == 224
-        spot = 0
-        part += 1
-    end
-    return token
-end
-
 // Write the parts for tape and devices that each segment uses, each behind its length. A 0
 // ends those of a segment.
 proc add_rare()
@@ -345,7 +336,7 @@ proc add_rare()
         part = 0
         spot = 0
         for helper = p_rare to p_fractions - 1
-            byte extent = next_rare()
+            byte extent = next_part()
             // From FIRST_OWN on it is a procedure of the program.
             byte used = 0
             if helper < first_own
@@ -355,7 +346,7 @@ proc add_rare()
                 out(extent)
             end
             while extent != 0
-                byte token = next_rare()
+                byte token = next_part()
                 if used != 0
                     out(token)
                 end

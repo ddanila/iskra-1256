@@ -184,3 +184,36 @@ proc unpack_settled()
         t = t_line
     end
 end
+
+// The next number in the tables of the library. Each segment that calls this has others.
+proc raw_part(): byte
+    byte token = in_part()
+    spot += 1
+    if spot == 224
+        spot = 0
+        part += 1
+    end
+    return token
+end
+
+// Some numbers stand for two others, which often follow each other. Their own numbers may
+// do so too. Behind 255 a number stands for itself.
+proc next_part(): byte
+    byte token = 0
+    if waits != 0
+        waits -= 1
+        token = stack[waits]
+    else
+        token = raw_part()
+    end
+    while token >= part_pair
+        if token == 255
+            return raw_part()
+        end
+        token -= part_pair
+        stack[waits] = part_right[token]
+        waits += 1
+        token = part_left[token]
+    end
+    return token
+end

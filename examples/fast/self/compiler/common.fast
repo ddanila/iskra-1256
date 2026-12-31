@@ -231,8 +231,6 @@ const t_arrays = 224
 const t_tables = 236
 // The library has variables of its own and a table.
 const v_library = 216
-const v_spot = 222
-const v_aim = 223
 const t_glyphs = 255
 
 byte zone[256]

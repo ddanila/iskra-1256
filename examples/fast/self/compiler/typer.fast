@@ -12,7 +12,6 @@
 // DECIMAL, and stands in the segment that turns them into calls.
 // The kinds of the types from PAGE on
 table type_kinds = 4, 2, 2, 16, 17
-const t_section = 3
 const k_part = 36
 // A part of a table that is compared with what follows, and a part that a statement takes
 const k_table = 68
