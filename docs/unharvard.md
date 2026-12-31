@@ -96,7 +96,7 @@ build the first copy. `make fast-self` repeats the whole chain in simulation and
 compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
 Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 64. The
-compiler has nine [segments](fast.md#segments), as it is longer than the card. The
+compiler has ten [segments](fast.md#segments), as it is longer than the card. The
 programs that it makes run with 4 KiB unless their arrays need more.
 
 1. The Iskra starts cold with a cassette that holds the
@@ -109,24 +109,25 @@ programs that it makes run with 4 KiB unless their arrays need more.
    of an expression behind their operands. Then it winds the tape to the third segment, and
    the monitor loads that one.
 4. The third segment moves the tokens to the end of RAM and writes them from the beginning
-   again, as the next two do. It [turns all work with fractions into
+   again, as the fourth and the sixth do. It [turns all work with fractions into
    calls](#how-fractions-become-calls). A program without them passes unchanged.
 5. The fourth segment checks types and arguments, gives the variables their cells and turns
    statements for the screen into calls of the library.
-6. The fifth segment [settles each expression](#how-an-expression-is-settled). A `for` loop
+6. The fifth segment finds the [words that need only a byte](#words-that-need-only-a-byte).
+7. The sixth segment [settles each expression](#how-an-expression-is-settled). A `for` loop
    becomes an `if` and a `repeat`.
-7. The sixth segment follows the calls. It refuses a program that nests more than 16 of them
-   and notes what each segment of the program uses of the library. The seventh one adds the
-   procedures for fractions and the eighth one the others.
-8. The ninth segment makes the code. It repeats each procedure until its
+8. The seventh segment follows the calls. It refuses a program that nests more than 16 of
+   them and notes what each segment of the program uses of the library. The eighth one adds
+   the procedures for fractions and the ninth one the others.
+9. The tenth segment makes the code. It repeats each procedure until its
    [addresses stay](#what-it-takes), and the program until its calls do. This needs no tape,
    so a wrong program is found before anything is recorded.
-9. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
-   blank one and press any key but `N`. Another round records the program, rewinds and
-   shows `OK`. СБРОС starts the monitor, which loads the new program.
-10. With `N` the same cassette stays in. The program goes **behind its source and over
-   whatever follows there**. Then the tape winds to its start, the compiler skips itself
-   and the source, and the program starts by itself.
+10. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
+    blank one and press any key but `N`. Another round records the program, rewinds and
+    shows `OK`. СБРОС starts the monitor, which loads the new program.
+11. With `N` the same cassette stays in. The program goes **behind its source and over
+    whatever follows there**. Then the tape winds to its start, the compiler skips itself
+    and the source, and the program starts by itself.
 
 ### From the keyboard to a program
 
@@ -233,13 +234,13 @@ which keeps their order.
 |---|---:|---:|
 | `a * b` | 1.1 ms | 107 bytes |
 | `a * 10` | 0.4 ms | 107 bytes |
-| `a / b`, `a mod b` | 1.6 ms | 271 bytes |
+| `a / b`, `a mod b` | 1.5 ms | 161 bytes |
 | `a / 16` | 0.02 ms | 8 bytes, no procedure |
 | `a shl 3` | 0.05 ms | 32 bytes, no procedure |
-| `a shr 3` | 0.2 ms | 133 bytes |
-| `a and b` | 1.6 ms | 236 bytes |
-| `a / b`, `a mod b` as `integer`, -30000 and 570 | 1.7 ms | 439 bytes |
-| `a shr 3` as `integer` | 0.3 ms | 258 bytes |
+| `a shr 3` | 0.2 ms | 121 bytes |
+| `a and b` | 1.6 ms | 218 bytes |
+| `a / b`, `a mod b` as `integer`, -30000 and 570 | 1.6 ms | 317 bytes |
+| `a shr 3` as `integer` | 0.3 ms | 238 bytes |
 
 Indent with spaces if you want to. Names have up to 15 letters, digits and `_`, and capital
 letters count as small ones. The global variables and those of one procedure may be 152
@@ -275,12 +276,41 @@ has places of its own for numbers that wait, behind the fractions of the program
 element changes by `+=` or the like and its index calls something, the compiler refuses the
 line with `?6`, since the index would be worked out twice.
 
+The program clears the pages of its fractions when it begins. So a first value of 0 takes no
+code, unless it belongs to a segment behind the first one or to a procedure.
+
 A [wrong operation](fast.md#fractions) such as a division by zero leaves a mark in page zero,
 and the program stops when the value is about to leave F.
 
+### Words that need only a byte
+
+FAST Interactive has only words, and most of them never pass 255. The processor needs two or
+three times as many instructions for a word, so the fifth segment looks for those that a
+byte is enough for:
+
+1. It goes over the program once and notes the place of each assignment and each `for` loop
+   that gives a word its value.
+2. It goes over these places and works out the greatest value of each expression from the
+   greatest values that its variables have had so far. It repeats this until nothing grows.
+   A variable that still grows in the fourth round counts as one without a limit.
+3. The assignments to those that stayed below 256 become assignments of bytes. The next
+   segment finds in a table that their other uses take a byte too. The variable that holds
+   the limit of a `for` loop is a byte as well if its value fits.
+
+| FAST | Greatest value |
+|---|---|
+| `x mod 10`, `x and 15`, `random(10)` | 9, 15 and 10 |
+| `b * 2 + 1` for a byte `b` | 511, so the result needs a word |
+| `n + 1` where `n` is the same variable | Grows in each round, so `n` stays a word |
+| `a - b`, anything with a sign, `input`, a word from an array or a procedure | No limit |
+
+A parameter keeps its width, and so does a variable that has the same cell as one in another
+procedure, unless a byte is enough for both. A counter that a condition keeps small also
+stays a word, since the segment does not follow conditions.
+
 ### How an expression is settled
 
-The fifth segment gives each token of an expression a row of facts, and works on the rows
+The sixth segment gives each token of an expression a row of facts, and works on the rows
 in three steps.
 
 1. From the front it works out the greatest value of each part and whether it may be below 0.
@@ -310,8 +340,9 @@ procedure works through every bit of it. It writes what the processor does quick
 | `x shr 13` | A move by a byte, three sums to the left and another move by a byte |
 | `x >= 1024` | A comparison of the upper byte with 4 |
 
-Sums of words take more code than a call, so one expression gets at most three of them, and
-the rest is left to the library. With four the [ports](interactive.md#ports-of-п7-programs)
+Sums of words take more code than a call, so the products and shifts to the left in one
+expression get at most three of them, and the rest is left to the library. A shift to the
+right is so much slower there that it never counts. With four the [ports](interactive.md#ports-of-п7-programs)
 were no faster but larger. A value with a sign keeps its calls for `/`, `mod` and `shr`,
 which round differently.
 
@@ -332,17 +363,17 @@ goes over in ACC, so that the procedure stores it once for all its callers.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 230.5 KB |
-| Segments by the Python compiler | 1,458, 6,935, 6,099, 7,003, 7,724, 3,870, 4,750, 3,298 and 8,061 bytes |
-| Segments by the Iskra | 2,377, 7,142, 5,551, 7,158, 8,088, 4,835, 5,686, 4,239 and 7,943 bytes |
-| Data RAM written | 65,305 bytes |
+| Source | 242.0 KB |
+| Segments by the Python compiler | 1,458, 7,098, 6,083, 6,974, 2,302, 7,718, 3,868, 4,750, 3,201 and 8,103 bytes |
+| Segments by the Iskra | 2,297, 7,086, 5,373, 7,088, 2,911, 7,786, 4,827, 5,686, 4,118 and 7,943 bytes |
+| Data RAM written | 65,302 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 244 s of processor time |
-| Zones read and recorded | 1,323 and 220 |
+| From power-on to `OK` | 249 s of processor time |
+| Zones read and recorded | 1,388 and 230 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
-33 minutes.
+35 minutes.
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
 language, with two generations of the compiler and with the Python compiler. They check

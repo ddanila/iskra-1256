@@ -1132,6 +1132,82 @@ class Compiler(unittest.TestCase):
 
         self.check_results(head, start, cases)
 
+    def test_small_words(self):
+        """A word becomes a byte only if it never needs more, whatever gives it its value."""
+        start = "byte b = 200\nword n = 0\nword m = 0\nword s = 0\n"
+        head = "word big = 0\nword small = 0\ninteger i = 0\nword list[9]\n"
+        head += "proc add(v: word)\nword twice = v * 2\nbig += twice\nend\n"
+        # Its first variable has the cells of the parameter above.
+        head += (
+            "proc few(): word\nword k = 3\nfor j = 1 to k\nk = j\nend\nreturn k\nend\n"
+        )
+        high = "\nreturn byte(n / 256) * 10 + byte(n)"
+        cases = {
+            "n = 255\nm = n + 1\nreturn m / 256": 1,
+            "n = b\nn = n + n" + high: 154,
+            "n = b * 2 / 2" + high: 200,
+            "n = 255\nn += 1" + high: 10,
+            "n = 0\nn -= 1\nreturn n / 256": 255,
+            # The value goes around through others.
+            "for j = 1 to 9\nn = m\nm = s + 40\ns = n\nend" + high: 160,
+            "for j = 1 to 20\nn = m\nm = s + 40\ns = n\nend" + high: 154,
+            "for n = 250 to 255\ns += n\nend\nreturn s / 10": 151,
+            "for n = 254 to 257\ns += n\nend\nreturn s / 10": 102,
+            "for n = 3 downto 0\ns += n\nend\nreturn s + n": 6,
+            "for n = b to b + 60\ns += 1\nend\nreturn s + byte(n)": 65,
+            "m = 5\nfor n = m to m - 5\ns += 1\nend\nreturn s": 0,
+            "n = 40\nm = n shl 3\nreturn m / 2": 160,
+            "n = 1000 shr 2" + high: 250,
+            "n = 1000 mod 256 or 15" + high: 239,
+            "n = random(9)\nreturn n < 9": 1,
+            "n = random(b * 4) + 250\nreturn n >= 250": 1,
+            "i = -3\nreturn i + 5": 2,
+            "i = 3\nn = i\nreturn n * 4": 12,
+            "add(300)\nadd(4)\nreturn big / 4": 152,
+            "return few() + few()": 6,
+            "list[2] = 999\nn = list[2]" + high: 5,
+            "small = 7\nadd(small)\nsmall = small xor 255\nreturn small + big": 6,
+        }
+        self.check_results(head, start, cases)
+        # The second one needs both bytes everywhere.
+        few, many = (
+            selfhost.compile_and_run(
+                f"{START}word n = {k}\nword m = n * 2\nreturn n + m\nend\n"
+            )
+            for k in (7, 700)
+        )
+        sizes = [selfhost.figures(x)["bytes"][0] for x in (few, many)]
+        self.assertLess(sizes[0], sizes[1] - 10)
+
+    def test_words_of_segments(self):
+        """What one segment stores keeps a word in all of them."""
+        text = "word n = 1\nproc double()\nn = n + n\nend\nsegment\nproc main()\n{}\nrestart"
+        text += "\nend\nsegment\nproc main(): byte\nword m = n\nreturn m / 5\nend\n"
+        for line, wanted in (("n = 200", 40), ("n = 200\ndouble()", 80), ("n = 9", 1)):
+            made = selfhost.compile_and_run(text.format(line))
+            self.assertEqual(
+                (made["result"], on_host(text.format(line))), (wanted,) * 2
+            )
+
+    def test_first_fractions(self):
+        """A first value of 0 needs no code, but only at the beginning of a program."""
+        first = "fraction x = {0}\nfraction y = 2.5\nbyte n = 0\n"
+        first += "".join(f"fraction more_{i} = {{0}}\n" for i in range(12))
+        main = "proc main(): byte\nx += y\nreturn integer(x * 2)\nend\n"
+        zero, one = (
+            selfhost.compile_and_run(first.format(k) + main) for k in ("0", "0.0")
+        )
+        self.assertEqual((zero["result"], one["result"]), (5, 5))
+        sizes = [selfhost.figures(x)["bytes"][0] for x in (zero, one)]
+        self.assertLess(sizes[0], sizes[1] - 100)
+        inner = "proc once()\nfraction z = 0\nz += 1.5\nn += integer(z * 2)\nend\n"
+        text = f"{first.format(0)}{inner}proc main(): byte\nonce()\nonce()\nreturn n\nend\n"
+        self.assertEqual(selfhost.compile_and_run(text)["result"], 6)
+        # The segment takes the place of a fraction that the one before used.
+        text = "byte n = 0\nsegment\nfraction a = 1.5\nproc main()\nn = integer(a * 2)\nrestart\n"
+        text += "end\nsegment\nfraction c = 0\nproc main(): byte\nreturn integer(c) + n\nend\n"
+        self.assertEqual(selfhost.compile_and_run(text)["result"], 3)
+
     def test_operators(self):
         """Random values with numbers known in advance and with variables, against Python"""
         known = [*range(13), 15, 16, 17, 20, 25, 31, 33, 48, 64, 96, 100, 127, 128, 129]

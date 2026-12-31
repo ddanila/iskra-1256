@@ -2,15 +2,16 @@
 // The FAST compiler that runs on the Iskra. Its first segment fills the tables. The
 // second one reads a source from tape and keeps it in tokens, one byte for most words. The
 // third one makes calls of what works with fractions. The fourth checks what all tokens
-// mean, and the fifth settles the widths and signs in all expressions. The next three find
-// out what a program uses of the library and add it. The last one goes over the tokens,
+// mean. The fifth finds the words that a byte is enough for, and the sixth settles the widths
+// and signs in all expressions. The next three find out what a program uses of the library
+// and add it. The last one goes over the tokens,
 // until all addresses are known, and records a program for the UnHarvard card.
 // docs/unharvard.md describes the language, the tokens and the code.
 
 // Tokens. Variables follow from 64, those of
 // the library from 216, arrays from 224 and tables from 236. A word has two
 // tokens, and so two cells. Each number below 27 begins a statement, or ends an
-// expression. Some have another meaning before the fifth segment has settled the tokens,
+// expression. Some have another meaning before the sixth segment has settled the tokens,
 // or as a word of the source.
 const t_line = 1
 const t_skip = 2
@@ -51,7 +52,7 @@ const t_joined = 8
 const t_array = 9
 // The library belongs here, and in it this one ends each part.
 const t_library = 18
-// Only the fourth segment writes the next ones for the fifth one. What follows has a sign,
+// Only the fourth segment writes the next ones for the sixth one. What follows has a sign,
 // or an index may be a word. The operand before is an expression of its own.
 const t_signed = 19
 const t_whole = 9
@@ -83,7 +84,7 @@ const t_times = 47
 // For the last segment the same is an operand like the one before.
 const t_copy = 47
 const t_power = 50
-// The fifth segment makes a call of it, so the later ones know this number as a text in an
+// The sixth segment makes a call of it, so the later ones know this number as a text in an
 // expression, with what T_TEXT has.
 const t_letters = 50
 const t_index = 51
@@ -91,7 +92,7 @@ const t_wide_index = 52
 const t_open = 53
 const t_argument = 54
 const t_wide_arg = 55
-// The end of a call. The one after the next stands for no result. The fifth segment leaves
+// The end of a call. The one after the next stands for no result. The sixth segment leaves
 // it out where nothing follows in the line.
 const t_call = 56
 const t_wide_call = 57
@@ -222,6 +223,9 @@ byte called[256]
 byte words[256]
 // The passes keep their pages in place of these from POOL on, and then behind the tokens.
 const passes_end = 18
+// This page of them tells which variables are words, and a small limit of FOR has this kind.
+const p_widths = 9
+const k_small = 2
 byte kinds[256]
 byte sizes[256]
 // The operands, operators and brackets that wait
@@ -501,6 +505,8 @@ const t_length = 60
 const t_to = 8
 // Signs, each with its token alone and before =.
 table signs = 94, 50, 0, 43, 44, 0, 45, 45, 0, 42, 47, 0, 47, 48, 0, 61, 0, 35, 33, 0, 36, 62, 39, 37, 60, 38, 40, 0
+// The characters of a word from 0 to z, with capital letters for small ones
+table of_words = "0123456789", 0, 0, 0, 0, 0, 0, 0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 0, 0, 0, 0, 127, 0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 // How strongly the operators from SLT to MOD bind.
 table ranks = 5, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 7, 7, 8, 8, 8, 8, 9
 
@@ -562,13 +568,17 @@ const row_i = 96
 const row_digits = 128
 const row_value = 152
 
+proc next_zone()
+    load_zone()
+    zones += 1
+end
+
 // Go to the next character.
 proc advance()
     c = ahead
     if c != 0
         if next_c == 0
-            load_zone()
-            zones += 1
+            next_zone()
         end
         ahead = zone[next_c]
         next_c += 1
@@ -581,9 +591,14 @@ proc skip()
         advance()
     end
     if c == 47 and ahead == 47
-        while c != 0 and c != 10
-            advance()
+        while ahead != 10 and ahead != 0
+            if next_c == 0
+                next_zone()
+            end
+            ahead = zone[next_c]
+            next_c += 1
         end
+        advance()
     end
 end
 
@@ -696,8 +711,11 @@ proc number_()
     real = 0
     byte many = 0
     byte count = 0
-    while digit() != 0
+    while true
         byte d = c - 48
+        if d > 9
+            break
+        end
         if count == 24
             fail(3)
         end
@@ -764,15 +782,18 @@ proc forget(start_p: page, start_i: byte)
     bound = np
     for n = 0 to rows - 1
         page p = pool[n]
-        byte i = pool[n + rows]
-        while p != 0 and p < start_p or p == start_p and i >= start_i
-            i += p[i]
-            byte before = p[i + 3]
-            i = p[i + 4]
-            p = before
+        // Newer names stand in lower pages.
+        if p <= start_p
+            byte i = pool[n + rows]
+            while p != 0 and p < start_p or p == start_p and i >= start_i
+                i += p[i]
+                byte before = p[i + 3]
+                i = p[i + 4]
+                p = before
+            end
+            pool[n] = p
+            pool[n + rows] = i
         end
-        pool[n] = p
-        pool[n + rows] = i
     end
 end
 
@@ -794,12 +815,20 @@ proc read_word()
     end
     size = 0
     row = 0
-    while byte(letter() + digit()) != 0 or c == 95
+    while true
+        byte small = c - 48
+        if small > 74
+            break
+        end
+        small = of_words[small]
+        if small == 0
+            break
+        end
+        small = small or 32
         size += 1
         if size == 16
             fail(12)
         end
-        byte small = c or 32
         np[ni + size] = small
         row += row + small
         advance()
@@ -927,6 +956,10 @@ proc operator(): byte
             return found
         end
         ender = found
+        return 0
+    end
+    if c < 33 or c == 41
+        // The usual end of an expression
         return 0
     end
     byte i = 0
@@ -1456,9 +1489,17 @@ proc new_fraction()
     keep_wide(at_, fraction_page, 2)
     skip()
     if c == 61
+        advance()
+        skip()
+        if common_np == 0 and inside == 0
+            if c == 48 and ahead == 10
+                // It is 0 when the program begins.
+                advance()
+                return
+            end
+        end
         out2(s_set_fraction, at_)
-        out(fraction_page)
-        assignment()
+        out2(fraction_page, 0)
         expression(0)
     end
 end
@@ -1838,7 +1879,7 @@ end
 
 proc main()
     // The next segments come before the source.
-    for i = 1 to 7
+    for i = 1 to 8
         skip_program()
     end
     // The source follows, or it is on a cassette of its own. A program has its version in
@@ -2950,26 +2991,20 @@ proc statement()
     end
 end
 
-// Move all tokens behind each other to the end of RAM.
+// Move all tokens to the end of RAM, page by page.
 proc move_up()
-    page last = ram_end - 1
-    byte i = 0
-    while tp != tokens or ti != 0
-        ti -= 1
-        if ti == 255
-            tp -= 1
+    from = ram_end - 1
+    while true
+        for i = 0 to 255
+            from[i] = tp[i]
         end
-        i -= 1
-        last[i] = tp[ti]
-        if i == 0
-            last -= 1
+        if tp == tokens
+            break
         end
+        tp -= 1
+        from -= 1
     end
-    from = last
-    fi = i
-    if i == 0
-        from += 1
-    end
+    ti = 0
     bound = from
     if from == tokens
         fail(4)
@@ -4527,26 +4562,20 @@ proc read_line()
     next_line()
 end
 
-// Move all tokens behind each other to the end of RAM.
+// Move all tokens to the end of RAM, page by page.
 proc move_up()
-    page last_ = ram_end - 1
-    byte i = 0
-    while tp != tokens or ti != 0
-        ti -= 1
-        if ti == 255
-            tp -= 1
+    from = ram_end - 1
+    while true
+        for i = 0 to 255
+            from[i] = tp[i]
         end
-        i -= 1
-        last_[i] = tp[ti]
-        if i == 0
-            last_ -= 1
+        if tp == tokens
+            break
         end
+        tp -= 1
+        from -= 1
     end
-    from = last_
-    fi = i
-    if i == 0
-        from += 1
-    end
+    ti = 0
     bound = from
     if from == tokens
         fail(4)
@@ -4580,8 +4609,492 @@ proc main()
     restart
 end
 
-// The fifth segment settles how wide each part of an expression is and whether it has a
-// sign. It moves the tokens to the end of RAM and writes them from the beginning again.
+// The fifth segment finds the words that a byte is enough for. It works out the greatest value
+// that each variable gets anywhere in the program. The tokens move to the end of RAM first.
+segment
+
+const t_divide = 48
+const t_mod = 49
+
+// The current token and the place of the next one
+byte t = 0
+byte fi = 0
+page from = 0
+// How many values wait.
+byte many = 0
+// The value that an operator takes from the right, and the left one
+word b = 0
+word a = 0
+// Whether one more round is needed, how many there were, and whether this is the last one
+byte grown = 0
+byte round = 0
+byte settled = 0
+// The greatest value of a variable so far. In a page behind it WIDTHS tells which are words.
+page most = pool
+page widths = 0
+const w_word = 1
+// It has a sign, or a call gives it a value.
+const w_always = 2
+// The values that wait
+page lows = 0
+page highs = 0
+// How many values waited when a call began.
+page opens = 0
+// The places in the tokens that give words a value, up to the last page for them
+page places = 0
+byte place = 0
+page places_end = 0
+const place_pages = 6
+// From this round on a value that still grows counts as one without a limit.
+const last_round = 4
+
+proc next()
+    t = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+    end
+end
+
+// Move all tokens to the end of RAM, page by page.
+proc move_up()
+    from = ram_end - 1
+    while true
+        for i = 0 to 255
+            from[i] = tp[i]
+        end
+        if tp == tokens
+            break
+        end
+        tp -= 1
+        from -= 1
+    end
+    ti = 0
+    bound = from
+    if from == tokens
+        fail(4)
+    end
+end
+
+proc pass_by(n: byte)
+    while n != 0
+        next()
+        n -= 1
+    end
+end
+
+// Keep the place of the token before the current one.
+proc keep_place()
+    if places == places_end
+        return
+    end
+    page p = from
+    byte i = fi - 2
+    if fi < 2
+        p -= 1
+    end
+    places[place] = p
+    places[place + 1] = i
+    place += 2
+    if place == 0
+        places += 1
+    end
+end
+
+// Go to the end of an expression.
+proc pass_expression()
+    while t != t_line
+        byte op = t
+        next()
+        if op < t_digits
+            if op == t_wide or op == t_number or op == t_open or op == t_index or op == t_wide_index
+                next()
+            else if op == t_wide_number
+                pass_by(2)
+            else if op == t_text
+                next()
+                pass_by(t + 1)
+            else if op == t_signed
+                if t == t_wide
+                    next()
+                    widths[t] = w_always
+                    next()
+                end
+            else if op == t_plain_call
+                return
+            end
+        end
+    end
+end
+
+proc candidate(name: byte)
+    if widths[name] == w_word
+        widths[name] = 0
+    end
+end
+
+// Find what gives a word a value.
+proc find()
+    byte op = t
+    next()
+    if op == t_wide_set
+        candidate(t)
+        keep_place()
+        next()
+        pass_expression()
+    else if op == t_set or op == t_store or op == t_wide_store
+        next()
+        pass_expression()
+        if op != t_set
+            next()
+            pass_expression()
+        end
+    else if op == t_for
+        keep_place()
+        pass_expression()
+        next()
+        pass_expression()
+        pass_by(2)
+        op = t
+        next()
+        if t == 1
+            candidate(op)
+        else
+            widths[op] = w_always
+        end
+        next()
+        // The variable for the limit may have the place of another one.
+        widths[t] = w_always
+        pass_by(2)
+    else if op == t_open
+        next()
+        pass_expression()
+    else if op == t_if or op == t_while or op == t_until or op == t_return
+        pass_expression()
+    else if op == t_proc
+        // The calls give its parameters their values.
+        next()
+        op = t
+        next()
+        while t != 0
+            widths[op] = w_always
+            op += 1
+            t -= 1
+        end
+        pass_by(3)
+    else if op == t_array
+        pass_by(3)
+    else if op == t_table
+        pass_by(t + 1)
+    else if op == t_text
+        next()
+        pass_by(t + 1)
+    else if op == t_skip
+        next()
+    end
+end
+
+// What an expression may give at most
+
+proc push(n: word)
+    lows[many] = n
+    highs[many] = n shr 8
+    many += 1
+end
+
+proc pop(): word
+    many -= 1
+    return (highs[many] shl 8) + lows[many]
+end
+
+// The greatest value of an operator. KNOWN is 1 if the right side is a number.
+proc greatest(op: byte, known: byte): word
+    if op >= t_equal and op <= t_norm
+        return 1
+    end
+    if op == t_and
+        if b < a
+            return b
+        end
+        return a
+    end
+    if op == t_mod
+        if b != 0 and b <= a
+            return b - 1
+        end
+        return a
+    end
+    if op == t_plus
+        if a + b >= a
+            return a + b
+        end
+        return 65535
+    end
+    byte times = b
+    word all = 0
+    if op == t_times
+        if a < 256 and b < 256
+            while times != 0
+                all += a
+                times -= 1
+            end
+            return all
+        end
+        return 65535
+    end
+    if op < t_and
+        if a < 256 and b < 256
+            return 255
+        end
+        return 65535
+    end
+    if op == t_shl and known != 0
+        while times != 0
+            if a >= 32768
+                return 65535
+            end
+            a += a
+            times -= 1
+        end
+        return a
+    end
+    if op != t_shr and op != t_divide
+        return 65535
+    end
+    if known == 0
+        return a
+    end
+    // The greatest value with as many bits as the result may have
+    if op == t_shr
+        b = 1
+        while times != 0 and b != 0
+            b += b
+            times -= 1
+        end
+    end
+    while b <= a and b != 0
+        b += b
+        all += all + 1
+    end
+    return all
+end
+
+// The greatest value of an expression. What is not simple has no limit.
+proc limit(): word
+    many = 0
+    byte known = 0
+    byte calls = 0
+    byte limited = 0
+    byte unknown = 0
+    while t != t_line
+        byte op = t
+        next()
+        if op >= t_variables
+            known = 0
+            if op < t_arrays
+                push(255)
+            else
+                push(65535)
+            end
+        else if op >= t_digits
+            known = 1
+            push(op - t_digits)
+        else if op == t_number or op == t_wide_number
+            known = 1
+            word n = t
+            next()
+            if op == t_wide_number
+                n += t shl 8
+                next()
+            end
+            push(n)
+        else if op == t_wide
+            known = 0
+            if widths[t] != 0
+                push(65535)
+            else
+                push(most[t])
+            end
+            next()
+        else if op == t_open
+            opens[calls] = many
+            calls += 1
+            // Only RANDOM gives less than what it gets.
+            limited = t == p_random
+            next()
+        else if op == t_call or op == t_wide_call
+            word result = 255
+            if op == t_wide_call
+                result = 65535
+                if limited != 0
+                    result = pop()
+                end
+            end
+            limited = 0
+            calls -= 1
+            many = opens[calls]
+            push(result)
+        else if op == t_text
+            next()
+            pass_by(t + 1)
+            unknown = 1
+        else if op == t_index or op == t_wide_index
+            next()
+            known = 0
+            many -= 1
+            if op == t_index
+                push(255)
+            else
+                push(65535)
+            end
+        else if op == t_byte
+            known = 0
+            if highs[byte(many - 1)] != 0
+                many -= 1
+                push(255)
+            end
+        else if op >= t_or and op < t_index
+            b = pop()
+            a = pop()
+            push(greatest(op, known))
+            known = 0
+        else if op != t_own and op != t_whole and op != t_word and op != t_argument and op != t_wide_arg
+            unknown = 1
+        end
+    end
+    if unknown != 0
+        return 65535
+    end
+    return pop()
+end
+
+// The variable may have this value.
+proc note(name: byte, n: word)
+    if widths[name] != 0
+        return
+    end
+    byte small = n
+    if n < 256
+        if small <= most[name]
+            return
+        end
+        most[name] = small
+        if round < last_round
+            grown = 1
+            return
+        end
+    end
+    // It has no limit that is worth a byte.
+    widths[name] = w_word
+    grown = 1
+end
+
+// Put another token in place of the current one.
+proc replace(token: byte)
+    page p = from
+    if fi == 0
+        p -= 1
+    end
+    p[byte(fi - 1)] = token
+end
+
+// Look at what gives a word a value once more.
+proc look()
+    byte name = from[fi]
+    byte op = t
+    if op == t_wide_set
+        if widths[name] == 0
+            if settled != 0
+                replace(t_set)
+                return
+            end
+            pass_by(2)
+            note(name, limit())
+        end
+        return
+    end
+    next()
+    word most_ = limit()
+    next()
+    word end_ = limit()
+    if most_ < end_
+        most_ = end_
+    end
+    pass_by(2)
+    name = t
+    next()
+    if settled == 0
+        note(name, most_)
+        return
+    end
+    if t == 1 and widths[name] == 0
+        replace(0)
+    end
+    pass_by(2)
+    if t < 2 and end_ < 256
+        // The variable for the limit needs only a byte.
+        replace(k_small)
+    end
+end
+
+// Go over all places.
+proc go_round()
+    page last = places
+    byte end_ = place
+    places = pool
+    place = 0
+    while places != last or place != end_
+        from = places[place]
+        fi = places[place + 1]
+        next()
+        look()
+        place += 2
+        if place == 0
+            places += 1
+        end
+    end
+    round += 1
+end
+
+proc main()
+    places = pool
+    places_end = pool + place_pages
+    lows = pool + 6
+    highs = pool + 7
+    most = pool + 8
+    widths = pool + p_widths
+    opens = pool + 10
+    for i = 0 to 255
+        widths[i] = w_word
+        most[i] = 0
+    end
+    move_up()
+    next()
+    while t != 0
+        find()
+    end
+    if places != places_end
+        repeat
+            grown = 0
+            go_round()
+        until grown == 0
+        settled = 1
+        go_round()
+    else
+        for i = 0 to 255
+            widths[i] = w_word
+        end
+    end
+    for i = 0 to 255
+        if widths[i] != 0
+            widths[i] = 1
+        end
+    end
+    restart
+end
+
+// The sixth segment settles how wide each part of an expression is and whether it has a
+// sign. It writes the tokens from the beginning of RAM again.
 segment
 
 // The comparisons that ask for an order are >=, <, > and <=. Other operators follow them.
@@ -4632,6 +5145,7 @@ page highs = 0
 page below = 0
 // What the operator that takes it needs.
 page needs = 0
+page widths = 0
 const n_low = 0
 // All of the value, in a byte if it fits
 const n_all = 1
@@ -4650,6 +5164,8 @@ byte room = 0
 const most_sums = 3
 // 1 once a segment has begun.
 byte own = 0
+// Whether anything in the expression has a sign
+byte signs_ = 0
 // The page where the first text of an expression is, or 0
 page first_text = 0
 
@@ -4725,7 +5241,7 @@ proc add(signed: byte, whole: byte)
         next()
         name = t
         op = t_variables
-        kind += 1
+        kind += widths[t]
     else if op == t_number or op == t_wide_number
         next()
         name = t
@@ -4804,6 +5320,9 @@ proc add(signed: byte, whole: byte)
     kinds_[count] = kind
     spans[count] = span
     signs[count] = signed
+    if signed != 0
+        signs_ = 1
+    end
     count += 1
 end
 
@@ -4847,6 +5366,7 @@ end
 proc gather()
     count = 0
     first_text = 0
+    signs_ = 0
     byte signed = 0
     byte whole = 0
     while t != t_line
@@ -4874,6 +5394,9 @@ end
 // AND and OR between comparisons join what each side makes of it. So a condition has one
 // sign as well.
 proc agree()
+    if signs_ == 0
+        return
+    end
     byte signed = 0
     for turn = 0 to 1
         byte i = count
@@ -5066,7 +5589,10 @@ proc demand()
     byte op = ops[node]
     byte kind = kinds_[node]
     byte need = needs[node]
-    byte small = is_small(node)
+    byte small = 0
+    if highs[node] + below[node] == 0
+        small = 1
+    end
     if need == n_all
         need = n_word
         if small != 0
@@ -5279,10 +5805,6 @@ proc right_by(n: byte): byte
     end
     // A byte may also go to the left first, and then by a whole byte to the right.
     byte many = (back and 3) + (back >= 4)
-    if many > room
-        return 0
-    end
-    room -= many
     if n > 8
         places(t_shr, 8)
     end
@@ -5687,11 +6209,19 @@ proc count_loop()
     byte from_i = second + 2
     if (limit_kind and 8) == 0
         zone[second + 1] = limit
+        if limit_kind == k_small
+            zone[second] = t_set
+        end
         join()
         // The tokens for the variable are written here once more, only to be kept.
         second = zi
         from_i = zi
-        variable(limit, limit_kind or 1)
+        if limit_kind == k_small
+            limit_kind = 0
+        else
+            limit_kind = limit_kind or 1
+        end
+        variable(limit, limit_kind)
         old = zi
     end
     byte extent = old - from_i
@@ -5856,32 +6386,6 @@ proc statement(): byte
     return 1
 end
 
-// Move all tokens behind each other to the end of RAM.
-proc move_up()
-    page last = ram_end - 1
-    byte i = 0
-    while tp != tokens or ti != 0
-        ti -= 1
-        if ti == 255
-            tp -= 1
-        end
-        i -= 1
-        last[i] = tp[ti]
-        if i == 0
-            last -= 1
-        end
-    end
-    from = last
-    fi = i
-    if i == 0
-        from += 1
-    end
-    bound = from
-    if from == tokens
-        fail(4)
-    end
-end
-
 proc main()
     names = pool + 1
     kinds_ = pool + 2
@@ -5891,9 +6395,11 @@ proc main()
     highs = pool + 6
     below = pool + 7
     needs = pool + 8
+    widths = pool + p_widths
     line = 1
     hundreds = 0
-    move_up()
+    // The tokens stand at the end of RAM.
+    from = bound
     next()
     while t != 0
         if statement() != 0
@@ -5921,7 +6427,7 @@ proc main()
     restart
 end
 
-// The sixth segment follows the calls. It finds out how deep they go and what each segment
+// The seventh segment follows the calls. It finds out how deep they go and what each segment
 // uses of the library.
 segment
 
@@ -5959,7 +6465,7 @@ table rare_4 = 64, 29, 147, 37, 21, 64, 29, 204, 38, 12, 64, 29, 71, 45, 51, 255
 table rare_5 = 39, 246, 183, 32, 2, 45, 4, 35, 17, 192, 182, 59, 0, 5, 98, 16, 81, 64, 1, 1, 1, 28, 3, 64, 246, 240, 35, 254, 192, 182, 32, 0, 44, 19, 35, 12, 41, 247, 183, 32, 2, 45, 64, 183, 32, 0, 45, 54, 240, 35, 252, 192, 111, 41, 247, 183, 32, 1, 44, 13, 176, 92, 46, 3, 47, 243, 128, 92, 46, 16, 47, 237, 183, 32, 2, 44, 214, 128, 109, 46, 26, 33, 0, 47, 206, 35, 15, 41, 33, 0, 39, 33, 9, 32, 9, 44, 5, 108, 192, 128, 59, 35, 16, 192, 128, 59, 33, 0, 192, 128, 59, 0, 5, 30, 16, 82, 64, 1, 0, 1, 28, 3, 64, 246, 35, 80, 192, 128, 88, 128, 32, 0, 44, 250, 182, 88, 182, 32, 0, 44, 240, 59, 0, 5, 35, 16, 83, 64, 0, 1, 1, 23, 64, 29, 8, 6, 64, 29, 8, 34, 60, 36, 23, 64, 53, 76, 56, 5, 3, 64, 61, 34, 60, 35, 7, 64, 5, 12, 64, 5, 13, 16, 84, 64, 0, 0, 0, 7, 77, 60, 54, 7, 64, 5, 35, 16, 85, 64, 0, 0, 2, 23, 64, 60, 23, 65, 61, 6, 65, 61, 35, 23, 65, 53, 81, 64, 54, 56, 23, 64, 61, 5, 3, 65
 table rare_6 = 60, 36, 7, 84, 5, 5, 20, 16, 86, 64, 2, 0, 2, 3, 53, 79, 64, 54, 65, 54, 56, 60, 36, 7, 84, 5, 5, 162, 16, 87, 64, 0, 0, 3, 25, 19, 2, 60, 1, 29, 70, 25, 19, 2, 61, 1, 29, 73, 25, 19, 2, 62, 1, 61, 23, 64, 60, 23, 65, 60, 8, 3, 65, 29, 38, 40, 8, 23, 65, 65, 61, 45, 8, 10, 8, 23, 65, 65, 61, 44, 23, 64, 64, 65, 51, 19, 44, 11, 65, 29, 38, 35, 8, 5, 25, 19, 3, 29, 39, 1, 60, 64, 45, 3, 53, 83, 56, 29, 16, 34, 60, 36, 7, 64, 5, 7, 77, 29, 4, 54, 7, 82, 29, 250, 54, 23, 66, 29, 8, 23, 65, 60, 8, 3, 65, 29, 255, 40, 8, 23, 65, 65, 61, 45, 8, 10, 8, 23, 65, 65, 61, 44, 3, 65, 29, 40, 38, 7, 86, 65, 51, 19, 54, 66, 54, 4, 7, 86, 60, 54, 66, 54, 5, 23, 66, 29, 9, 11, 65, 29, 255, 35, 8, 5, 7, 82, 29, 40, 54, 5, 106, 16, 88, 64, 0, 1, 4, 7, 85, 23, 64, 60, 23, 65, 60, 8, 3, 65, 29, 255, 40, 8, 23, 65, 65, 61, 45, 8, 10, 8, 23, 65, 65, 61
 table rare_7 = 44, 24, 66, 53, 80, 57, 3, 59, 66, 29, 255, 39, 12, 60, 5, 3, 65, 29, 40, 38, 25, 19, 2, 65, 1, 66, 5, 23, 64, 64, 66, 44, 11, 65, 29, 255, 35, 8, 5, 3, 64, 60, 36, 22, 60, 51, 19, 29, 70, 36, 22, 61, 51, 19, 29, 73, 36, 22, 62, 51, 19, 61, 36, 12, 60, 5, 12, 63, 51, 19, 60, 35, 5, 106, 16, 89, 64, 1, 0, 3, 25, 19, 2, 63, 1, 60, 25, 19, 3, 29, 4, 1, 64, 25, 19, 3, 29, 5, 1, 59, 64, 29, 8, 43, 27, 25, 19, 3, 29, 6, 1, 60, 25, 19, 3, 29, 7, 1, 60, 23, 66, 29, 8, 8, 3, 66, 29, 24, 40, 8, 23, 66, 66, 61, 45, 8, 10, 8, 23, 66, 66, 61, 44, 25, 19, 2, 66, 1, 60, 3, 66, 28, 29, 8, 45, 29, 40, 51, 19, 40, 25, 19, 2, 66, 1, 66, 29, 32, 44, 51, 19, 5, 11, 66, 29, 24, 35, 8, 5, 5, 111, 16, 90, 64, 4, 0, 7, 23, 68, 29, 25, 8, 3, 68, 29, 38, 40, 8, 23, 68, 68, 61, 45, 8, 10, 8, 23, 68, 68, 61, 44, 23, 69, 60, 23, 70, 60, 8, 3, 70, 29, 255, 40, 8
-table rare_8 = 23, 70, 70, 61, 45, 8, 10, 8, 23, 70, 70, 61, 44, 3, 59, 65, 60, 36, 23, 69, 69, 64, 51, 67, 44, 23, 64, 64, 61, 44, 3, 64, 60, 35, 23, 67, 67, 61, 44, 5, 24, 65, 59, 65, 61, 45, 5, 11, 70, 29, 255, 35, 8, 5, 25, 19, 2, 68, 1, 69, 11, 68, 29, 38, 35, 8, 5, 5, 90, 16, 91, 64, 0, 0, 4, 23, 64, 53, 83, 56, 7, 77, 29, 12, 54, 10, 23, 64, 53, 88, 56, 3, 29, 40, 51, 19, 60, 36, 23, 65, 60, 8, 24, 66, 29, 40, 51, 19, 8, 3, 65, 59, 66, 40, 8, 23, 65, 65, 61, 45, 8, 10, 8, 23, 65, 65, 61, 44, 3, 65, 29, 8, 44, 51, 19, 65, 29, 40, 44, 51, 19, 36, 23, 64, 60, 5, 11, 65, 59, 66, 35, 8, 5, 5, 11, 64, 60, 36, 5
+table rare_8 = 23, 70, 70, 61, 45, 8, 10, 8, 23, 70, 70, 61, 44, 3, 59, 65, 60, 36, 23, 69, 69, 64, 51, 67, 44, 23, 64, 64, 61, 44, 3, 64, 60, 35, 23, 67, 67, 61, 44, 5, 24, 65, 59, 65, 61, 45, 5, 11, 70, 29, 255, 35, 8, 5, 25, 19, 2, 68, 1, 69, 11, 68, 29, 38, 35, 8, 5, 5, 88, 16, 91, 64, 0, 0, 4, 23, 64, 53, 83, 56, 7, 77, 29, 12, 54, 10, 23, 64, 53, 88, 56, 3, 29, 40, 51, 19, 60, 36, 23, 65, 60, 8, 23, 66, 29, 40, 51, 19, 8, 3, 65, 66, 40, 8, 23, 65, 65, 61, 45, 8, 10, 8, 23, 65, 65, 61, 44, 3, 65, 29, 8, 44, 51, 19, 65, 29, 40, 44, 51, 19, 36, 23, 64, 60, 5, 11, 65, 66, 35, 8, 5, 5, 11, 64, 60, 36, 5
 
 proc in_rare(): byte
     if part == 0
@@ -6253,7 +6759,7 @@ proc main()
     restart
 end
 
-// The seventh segment adds what the library has for fractions, if there are any.
+// The eighth segment adds what the library has for fractions, if there are any.
 segment
 
 // The place in the tables, and in what the segment before has written
@@ -6425,7 +6931,7 @@ proc main()
     restart
 end
 
-// The eighth segment writes behind these tokens what each segment uses of the library.
+// The ninth segment writes behind these tokens what each segment uses of the library.
 segment
 
 // The tokens of library.fast, for each procedure their number and then they themselves. One
@@ -6436,18 +6942,18 @@ byte spot = 0
 page from = 0
 byte fi = 0
 
-table library_1 = 97, 16, 24, 64, 3, 2, 8, 24, 68, 60, 23, 70, 29, 16, 23, 71, 59, 66, 29, 8, 43, 27, 3, 71, 60, 35, 23, 71, 66, 23, 70, 29, 8, 3, 71, 29, 16, 38, 23, 71, 71, 29, 4, 42, 23, 70, 29, 4, 5, 5, 10, 24, 68, 59, 68, 59, 68, 44, 3, 71, 29, 128, 37, 24, 68, 59, 68, 59, 64, 44, 5, 23, 71, 71, 71, 44, 23, 70, 70, 61, 45, 3, 70, 29, 8, 35, 23, 71, 66, 5, 11, 70, 60, 35, 12, 59, 68, 5, 207, 16, 25, 64, 5, 2, 10, 24, 69, 60, 23, 71, 29, 16, 6, 59, 66, 60, 35, 5, 3, 59, 64, 29, 8, 43, 27, 61, 38, 24, 64, 59, 64, 29, 8, 42, 23, 71, 29, 8, 5, 3, 59, 64, 29, 8, 43, 27, 29, 16, 38, 24, 64, 59, 64, 29, 4, 42, 23, 71, 71, 29, 4, 45, 5, 3, 59, 66, 29, 129, 38, 23, 72, 60, 23, 73, 66, 6, 71, 60, 36, 23, 72, 72, 72, 44, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 23, 72, 72, 61, 44, 5, 24, 64, 59, 64, 59, 64, 44, 3, 72, 73, 37, 23, 72, 72, 73, 45, 24, 64, 59, 64, 61, 32, 5, 23
-table library_2 = 71, 71, 61, 45, 5, 24, 69, 72, 5, 6, 71, 60, 36, 24, 69, 59, 69, 59, 69, 44, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 24, 69, 59, 69, 61, 44, 5, 24, 64, 59, 64, 59, 64, 44, 3, 59, 69, 59, 66, 37, 24, 69, 59, 69, 59, 66, 45, 24, 64, 59, 64, 61, 44, 5, 23, 71, 71, 61, 45, 5, 3, 68, 60, 36, 12, 59, 69, 5, 12, 59, 64, 5, 34, 16, 26, 64, 3, 2, 4, 6, 59, 66, 60, 36, 21, 59, 64, 60, 36, 24, 64, 59, 64, 59, 64, 44, 24, 66, 59, 66, 61, 45, 5, 12, 59, 64, 5, 113, 16, 27, 64, 3, 2, 6, 23, 68, 66, 3, 59, 66, 29, 15, 39, 12, 60, 5, 3, 68, 29, 7, 39, 24, 64, 59, 64, 29, 8, 43, 27, 23, 68, 68, 29, 8, 45, 5, 3, 68, 63, 39, 24, 64, 59, 64, 29, 4, 43, 23, 68, 68, 29, 4, 45, 5, 3, 68, 60, 36, 23, 69, 64, 29, 4, 42, 24, 64, 59, 64, 29, 4, 43, 10, 24, 64, 59, 64, 59, 64, 44, 3, 69, 29, 128, 37, 24, 64, 59, 64, 61, 32, 5, 23, 69, 69, 69, 44, 23, 68, 68, 61, 44, 11, 68, 29
-table library_3 = 4, 35, 5, 12, 59, 64, 5, 146, 16, 28, 64, 5, 2, 10, 24, 69, 59, 64, 59, 66, 44, 24, 71, 60, 23, 73, 29, 16, 3, 59, 64, 29, 8, 43, 27, 61, 38, 22, 59, 66, 29, 8, 43, 27, 61, 38, 24, 64, 59, 64, 29, 8, 42, 24, 66, 59, 66, 29, 8, 42, 23, 73, 29, 8, 5, 6, 73, 60, 36, 23, 73, 73, 61, 45, 24, 71, 59, 71, 59, 71, 44, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 3, 59, 66, 29, 8, 43, 27, 29, 128, 37, 24, 71, 59, 71, 61, 32, 5, 5, 24, 64, 59, 64, 59, 64, 44, 24, 66, 59, 66, 59, 66, 44, 5, 3, 68, 60, 35, 12, 59, 71, 5, 24, 69, 59, 69, 59, 71, 45, 3, 68, 61, 35, 12, 59, 69, 5, 12, 59, 69, 59, 71, 45, 5, 19, 16, 29, 64, 3, 1, 3, 6, 59, 64, 60, 51, 66, 37, 5, 12, 64, 61, 44, 5, 34, 16, 30, 64, 3, 0, 4, 23, 67, 60, 51, 66, 6, 67, 65, 37, 5, 23, 67, 67, 61, 44, 25, 66, 2, 60, 1, 67, 25, 66, 2, 67, 1, 64, 5, 83, 16, 31, 64, 5, 2, 6, 23, 69, 60, 3, 59, 64, 29, 8
-table library_4 = 43, 27, 29, 128, 37, 24, 64, 60, 59, 64, 45, 23, 69, 61, 5, 3, 59, 66, 29, 8, 43, 27, 29, 128, 37, 24, 66, 60, 59, 66, 45, 3, 68, 60, 35, 23, 69, 61, 69, 45, 5, 5, 24, 64, 53, 25, 59, 64, 55, 59, 66, 55, 68, 54, 57, 3, 69, 60, 36, 12, 60, 59, 64, 45, 5, 12, 59, 64, 5, 46, 16, 32, 64, 3, 2, 4, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 12, 30, 255, 255, 53, 27, 30, 255, 255, 59, 64, 45, 55, 59, 66, 55, 57, 45, 5, 12, 53, 27, 59, 64, 55, 59, 66, 55, 57, 5, 28, 16, 33, 64, 0, 0, 0, 7, 22, 61, 54, 56, 7, 21, 60, 54, 56, 7, 21, 62, 54, 56, 7, 21, 29, 13, 54, 56, 5, 19, 16, 34, 64, 0, 0, 0, 23, 218, 60, 23, 219, 29, 255, 24, 220, 61, 7, 33, 5, 128, 16, 35, 64, 5, 2, 10, 24, 69, 60, 24, 71, 60, 23, 73, 29, 16, 3, 59, 66, 29, 8, 43, 27, 61, 38, 24, 66, 59, 66, 29, 8, 42, 23, 73, 29, 8, 5, 10, 24, 71, 59, 71, 59, 71, 44, 3, 59, 69, 29, 8, 43, 27, 29, 128, 37, 24, 71, 59
-table library_5 = 71, 61, 32, 5, 24, 69, 59, 69, 59, 69, 44, 3, 59, 66, 29, 8, 43, 27, 29, 128, 37, 24, 69, 59, 69, 59, 64, 44, 3, 59, 69, 59, 64, 38, 24, 71, 59, 71, 61, 44, 5, 5, 24, 66, 59, 66, 59, 66, 44, 23, 73, 73, 61, 45, 11, 73, 60, 35, 3, 68, 60, 36, 12, 59, 71, 5, 12, 59, 69, 5, 100, 16, 36, 64, 3, 2, 5, 23, 68, 60, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 24, 64, 60, 59, 64, 45, 23, 68, 61, 5, 3, 59, 66, 29, 8, 43, 27, 29, 128, 37, 24, 66, 60, 59, 66, 45, 23, 68, 61, 68, 45, 5, 24, 64, 53, 35, 59, 64, 55, 59, 66, 55, 61, 54, 57, 29, 4, 42, 53, 35, 59, 64, 55, 59, 66, 55, 60, 54, 57, 29, 8, 43, 29, 4, 43, 27, 44, 3, 68, 60, 36, 12, 60, 59, 64, 45, 5, 12, 59, 64, 5, 151, 16, 37, 64, 3, 2, 6, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 24, 64, 60, 59, 64, 45, 5, 3, 59, 66, 29, 8, 43, 27, 29, 128, 37, 24, 66, 60, 59, 66, 45, 5, 3, 59, 64, 30, 0, 32, 39, 22, 59, 66, 30, 0
-table library_6 = 32, 39, 12, 61, 5, 24, 68, 53, 35, 59, 64, 55, 59, 64, 55, 61, 54, 57, 53, 35, 59, 66, 55, 59, 66, 55, 61, 54, 57, 44, 24, 64, 53, 35, 59, 64, 55, 59, 64, 55, 60, 54, 57, 24, 66, 53, 35, 59, 66, 55, 59, 66, 55, 60, 54, 57, 24, 64, 59, 64, 59, 66, 44, 3, 59, 64, 59, 66, 38, 24, 68, 59, 68, 61, 44, 5, 3, 59, 68, 30, 0, 4, 35, 21, 59, 64, 60, 36, 12, 61, 5, 12, 59, 68, 30, 0, 4, 39, 5, 60, 16, 38, 64, 3, 2, 6, 6, 59, 66, 30, 255, 127, 39, 5, 24, 68, 61, 6, 59, 66, 60, 36, 3, 66, 61, 34, 60, 36, 24, 68, 59, 68, 59, 64, 31, 24, 255, 5, 24, 64, 59, 64, 59, 64, 31, 24, 255, 24, 66, 59, 66, 61, 31, 27, 255, 5, 12, 59, 68, 5, 37, 16, 39, 64, 1, 2, 2, 24, 220, 53, 35, 59, 220, 55, 30, 85, 98, 55, 60, 54, 57, 30, 25, 54, 44, 12, 53, 35, 59, 220, 55, 59, 64, 55, 61, 54, 57, 5, 29, 16, 40, 64, 1, 0, 1, 7, 22, 29, 5, 54, 56, 7, 21, 60, 54, 56, 7, 22, 64, 54, 56, 7, 21, 29
-table library_7 = 9, 54, 56, 5, 17, 16, 41, 64, 0, 0, 0, 7, 40, 29, 13, 54, 7, 40, 29, 10, 54, 5, 135, 16, 42, 64, 3, 0, 7, 24, 67, 30, 16, 39, 23, 69, 29, 5, 6, 66, 29, 5, 39, 7, 40, 29, 32, 54, 23, 66, 66, 61, 45, 5, 6, 69, 60, 36, 23, 70, 29, 48, 6, 59, 64, 59, 67, 37, 23, 70, 70, 61, 44, 24, 64, 59, 64, 59, 67, 45, 5, 3, 70, 29, 48, 36, 22, 69, 61, 35, 23, 66, 29, 255, 5, 3, 66, 29, 255, 35, 7, 40, 70, 54, 4, 8, 3, 66, 69, 37, 7, 40, 29, 32, 54, 5, 23, 69, 69, 61, 45, 3, 69, 29, 4, 35, 24, 67, 30, 232, 3, 4, 8, 3, 69, 63, 35, 24, 67, 29, 100, 4, 8, 3, 69, 62, 35, 24, 67, 29, 10, 4, 24, 67, 61, 5, 5, 5, 92, 16, 43, 64, 3, 0, 6, 3, 59, 64, 29, 8, 43, 27, 29, 128, 38, 7, 42, 59, 64, 55, 66, 54, 12, 5, 24, 64, 60, 59, 64, 45, 23, 67, 62, 24, 68, 29, 10, 6, 67, 29, 6, 38, 21, 59, 64, 59, 68, 37, 23, 67, 67, 61, 44, 24, 68, 59, 68, 29, 10, 31, 24, 255, 5, 6
-table library_8 = 66, 67, 39, 7, 40, 29, 32, 54, 23, 66, 66, 61, 45, 5, 7, 40, 29, 45, 54, 7, 42, 59, 64, 55, 60, 54, 5, 55, 16, 44, 64, 2, 0, 2, 7, 40, 61, 54, 6, 64, 60, 36, 7, 22, 29, 10, 54, 56, 7, 21, 29, 9, 54, 56, 23, 64, 64, 61, 45, 5, 6, 65, 60, 36, 7, 22, 29, 9, 54, 56, 7, 21, 29, 9, 54, 56, 23, 65, 65, 61, 45, 5, 5, 51, 16, 45, 64, 4, 0, 5, 23, 67, 67, 59, 64, 29, 8, 43, 27, 44, 23, 68, 64, 6, 66, 60, 36, 7, 40, 68, 51, 67, 54, 23, 68, 68, 61, 44, 3, 68, 60, 35, 23, 67, 67, 61, 44, 5, 23, 66, 66, 61, 45, 5, 5, 57, 16, 46, 64, 4, 0, 5, 6, 66, 60, 36, 23, 68, 60, 10, 25, 67, 2, 68, 1, 64, 23, 68, 68, 61, 44, 25, 67, 2, 68, 1, 59, 64, 29, 8, 43, 27, 23, 68, 68, 61, 44, 11, 68, 60, 35, 23, 67, 67, 61, 44, 23, 66, 66, 61, 45, 5, 5, 28, 16, 47, 64, 1, 0, 1, 25, 223, 2, 222, 1, 64, 23, 222, 222, 61, 44, 3, 222, 60, 35, 23, 223, 223, 61, 44, 5, 5, 28, 16
-table library_9 = 48, 64, 0, 0, 0, 7, 33, 6, 53, 21, 29, 4, 54, 56, 62, 36, 5, 23, 219, 53, 22, 60, 54, 56, 7, 33, 5, 26, 16, 49, 64, 0, 0, 0, 7, 22, 61, 54, 56, 7, 21, 60, 54, 56, 3, 53, 23, 56, 60, 36, 7, 48, 5, 5, 18, 16, 50, 64, 0, 1, 1, 7, 49, 23, 64, 219, 23, 219, 29, 255, 12, 64, 5, 26, 16, 51, 64, 0, 1, 1, 7, 49, 3, 219, 29, 255, 35, 7, 48, 5, 23, 64, 219, 23, 219, 29, 255, 12, 64, 5, 69, 16, 52, 64, 1, 0, 3, 7, 22, 61, 54, 56, 7, 21, 60, 54, 56, 6, 59, 64, 60, 36, 23, 66, 61, 8, 3, 66, 29, 60, 40, 8, 23, 66, 66, 61, 45, 8, 10, 8, 23, 66, 66, 61, 44, 11, 66, 29, 60, 35, 8, 5, 3, 53, 23, 56, 60, 36, 7, 49, 12, 5, 24, 64, 59, 64, 61, 45, 5, 5, 42, 16, 53, 64, 3, 2, 3, 6, 66, 29, 9, 39, 22, 59, 64, 30, 153, 25, 39, 22, 59, 64, 30, 153, 25, 35, 21, 66, 29, 5, 39, 5, 12, 59, 64, 29, 10, 31, 24, 255, 66, 44, 5, 99, 16, 54, 64, 1, 2, 5, 24, 65, 60, 23
-table library_10 = 67, 60, 23, 68, 53, 51, 56, 3, 64, 60, 36, 21, 68, 29, 11, 35, 23, 67, 61, 7, 40, 29, 45, 54, 23, 68, 53, 51, 56, 5, 6, 68, 29, 81, 36, 24, 65, 53, 53, 59, 65, 55, 68, 54, 57, 7, 40, 29, 48, 68, 44, 54, 23, 68, 53, 51, 56, 5, 7, 41, 3, 64, 60, 36, 6, 59, 65, 30, 255, 127, 67, 44, 39, 5, 3, 67, 60, 36, 12, 60, 59, 65, 45, 5, 5, 12, 59, 65, 5, 78, 16, 55, 64, 4, 0, 5, 23, 222, 64, 23, 223, 67, 59, 64, 29, 8, 43, 27, 44, 23, 68, 53, 51, 56, 6, 68, 29, 81, 36, 3, 66, 60, 36, 23, 68, 53, 73, 68, 54, 56, 7, 40, 68, 54, 7, 47, 68, 54, 23, 66, 66, 61, 45, 5, 23, 68, 53, 51, 56, 5, 6, 66, 60, 36, 7, 47, 29, 32, 54, 23, 66, 66, 61, 45, 5, 7, 41, 5, 26, 16, 56, 64, 1, 2, 2, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 12, 60, 59, 64, 45, 5, 12, 59, 64, 5, 42, 16, 57, 64, 0, 1, 1, 3, 216, 60, 35, 12, 29, 32, 5, 23, 64, 222, 51, 223, 23, 216, 216, 61, 45, 23, 222, 222, 61
-table library_11 = 44, 3, 222, 60, 35, 23, 223, 223, 61, 44, 5, 12, 64, 5, 26, 16, 58, 64, 4, 0, 4, 23, 223, 67, 59, 64, 29, 8, 43, 27, 44, 23, 222, 64, 23, 216, 66, 23, 217, 61, 5, 17, 16, 59, 64, 1, 0, 1, 3, 53, 57, 56, 64, 36, 23, 217, 60, 5, 5, 51, 16, 60, 64, 4, 0, 5, 23, 67, 67, 59, 64, 29, 8, 43, 27, 44, 23, 68, 64, 6, 66, 60, 36, 7, 59, 68, 51, 67, 54, 23, 68, 68, 61, 44, 3, 68, 60, 35, 23, 67, 67, 61, 44, 5, 23, 66, 66, 61, 45, 5, 5, 19, 16, 61, 64, 0, 1, 0, 6, 216, 60, 36, 7, 59, 29, 32, 54, 5, 12, 217, 5, 118, 16, 62, 64, 4, 2, 8, 24, 68, 60, 23, 70, 60, 23, 71, 60, 7, 58, 59, 64, 55, 66, 54, 67, 54, 10, 23, 71, 53, 57, 56, 6, 71, 29, 32, 35, 21, 216, 60, 35, 5, 11, 71, 29, 32, 36, 3, 71, 29, 45, 35, 23, 70, 61, 23, 71, 53, 57, 56, 5, 10, 24, 68, 53, 53, 59, 68, 55, 71, 29, 48, 45, 54, 57, 23, 71, 53, 57, 56, 11, 71, 29, 32, 35, 6, 216, 60, 36, 6, 53, 57, 56, 29
-table library_12 = 32, 36, 5, 5, 3, 70, 60, 36, 6, 59, 68, 30, 0, 128, 39, 5, 12, 60, 59, 68, 45, 5, 12, 59, 68, 5, 145, 16, 63, 64, 7, 0, 9, 3, 70, 60, 36, 23, 70, 59, 68, 29, 8, 43, 27, 29, 128, 37, 3, 70, 60, 36, 24, 68, 60, 59, 68, 45, 5, 5, 24, 64, 59, 64, 66, 44, 23, 71, 29, 48, 6, 71, 29, 32, 36, 22, 66, 60, 36, 6, 71, 29, 32, 36, 21, 66, 60, 35, 5, 3, 71, 29, 48, 35, 23, 71, 71, 59, 68, 29, 10, 31, 25, 1, 27, 44, 24, 68, 59, 68, 29, 10, 31, 25, 0, 5, 24, 64, 59, 64, 61, 45, 23, 66, 66, 61, 45, 23, 72, 67, 59, 64, 29, 8, 43, 27, 44, 25, 72, 2, 64, 1, 71, 23, 71, 29, 32, 3, 59, 68, 60, 36, 23, 71, 29, 48, 4, 8, 3, 70, 60, 36, 23, 71, 29, 45, 23, 70, 60, 5, 5, 5
+table library_1 = 97, 16, 24, 64, 3, 2, 8, 24, 68, 60, 23, 70, 29, 16, 23, 71, 59, 66, 29, 8, 43, 27, 3, 71, 60, 35, 23, 71, 66, 23, 70, 29, 8, 3, 71, 29, 16, 38, 23, 71, 71, 29, 4, 42, 23, 70, 29, 4, 5, 5, 10, 24, 68, 59, 68, 59, 68, 44, 3, 71, 29, 128, 37, 24, 68, 59, 68, 59, 64, 44, 5, 23, 71, 71, 71, 44, 23, 70, 70, 61, 45, 3, 70, 29, 8, 35, 23, 71, 66, 5, 11, 70, 60, 35, 12, 59, 68, 5, 137, 16, 25, 64, 5, 2, 8, 24, 69, 60, 23, 71, 29, 16, 6, 59, 66, 60, 35, 5, 3, 59, 64, 29, 8, 43, 27, 61, 38, 24, 64, 59, 64, 29, 8, 42, 23, 71, 29, 8, 5, 3, 59, 64, 29, 8, 43, 27, 29, 16, 38, 24, 64, 59, 64, 29, 4, 42, 23, 71, 71, 29, 4, 45, 5, 6, 71, 60, 36, 24, 69, 59, 69, 59, 69, 44, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 24, 69, 59, 69, 61, 44, 5, 24, 64, 59, 64, 59, 64, 44, 3, 59, 69, 59, 66, 37, 24, 69, 59, 69, 59, 66, 45, 24, 64, 59, 64, 61, 44, 5, 23, 71, 71, 61, 45, 5
+table library_2 = 3, 68, 60, 36, 12, 59, 69, 5, 12, 59, 64, 5, 34, 16, 26, 64, 3, 2, 4, 6, 59, 66, 60, 36, 21, 59, 64, 60, 36, 24, 64, 59, 64, 59, 64, 44, 24, 66, 59, 66, 61, 45, 5, 12, 59, 64, 5, 93, 16, 27, 64, 3, 2, 6, 23, 68, 66, 3, 59, 66, 29, 15, 39, 12, 60, 5, 6, 68, 63, 39, 24, 64, 59, 64, 29, 4, 43, 23, 68, 68, 29, 4, 45, 5, 3, 68, 60, 36, 23, 69, 64, 29, 4, 42, 24, 64, 59, 64, 29, 4, 43, 10, 24, 64, 59, 64, 59, 64, 44, 3, 69, 29, 128, 37, 24, 64, 59, 64, 61, 32, 5, 23, 69, 69, 69, 44, 23, 68, 68, 61, 44, 11, 68, 29, 4, 35, 5, 12, 59, 64, 5, 146, 16, 28, 64, 5, 2, 10, 24, 69, 59, 64, 59, 66, 44, 24, 71, 60, 23, 73, 29, 16, 3, 59, 64, 29, 8, 43, 27, 61, 38, 22, 59, 66, 29, 8, 43, 27, 61, 38, 24, 64, 59, 64, 29, 8, 42, 24, 66, 59, 66, 29, 8, 42, 23, 73, 29, 8, 5, 6, 73, 60, 36, 23, 73, 73, 61, 45, 24, 71, 59, 71, 59, 71, 44, 3, 59, 64, 29, 8, 43, 27, 29, 128
+table library_3 = 37, 3, 59, 66, 29, 8, 43, 27, 29, 128, 37, 24, 71, 59, 71, 61, 32, 5, 5, 24, 64, 59, 64, 59, 64, 44, 24, 66, 59, 66, 59, 66, 44, 5, 3, 68, 60, 35, 12, 59, 71, 5, 24, 69, 59, 69, 59, 71, 45, 3, 68, 61, 35, 12, 59, 69, 5, 12, 59, 69, 59, 71, 45, 5, 19, 16, 29, 64, 3, 1, 3, 6, 59, 64, 60, 51, 66, 37, 5, 12, 64, 61, 44, 5, 34, 16, 30, 64, 3, 0, 4, 23, 67, 60, 51, 66, 6, 67, 65, 37, 5, 23, 67, 67, 61, 44, 25, 66, 2, 60, 1, 67, 25, 66, 2, 67, 1, 64, 5, 83, 16, 31, 64, 5, 2, 6, 23, 69, 60, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 24, 64, 60, 59, 64, 45, 23, 69, 61, 5, 3, 59, 66, 29, 8, 43, 27, 29, 128, 37, 24, 66, 60, 59, 66, 45, 3, 68, 60, 35, 23, 69, 61, 69, 45, 5, 5, 24, 64, 53, 25, 59, 64, 55, 59, 66, 55, 68, 54, 57, 3, 69, 60, 36, 12, 60, 59, 64, 45, 5, 12, 59, 64, 5, 46, 16, 32, 64, 3, 2, 4, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 12, 30, 255, 255
+table library_4 = 53, 27, 30, 255, 255, 59, 64, 45, 55, 59, 66, 55, 57, 45, 5, 12, 53, 27, 59, 64, 55, 59, 66, 55, 57, 5, 28, 16, 33, 64, 0, 0, 0, 7, 22, 61, 54, 56, 7, 21, 60, 54, 56, 7, 21, 62, 54, 56, 7, 21, 29, 13, 54, 56, 5, 19, 16, 34, 64, 0, 0, 0, 23, 218, 60, 23, 219, 29, 255, 24, 220, 61, 7, 33, 5, 128, 16, 35, 64, 5, 2, 10, 24, 69, 60, 24, 71, 60, 23, 73, 29, 16, 3, 59, 66, 29, 8, 43, 27, 61, 38, 24, 66, 59, 66, 29, 8, 42, 23, 73, 29, 8, 5, 10, 24, 71, 59, 71, 59, 71, 44, 3, 59, 69, 29, 8, 43, 27, 29, 128, 37, 24, 71, 59, 71, 61, 32, 5, 24, 69, 59, 69, 59, 69, 44, 3, 59, 66, 29, 8, 43, 27, 29, 128, 37, 24, 69, 59, 69, 59, 64, 44, 3, 59, 69, 59, 64, 38, 24, 71, 59, 71, 61, 44, 5, 5, 24, 66, 59, 66, 59, 66, 44, 23, 73, 73, 61, 45, 11, 73, 60, 35, 3, 68, 60, 36, 12, 59, 71, 5, 12, 59, 69, 5, 100, 16, 36, 64, 3, 2, 5, 23, 68, 60, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37
+table library_5 = 24, 64, 60, 59, 64, 45, 23, 68, 61, 5, 3, 59, 66, 29, 8, 43, 27, 29, 128, 37, 24, 66, 60, 59, 66, 45, 23, 68, 61, 68, 45, 5, 24, 64, 53, 35, 59, 64, 55, 59, 66, 55, 61, 54, 57, 29, 4, 42, 53, 35, 59, 64, 55, 59, 66, 55, 60, 54, 57, 29, 8, 43, 29, 4, 43, 27, 44, 3, 68, 60, 36, 12, 60, 59, 64, 45, 5, 12, 59, 64, 5, 151, 16, 37, 64, 3, 2, 6, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 24, 64, 60, 59, 64, 45, 5, 3, 59, 66, 29, 8, 43, 27, 29, 128, 37, 24, 66, 60, 59, 66, 45, 5, 3, 59, 64, 30, 0, 32, 39, 22, 59, 66, 30, 0, 32, 39, 12, 61, 5, 24, 68, 53, 35, 59, 64, 55, 59, 64, 55, 61, 54, 57, 53, 35, 59, 66, 55, 59, 66, 55, 61, 54, 57, 44, 24, 64, 53, 35, 59, 64, 55, 59, 64, 55, 60, 54, 57, 24, 66, 53, 35, 59, 66, 55, 59, 66, 55, 60, 54, 57, 24, 64, 59, 64, 59, 66, 44, 3, 59, 64, 59, 66, 38, 24, 68, 59, 68, 61, 44, 5, 3, 59, 68, 30, 0, 4, 35, 21, 59, 64, 60, 36, 12, 61
+table library_6 = 5, 12, 59, 68, 30, 0, 4, 39, 5, 60, 16, 38, 64, 3, 2, 6, 6, 59, 66, 30, 255, 127, 39, 5, 24, 68, 61, 6, 59, 66, 60, 36, 3, 66, 61, 34, 60, 36, 24, 68, 59, 68, 59, 64, 31, 24, 255, 5, 24, 64, 59, 64, 59, 64, 31, 24, 255, 24, 66, 59, 66, 61, 31, 27, 255, 5, 12, 59, 68, 5, 37, 16, 39, 64, 1, 2, 2, 24, 220, 53, 35, 59, 220, 55, 30, 85, 98, 55, 60, 54, 57, 30, 25, 54, 44, 12, 53, 35, 59, 220, 55, 59, 64, 55, 61, 54, 57, 5, 29, 16, 40, 64, 1, 0, 1, 7, 22, 29, 5, 54, 56, 7, 21, 60, 54, 56, 7, 22, 64, 54, 56, 7, 21, 29, 9, 54, 56, 5, 17, 16, 41, 64, 0, 0, 0, 7, 40, 29, 13, 54, 7, 40, 29, 10, 54, 5, 135, 16, 42, 64, 3, 0, 7, 24, 67, 30, 16, 39, 23, 69, 29, 5, 6, 66, 29, 5, 39, 7, 40, 29, 32, 54, 23, 66, 66, 61, 45, 5, 6, 69, 60, 36, 23, 70, 29, 48, 6, 59, 64, 59, 67, 37, 23, 70, 70, 61, 44, 24, 64, 59, 64, 59, 67, 45, 5, 3, 70, 29, 48, 36, 22, 69, 61, 35
+table library_7 = 23, 66, 29, 255, 5, 3, 66, 29, 255, 35, 7, 40, 70, 54, 4, 8, 3, 66, 69, 37, 7, 40, 29, 32, 54, 5, 23, 69, 69, 61, 45, 3, 69, 29, 4, 35, 24, 67, 30, 232, 3, 4, 8, 3, 69, 63, 35, 24, 67, 29, 100, 4, 8, 3, 69, 62, 35, 24, 67, 29, 10, 4, 24, 67, 61, 5, 5, 5, 92, 16, 43, 64, 3, 0, 6, 3, 59, 64, 29, 8, 43, 27, 29, 128, 38, 7, 42, 59, 64, 55, 66, 54, 12, 5, 24, 64, 60, 59, 64, 45, 23, 67, 62, 24, 68, 29, 10, 6, 67, 29, 6, 38, 21, 59, 64, 59, 68, 37, 23, 67, 67, 61, 44, 24, 68, 59, 68, 29, 10, 31, 24, 255, 5, 6, 66, 67, 39, 7, 40, 29, 32, 54, 23, 66, 66, 61, 45, 5, 7, 40, 29, 45, 54, 7, 42, 59, 64, 55, 60, 54, 5, 55, 16, 44, 64, 2, 0, 2, 7, 40, 61, 54, 6, 64, 60, 36, 7, 22, 29, 10, 54, 56, 7, 21, 29, 9, 54, 56, 23, 64, 64, 61, 45, 5, 6, 65, 60, 36, 7, 22, 29, 9, 54, 56, 7, 21, 29, 9, 54, 56, 23, 65, 65, 61, 45, 5, 5, 51, 16, 45, 64, 4, 0, 5
+table library_8 = 23, 67, 67, 59, 64, 29, 8, 43, 27, 44, 23, 68, 64, 6, 66, 60, 36, 7, 40, 68, 51, 67, 54, 23, 68, 68, 61, 44, 3, 68, 60, 35, 23, 67, 67, 61, 44, 5, 23, 66, 66, 61, 45, 5, 5, 57, 16, 46, 64, 4, 0, 5, 6, 66, 60, 36, 23, 68, 60, 10, 25, 67, 2, 68, 1, 64, 23, 68, 68, 61, 44, 25, 67, 2, 68, 1, 59, 64, 29, 8, 43, 27, 23, 68, 68, 61, 44, 11, 68, 60, 35, 23, 67, 67, 61, 44, 23, 66, 66, 61, 45, 5, 5, 28, 16, 47, 64, 1, 0, 1, 25, 223, 2, 222, 1, 64, 23, 222, 222, 61, 44, 3, 222, 60, 35, 23, 223, 223, 61, 44, 5, 5, 28, 16, 48, 64, 0, 0, 0, 7, 33, 6, 53, 21, 29, 4, 54, 56, 62, 36, 5, 23, 219, 53, 22, 60, 54, 56, 7, 33, 5, 26, 16, 49, 64, 0, 0, 0, 7, 22, 61, 54, 56, 7, 21, 60, 54, 56, 3, 53, 23, 56, 60, 36, 7, 48, 5, 5, 18, 16, 50, 64, 0, 1, 1, 7, 49, 23, 64, 219, 23, 219, 29, 255, 12, 64, 5, 26, 16, 51, 64, 0, 1, 1, 7, 49, 3, 219, 29, 255, 35, 7, 48, 5
+table library_9 = 23, 64, 219, 23, 219, 29, 255, 12, 64, 5, 69, 16, 52, 64, 1, 0, 3, 7, 22, 61, 54, 56, 7, 21, 60, 54, 56, 6, 59, 64, 60, 36, 23, 66, 61, 8, 3, 66, 29, 60, 40, 8, 23, 66, 66, 61, 45, 8, 10, 8, 23, 66, 66, 61, 44, 11, 66, 29, 60, 35, 8, 5, 3, 53, 23, 56, 60, 36, 7, 49, 12, 5, 24, 64, 59, 64, 61, 45, 5, 5, 42, 16, 53, 64, 3, 2, 3, 6, 66, 29, 9, 39, 22, 59, 64, 30, 153, 25, 39, 22, 59, 64, 30, 153, 25, 35, 21, 66, 29, 5, 39, 5, 12, 59, 64, 29, 10, 31, 24, 255, 66, 44, 5, 99, 16, 54, 64, 1, 2, 5, 24, 65, 60, 23, 67, 60, 23, 68, 53, 51, 56, 3, 64, 60, 36, 21, 68, 29, 11, 35, 23, 67, 61, 7, 40, 29, 45, 54, 23, 68, 53, 51, 56, 5, 6, 68, 29, 81, 36, 24, 65, 53, 53, 59, 65, 55, 68, 54, 57, 7, 40, 29, 48, 68, 44, 54, 23, 68, 53, 51, 56, 5, 7, 41, 3, 64, 60, 36, 6, 59, 65, 30, 255, 127, 67, 44, 39, 5, 3, 67, 60, 36, 12, 60, 59, 65, 45, 5, 5, 12, 59, 65, 5, 78
+table library_10 = 16, 55, 64, 4, 0, 5, 23, 222, 64, 23, 223, 67, 59, 64, 29, 8, 43, 27, 44, 23, 68, 53, 51, 56, 6, 68, 29, 81, 36, 3, 66, 60, 36, 23, 68, 53, 73, 68, 54, 56, 7, 40, 68, 54, 7, 47, 68, 54, 23, 66, 66, 61, 45, 5, 23, 68, 53, 51, 56, 5, 6, 66, 60, 36, 7, 47, 29, 32, 54, 23, 66, 66, 61, 45, 5, 7, 41, 5, 26, 16, 56, 64, 1, 2, 2, 3, 59, 64, 29, 8, 43, 27, 29, 128, 37, 12, 60, 59, 64, 45, 5, 12, 59, 64, 5, 42, 16, 57, 64, 0, 1, 1, 3, 216, 60, 35, 12, 29, 32, 5, 23, 64, 222, 51, 223, 23, 216, 216, 61, 45, 23, 222, 222, 61, 44, 3, 222, 60, 35, 23, 223, 223, 61, 44, 5, 12, 64, 5, 26, 16, 58, 64, 4, 0, 4, 23, 223, 67, 59, 64, 29, 8, 43, 27, 44, 23, 222, 64, 23, 216, 66, 23, 217, 61, 5, 17, 16, 59, 64, 1, 0, 1, 3, 53, 57, 56, 64, 36, 23, 217, 60, 5, 5, 51, 16, 60, 64, 4, 0, 5, 23, 67, 67, 59, 64, 29, 8, 43, 27, 44, 23, 68, 64, 6, 66, 60, 36, 7, 59, 68, 51, 67, 54, 23
+table library_11 = 68, 68, 61, 44, 3, 68, 60, 35, 23, 67, 67, 61, 44, 5, 23, 66, 66, 61, 45, 5, 5, 19, 16, 61, 64, 0, 1, 0, 6, 216, 60, 36, 7, 59, 29, 32, 54, 5, 12, 217, 5, 118, 16, 62, 64, 4, 2, 8, 24, 68, 60, 23, 70, 60, 23, 71, 60, 7, 58, 59, 64, 55, 66, 54, 67, 54, 10, 23, 71, 53, 57, 56, 6, 71, 29, 32, 35, 21, 216, 60, 35, 5, 11, 71, 29, 32, 36, 3, 71, 29, 45, 35, 23, 70, 61, 23, 71, 53, 57, 56, 5, 10, 24, 68, 53, 53, 59, 68, 55, 71, 29, 48, 45, 54, 57, 23, 71, 53, 57, 56, 11, 71, 29, 32, 35, 6, 216, 60, 36, 6, 53, 57, 56, 29, 32, 36, 5, 5, 3, 70, 60, 36, 6, 59, 68, 30, 0, 128, 39, 5, 12, 60, 59, 68, 45, 5, 12, 59, 68, 5, 145, 16, 63, 64, 7, 0, 9, 3, 70, 60, 36, 23, 70, 59, 68, 29, 8, 43, 27, 29, 128, 37, 3, 70, 60, 36, 24, 68, 60, 59, 68, 45, 5, 5, 24, 64, 59, 64, 66, 44, 23, 71, 29, 48, 6, 71, 29, 32, 36, 22, 66, 60, 36, 6, 71, 29, 32, 36, 21, 66, 60, 35, 5, 3
+table library_12 = 71, 29, 48, 35, 23, 71, 71, 59, 68, 29, 10, 31, 25, 1, 27, 44, 24, 68, 59, 68, 29, 10, 31, 25, 0, 5, 24, 64, 59, 64, 61, 45, 23, 66, 66, 61, 45, 23, 72, 67, 59, 64, 29, 8, 43, 27, 44, 25, 72, 2, 64, 1, 71, 23, 71, 29, 32, 3, 59, 68, 60, 36, 23, 71, 29, 48, 4, 8, 3, 70, 60, 36, 23, 71, 29, 45, 23, 70, 60, 5, 5, 5
 
 proc in_library(): byte
     if part == 0
@@ -6548,7 +7054,7 @@ proc main()
     restart
 end
 
-// The ninth segment goes over the tokens and records the program.
+// The tenth segment goes over the tokens and records the program.
 segment
 
 table magic = "FAST", 1, 0, 32, 0, 32
@@ -6947,7 +7453,6 @@ proc push(kind: byte, low: byte, high: byte)
     nest[top] = kind
     nest[top + lower] = low
     nest[top + upper] = high
-    nest[top + counts] = 0
     top += 1
 end
 
@@ -7069,10 +7574,19 @@ end
 proc sum_words(op: byte, i: byte, j: byte)
     spill()
     choose(i)
-    add_half(i, upper)
+    half(i, upper)
+    byte old = value
+    if fixed != 0
+        old = 0
+    end
     half(j, upper)
-    plus_or_minus(op)
-    store_high()
+    if fixed == 0 or value != 0 or old != high_cell
+        // It is not there already.
+        add_half(i, upper)
+        half(j, upper)
+        plus_or_minus(op)
+        store_high()
+    end
     add_half(i, lower)
     half(j, lower)
     byte exact = 0
@@ -7580,6 +8094,7 @@ proc open_call(name: byte)
             i += 1
         end
     end
+    nest[top + counts] = 0
     push(k_call, name, slot)
 end
 
@@ -8512,7 +9027,7 @@ proc main()
     rewind_()
     if answer == 177
         // Go behind the compiler and the source on the same cassette, and start.
-        for i = 1 to 9
+        for i = 1 to 10
             skip_program()
         end
         skip_source()

@@ -98,7 +98,7 @@ its own source on the simulated Iskra and reproduces itself byte for byte, on th
 and Verilog models too. It needs the UnHarvard card with 8 KiB of program RAM and 64 KiB of data RAM.
 With FAST Interactive on the card a program goes [from the keyboard to machine
 code](docs/unharvard.md#from-the-keyboard-to-a-program) on one Iskra, if its code fits the
-card. Of the ports only Izluchatel is too large. `long`, `fixed`, `decimal`, records and
+card. All ports do. `long`, `fixed`, `decimal`, records and
 imports are missing.
 
 ## Standard of evidence

@@ -270,8 +270,7 @@ class Route(unittest.TestCase):
                 return tuple(pictures[:both] for pictures in shown)
             return shown
 
-        # This one does not fit the card.
-        self.each(work, [p for p in PORTS if p.name != "izluchatel"])
+        self.each(work, PORTS)
 
 
 if __name__ == "__main__":

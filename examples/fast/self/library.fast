@@ -59,24 +59,6 @@ proc divide(a: word, b: word, remainder: byte): word
         a = a shl 4
         n -= 4
     end
-    if b < 129
-        // The rest is a byte.
-        byte short = 0
-        byte by = b
-        while n != 0
-            short += short
-            if a >= 32768
-                short += 1
-            end
-            a += a
-            if short >= by
-                short -= by
-                a = a or 1
-            end
-            n -= 1
-        end
-        rest = short
-    end
     while n != 0
         rest += rest
         if a >= 32768
@@ -110,11 +92,7 @@ proc right(a: word, n: word): word
     if n > 15
         return 0
     end
-    if k > 7
-        a = a shr 8
-        k -= 8
-    end
-    if k > 3
+    while k > 3
         a = a shr 4
         k -= 4
     end
