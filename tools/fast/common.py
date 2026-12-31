@@ -149,6 +149,13 @@ SAVE = """proc save_A(at: word, size: word)
 end"""
 LOAD = SAVE.replace("save", "load")
 
+HOLD = """proc {}hold(p: page, at: byte, q: page, to: byte)
+    fr_begin()
+    fr_load(p, at)
+    fr_keep(q, to)
+    settle()
+end"""
+
 
 @cache
 def apart(source):
@@ -264,7 +271,8 @@ class Native(Text):
         return super().text(e)
 
     # Fractions. A procedure works out each expression. Its whole parts, which may
-    # read any variable, are parameters.
+    # read any variable, are parameters. So is what stands before a call that could
+    # change its fractions: another procedure keeps the value and gives its place.
 
     def home(self, size):
         """A free place for fractions: the name of a page and the first byte."""
@@ -294,8 +302,14 @@ class Native(Text):
             return page, str(base + 5 * index[1])
         return page, f"{self.use('element')}({base}, {size}, {self.text(index)})"
 
-    def formula(self, e, whole=False):
-        """A call that leaves the value of a fractional expression in F."""
+    def reads(self, e):
+        """Whether a fraction or a text that a procedure may change takes part."""
+        if e[0] == "parse" or e[0] in ("name", "item") and e[1] in self.homes:
+            return True
+        return any(isinstance(x, tuple) and self.reads(x) for x in e[1:])
+
+    def formula(self, e, whole=False, keep=None):
+        """A call that leaves the value of a fractional expression in F, or keeps it."""
         rows, args = [], []
 
         def given(text, kind="word"):
@@ -320,6 +334,11 @@ class Native(Text):
                 )
             return None
 
+        def finish(op):
+            if op in COMPARE:
+                return rows.append(f"fr_compare({COMPARE[op]})")
+            rows.append(f"fr_{FRACTION_OPS[op]}()")
+
         def work(e, depth):
             op, *parts = e
             if op == "paren":
@@ -328,6 +347,17 @@ class Native(Text):
                 return rows.append(f"fr_{place[0][0]}({place[1]})")
             if op in PREC:
                 a, b = parts
+                if contains(b, "call") and self.reads(a):
+                    place = self.home(5)
+                    first = given(self.formula(a, keep=place), "byte")
+                    if later := direct(b):
+                        rows.append(f"fr_load({place[0]}, {first})")
+                        rows.append(f"fr_{later[0][1]}({later[1]})")
+                    else:
+                        work(b, depth)
+                        rows.append("fr_part()")
+                        rows.append(f"fr_load({place[0]}, {first})")
+                    return finish(op)
                 work(a, depth)
                 if place := direct(b):
                     rows.append(f"fr_{place[0][1]}({place[1]})")
@@ -336,9 +366,7 @@ class Native(Text):
                     work(b, depth + 1)
                     rows.append("fr_part()")
                     rows.append(f"fr_load({self.slot(depth)})")
-                if op in COMPARE:
-                    return rows.append(f"fr_compare({COMPARE[op]})")
-                return rows.append(f"fr_{FRACTION_OPS[op]}()")
+                return finish(op)
             if op in ("neg", "not", "abs", *FUNCTIONS):
                 work(parts[0], depth)
                 return rows.append(f"fr_{'negate' if op == 'neg' else op}()")
@@ -356,6 +384,9 @@ class Native(Text):
         body = ["fr_begin()", *rows]
         if whole:
             body += ["word n = fr_whole()", "settle()", "return n"]
+        elif keep:
+            page, at = keep
+            body += [f"fr_keep({page}, {at})", "settle()", f"return {at}"]
         else:
             body.append("settle()")
         params = ", ".join(f"p{i}: {kind}" for i, (kind, _) in enumerate(args, 1))
@@ -363,7 +394,9 @@ class Native(Text):
         name = self.formulas.setdefault(
             key, f"{self.mark}formula{len(self.formulas) + 1}"
         )
-        head = f"proc {name}({params})" + (": word" if whole else "")
+        head = f"proc {name}({params})" + (
+            ": word" if whole else ": byte" if keep else ""
+        )
         self.helper(name, "\n".join([head, *body, "end"]))
         return f"{name}({', '.join(text for _, text in args)})"
 
@@ -454,17 +487,18 @@ class Native(Text):
 
     def do_update(self, op, target, e):
         if target[1] in self.homes:
-            page, at = self.fixed(target)
+            page, at = place = self.fixed(target)
+            if contains(e, "call"):
+                # The value may change it.
+                place = self.home(5)
+                held = self.helper(self.mark + "hold", HOLD.format(self.mark))
+                self.add(f"{held}({page}, {at}, {place[0]}, {place[1]})")
             self.add(self.formula(e[1]))
             self.call("fr_part")
-            self.call("fr_load", page, at)
+            self.call("fr_load", *place)
             self.call("fr_" + FRACTION_OPS[op])
             self.call("settle")
             return self.call("fr_keep", page, at)
-        if target[0] == "item" and any(
-            contains(target[2], op) for op in ("random", "device")
-        ):
-            raise ValueError("an index in an update that changes when it is read")
         self.add(f"{self.text(target)} {PLAIN.get(op, op)}= {self.text(e)}")
 
     def do_declare(self, symbol, e, depth):
@@ -554,7 +588,7 @@ class Native(Text):
         if not width or width[0] == "number":
             return self.call("show_fraction", 255, width[1] & 255 if width else 0)
         slot, size, places = (
-            self.slot("shown"),
+            self.slot(("shown", self.line if contains(width, "call") else 0)),
             self.fresh_name("size"),
             self.fresh_name("places"),
         )

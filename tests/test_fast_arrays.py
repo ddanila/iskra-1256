@@ -99,9 +99,9 @@ proc main(i: byte): word
     b[i] = 9
     a[b[i]] = next()
     a[byte(next() / 1000)] = next()
-    return a[9] + a[3] + a[b[i]]
+    return a[9] + a[2] + a[b[i]]
 end""",
-            4000,
+            5000,
             [3],
         )
 

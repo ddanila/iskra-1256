@@ -16,6 +16,13 @@ proc ffetch(at_: byte, page_: byte): byte
     return at_
 end
 
+// The same before a value that may change that fraction, which waits then.
+proc fhold(at_: byte, page_: byte): byte
+    fload_(at_, page_)
+    fpush()
+    return at_
+end
+
 // Show a value that had to wait for its width.
 proc fshow(width: byte, decimals: byte)
     fpop()

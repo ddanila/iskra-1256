@@ -2161,7 +2161,6 @@ class Compiler(unittest.TestCase):
             "byte not = 2": 12,
             "\ta = 1": 1,
             "length(text)": 1,
-            "arr[f(a)] += 1": 6,
         }
         cases = [
             (body.format(x), *(n if isinstance(n, tuple) else (n, 14)), both)

@@ -76,6 +76,11 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
   (`== != < > <= >=`), `shl shr`, `+ -`, `* / mod`, `^`, then
   unary `not` or minus. Operators within a group associate left. `and`, `or` and `xor` are
   bitwise and evaluate both sides. `not` gives 1 for zero and 0 for anything else.
+* Everything is worked out from left to right, which matters if a procedure changes a
+  variable that the same statement reads. In `x + f(2)` the value of `x` is the one before
+  the call. In `t[i] = f(2)` the index comes first and then the value, and `t[f(1)] += 2`
+  calls `f` once. Both compilers and FAST Interactive keep to that, and
+  [random programs](../tests/test_fast_order.py) compare them.
 * Close `if`, `while`, `for` and `proc` with `end`. Close `repeat` with
   `until condition`. `for i = 1 to 20` includes 20. Write `downto` to count down in a
   native program. Bounds are evaluated on entry.

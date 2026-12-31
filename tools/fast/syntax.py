@@ -360,8 +360,10 @@ def parse(source):
                 else:
                     rhs = expr(rhs)
                     if op:
-                        # The right side is an expression of its own.
-                        own = ("own", rhs) if isinstance(rhs, tuple) else rhs
+                        # The right side is an expression of its own. This also tells
+                        # an update from a sum that names the element itself.
+                        marked = isinstance(rhs, tuple) or isinstance(lhs, tuple)
+                        own = ("own", rhs) if marked else rhs
                         rhs = op, lhs, own
                     item = ("set", lhs, rhs)
             else:

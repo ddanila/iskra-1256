@@ -47,6 +47,8 @@ byte and_waits = 0
 // may change F
 byte change = 0
 byte dirty = 0
+// 1 if one calls a procedure of the program
+byte disturbs = 0
 // 1 behind the first function of the program
 byte functions = 0
 // The place of a fraction, its page and how many there are
@@ -197,7 +199,7 @@ proc merge(a: byte, b: byte): byte
     return a
 end
 
-// Go behind the end of a bracket whose first token has been read.
+// Go behind the end of a bracket whose first token has been read, or of the line.
 proc skip_bracket()
     byte depth = 1
     repeat
@@ -209,6 +211,11 @@ proc skip_bracket()
         else if token < t_variables
             if token == t_open or token >= s_real and token <= s_function
                 dirty = 1
+                // The number of the procedure follows.
+                byte called_ = lp[li]
+                if token == t_open and called_ >= first_own and called_ < t_arrays
+                    disturbs = 1
+                end
             end
             if token == t_open or token == s_index or token == s_part or token == s_convert or token == s_fractions
                 depth += 1
@@ -217,7 +224,7 @@ proc skip_bracket()
             end
             pass_over(extent(token))
         end
-    until depth == 0
+    until depth == 0 or token == t_line
 end
 
 // Is it an operator here? These take values of any type, but only ABS takes a fraction.
@@ -1030,22 +1037,28 @@ proc go_place()
     next()
 end
 
-// With += and the like the next segment loads the fraction after the value. If that can go to G,
-// the fraction is a left operand like any other one.
+// With += and the like the next segment loads the fraction after the value. If that can go to G
+// or may change the fraction, this is a left operand like any other one.
 proc set_fraction()
     out2(s_keep, k_fraction)
     out2(place, place_page)
     byte op = sign()
     if op != 0
+        disturbs = 0
         if fraction_token(t) != 0
-            if simple(1) != 0
-                out(0)
-                tell(k_fraction)
-                out2(s_fraction, place)
-                out(place_page)
-                go_with(op, k_fraction)
-                return
-            end
+            disturbs = simple(1)
+        end
+        if disturbs == 0
+            look_here()
+            skip_bracket()
+        end
+        if disturbs != 0
+            out(0)
+            tell(k_fraction)
+            out2(s_fraction, place)
+            out(place_page)
+            go_with(op, k_fraction)
+            return
         end
     end
     out(op)
@@ -1077,7 +1090,13 @@ proc set_part_of()
     byte first = dirty
     out2(s_place, k_fraction)
     out2(place, place_page)
-    out2(elements, op)
+    disturbs = 0
+    if op != 0
+        // The last look goes on behind the operator.
+        skip_bracket()
+    end
+    out2(elements, disturbs)
+    out(op)
     page length_page = tp
     byte length_at = ti
     out(0)

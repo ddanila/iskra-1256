@@ -65,6 +65,10 @@ byte space = 1
 byte arrays = t_arrays
 byte tables = t_tables
 byte inside = 0
+// Where the index of an element begins that gets a value, and its length
+page index_p = 0
+byte index_i = 0
+byte index_size = 0
 // The first ones are those of the library.
 byte parameters = own_parameter
 // The lowest number that a procedure of the program can have
@@ -498,13 +502,13 @@ proc place_of(name: byte): byte
     return name
 end
 
-proc element(name: byte, type_: byte)
+proc element(place_: byte, type_: byte)
     byte new_kind = type_ and 17
     if type_ == 4
         out(t_whole)
     end
     prefix(new_kind)
-    out2(t_index + (new_kind and 1), place_of(name))
+    out2(t_index + (new_kind and 1), place_)
     push_kind(new_kind)
     last = 0
 end
@@ -723,7 +727,7 @@ proc go()
                 if stack[cn + row_bracket] == t_store
                     return
                 end
-                element(name, type_)
+                element(place_of(name), type_)
             else if op == t_open
                 begin_call(t)
                 next()
@@ -852,6 +856,36 @@ proc tell()
     end_library()
 end
 
+// Write the index again.
+proc again()
+    while index_size != 0
+        out(index_p[index_i])
+        index_i += 1
+        if index_i == 0
+            index_p += 1
+        end
+        index_size -= 1
+    end
+end
+
+// A new variable without a name. The result is its cell.
+proc hidden(wide: byte): byte
+    byte place_ = cell
+    cell += 1 + wide
+    if cell > v_library
+        fail(13)
+    end
+    return place_
+end
+
+// The next segment replaces the last token by the length of the index, which follows.
+proc begin_store(place_: byte, type_: byte)
+    out2(t_store + (type_ and 1), place_)
+    out(type_ == 4)
+    index_p = tp
+    index_i = ti
+end
+
 // The index stands in the tokens before the value, and before it its length.
 proc set_element()
     if t == s_part
@@ -868,67 +902,64 @@ proc set_element()
     if name >= t_arrays
         type_ = kinds[name]
     end
+    byte place_ = place_of(name)
     page first_p = tp
     byte first_i = ti
-    out2(t_store + (type_ and 1), place_of(name))
-    // The next segment replaces this by the length of the index.
-    if type_ == 4
-        out(1)
-    else
-        out(0)
-    end
-    page start_p = tp
-    byte start_i = ti
+    begin_store(place_, type_)
     begin()
     begin_index(name)
     stack[row_bracket] = t_store
     go()
-    byte extent = ti - start_i
+    index_size = ti - index_i
     out(t_line)
-    if tp != start_p and ti > start_i or extent == 255
+    if tp != index_p and ti > index_i or index_size == 255
         fail(2)
+    end
+    if t == s_comma
+        // The index and the page wait in variables until the value is known.
+        t = t_line
+        byte longer = type_ == 4
+        byte at_ = hidden(longer)
+        tp = first_p
+        ti = first_i
+        out2(t_set + longer, at_)
+        again()
+        out2(t_line, t_joined)
+        if name < t_arrays
+            byte page_ = hidden(0)
+            out2(t_set, page_)
+            out(place_)
+            out2(t_line, t_joined)
+            place_ = page_
+        end
+        begin_store(place_, type_)
+        index_size = 1
+        if longer != 0
+            out(t_wide)
+            index_size = 2
+        end
+        out2(at_, t_line)
     end
     wanted(t_line)
     byte op = sign()
     if op == 0 and t == t_text and (type_ and 1) == 0
-        // It is a call that finds the place, and then one for each character. T_WHOLE has no
-        // meaning there and only fills the place.
+        // It is a call that finds the place, and then one for each character.
         next()
-        page end_p = tp
-        byte end_i = ti
         tp = first_p
         ti = first_i
         out2(t_open, p_first)
-        out(t_whole)
-        tp = end_p
-        ti = end_i - 1
-        if ti == 255
-            tp -= 1
-        end
+        again()
         out2(t_wide_arg, t_digits)
-        out2(t_argument, place_of(name))
+        out2(t_argument, place_)
         out2(t_argument, t_plain_call)
         out(t_joined)
         letters(p_store)
         return
     end
-    if op == 0
-        begin()
-    else
-        // The Python compiler would work the index out twice.
-        if calls != 0
-            fail(6)
-        end
-        begin()
-        while extent != 0
-            out(start_p[start_i])
-            start_i += 1
-            if start_i == 0
-                start_p += 1
-            end
-            extent -= 1
-        end
-        element(name, type_)
+    begin()
+    if op != 0
+        again()
+        element(place_, type_)
     end
     right_side(op, type_ and 17)
 end
@@ -936,13 +967,9 @@ end
 // Declarations
 
 proc declare(type_: byte)
-    places[variable_] = cell
+    places[variable_] = hidden(type_ and 1)
     types[variable_] = type_
     variable_ += 1
-    cell += 1 + (type_ and 1)
-    if cell > v_library
-        fail(13)
-    end
 end
 
 proc new_variable()

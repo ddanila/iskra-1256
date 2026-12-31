@@ -405,8 +405,8 @@ def callers_first(calls):
 
 # What the tokens of a program with fractions call, in the order of their numbers. VALUES
 # knows some of them by their neighbours.
-FRACTIONS = """fbegin fload fload_ fsecond fsecond_ fkeep fkeep_ fpush fback ffetch fvalue fother ffrom
-fcut fcompare fshow show_fraction finput read_fraction fwrite element settle fr_part
+FRACTIONS = """fbegin fload fload_ fsecond fsecond_ fkeep fkeep_ fpush fback ffetch fhold fvalue fother
+ffrom fcut fcompare fshow show_fraction finput read_fraction fwrite element settle fr_part
 fr_negate fr_abs fr_not fr_or fr_and fr_add fr_sub fr_mul fr_div fr_pow fr_sqrt fr_ln fr_exp
 fr_sin fr_cos fr_tan fr_atan fr_tenths""".split()
 # What the tokens of a program with LONG, FIXED or DECIMAL call. They have the same numbers,

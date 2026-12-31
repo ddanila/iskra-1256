@@ -66,6 +66,11 @@ byte filed = 0
 byte conditional = 0
 // The sign of an assignment is read.
 byte updating = 0
+// What an expression does that matters to its neighbours: with 1 it only reads what a
+// procedure may change, with 2 it calls the library and with 3 a procedure.
+byte does = 0
+// 1 until the name of an element that gets a value has been read
+byte placing = 0
 // The token for the next call
 byte opening = t_open
 // The next variable, and the first one that is not global.
@@ -759,6 +764,13 @@ proc name_(): byte
         kind = procs
     end
     if name >= t_variables
+        if placing != 0
+            placing = 0
+            // Only the page of a variable can change.
+            does = name < local
+        else if name < local or c == 91
+            does += does == 0
+        end
         if c == 91
             advance()
             out2(s_index, name)
@@ -795,6 +807,7 @@ proc name_(): byte
         wanted(40)
         next_word()
         wanted(41)
+        does += does == 0
         out2(s_length, found)
         return 1
     end
@@ -832,6 +845,11 @@ proc name_(): byte
         fail(1)
     else
         name -= t_io - p_io
+    end
+    if name >= p_own
+        does = 3
+    else if does != 3 and byte(name - p_abs) > p_isqrt - p_abs
+        does = 2
     end
     wanted(40)
     out2(opening, name)
@@ -1031,8 +1049,9 @@ proc condition()
     conditional = 0
 end
 
-// Write the sign of an assignment, or nothing for = alone, and the value.
-proc assignment()
+// Write the sign of an assignment, or nothing for = alone, and the value. The result is that
+// sign or 0.
+proc assignment(): byte
     byte op = 0
     skip()
     if c != 61
@@ -1051,14 +1070,30 @@ proc assignment()
         out(op)
     end
     expression(0)
+    return op
 end
 
-// The place of an element ends with a line of its own.
+// The place of an element ends with a line of its own. Everything is worked out from left to
+// right, but WRITER takes the index after the value. S_COMMA in place of the line tells TYPER
+// that this would matter, or that a second look at the index would.
 proc set_element()
     out(first(4))
+    placing = 1
     expression(1)
+    byte before = does
+    page line_p = tp
+    byte line_i = ti
     out(t_line)
-    assignment()
+    does = 0
+    byte twice = assignment()
+    if placing != 0
+        // Fractions have ways of their own.
+        placing = 0
+        return
+    end
+    if before >= 2 and does + twice != 0 or before != 0 and does == 3
+        line_p[line_i] = s_comma
+    end
 end
 
 // Declarations

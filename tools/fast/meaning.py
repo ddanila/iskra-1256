@@ -8,6 +8,9 @@ and the greatest value that each part can have.
 
 An operand or a place that is LONG, FIXED or DECIMAL makes every step of the expression one
 of that type.
+
+A statement is worked out from left to right. The compiler takes the index of an assignment
+after the value, so an index that a call could change before that waits in a variable.
 """
 
 from typing import NamedTuple
@@ -27,6 +30,8 @@ RANGE = {
 WIDE = ("long", "fixed", "decimal")
 SIGNED = ("sbyte", "integer")
 SMALL = ("bool", "byte", "page")
+# These remember what they did last.
+DRAWING = ("random", "device", "io", "xchg", "poll")
 STEPS = ("+", "-", "*", "/", "mod", "and", "or", "xor", "shl", "shr", "neg", "own")
 COMPARISONS = ("=", "<>", "<", ">", "<=", ">=")
 # The low byte of the result depends on nothing but the low bytes of the operands.
@@ -39,6 +44,23 @@ ORDER = {
     "<=": lambda a, b: a <= b,
     ">=": lambda a, b: a >= b,
 }
+
+
+# What an expression does that matters to its neighbours: it reads something that a
+# procedure can change, it calls what remembers its last call, or it calls a procedure.
+READS, DRAWS, CALLS = 1, 2, 4
+
+
+def disturbed(first, second):
+    """Whether two expressions with these facts give something else the other way round."""
+    return bool(
+        first & CALLS
+        and second
+        or second & CALLS
+        and first
+        or first & DRAWS
+        and second & DRAWS
+    )
 
 
 class Name(NamedTuple):
@@ -660,7 +682,84 @@ class Meaning:
     # Statements
 
     def block(self, body):
-        return [(line, self.statement(line, s)) for line, s in body]
+        rows = []
+        for line, s in body:
+            self.line = line
+            if s[0] == "set" and isinstance(s[1], tuple):
+                before, s = self.in_order(*s[1:])
+                rows += [(line, x) for x in before]
+            rows.append((line, self.statement(line, s)))
+        return rows
+
+    def facts(self, e):
+        """What matters about the order of an expression and its neighbours."""
+        if isinstance(e, str):
+            name = self.look(e)
+            fixed = name.number is not None or name.kind in (*TABLES, "array")
+            return 0 if fixed or e in self.own and name.kind != "string" else READS
+        if not isinstance(e, tuple) or e[0] == "fraction":
+            return 0
+        op, *parts = e
+        found = 0
+        if op == "index":
+            found = 0 if self.look(parts.pop(0)).kind in TABLES else READS
+        elif op == "call":
+            name = parts.pop(0)
+            if name in self.procs and name[0] != "_":
+                found = CALLS
+            elif name in self.procs or name in DRAWING:
+                found = READS | DRAWS
+            elif name == "peek":
+                found = READS
+        for x in parts:
+            found |= self.facts(x)
+        return found
+
+    def in_order(self, target, x):
+        """Let the index of an element wait in a variable if the value could change it.
+
+        The page of a PAGE variable is read behind the index.
+        """
+        _, name, *at = target
+        update = isinstance(x, tuple) and x[1:2] == (target,) and x[2:] and x[2]
+        update = isinstance(update, tuple) and update[0] == "own"
+        value = self.facts(x[2] if update else x)
+        moves = self.look(name).kind == "page" and name not in self.own
+        facts = [self.facts(i) for i in at]
+        index = 0
+        for fact in facts:
+            index |= fact
+        if not (
+            disturbed(index | (READS if moves else 0), value)
+            or update
+            and index & (DRAWS | CALLS)
+        ):
+            return [], ("set", target, x)
+        rows = []
+
+        def keep(kind, e):
+            hidden = f"_at{len(self.hidden)}"
+            self.hidden.append(hidden)
+            self.own.add(hidden)
+            self.names[hidden] = Name(kind)
+            rows.append(("decl", hidden, kind, None, self.into(e, kind)))
+            return hidden
+
+        size = self.look(name).size
+        for n, fact in enumerate(facts):
+            if fact:
+                v = self.value(at[n])
+                small = v.within(0, 255) or size and not isinstance(size, tuple)
+                small = small and not self.checked and size <= 256 or v.within(0, 255)
+                kind = "byte" if small else "integer" if v.kind in SIGNED else "word"
+                e = ("call", "byte", at[n]) if kind == "byte" else at[n]
+                at[n] = keep(kind, e)
+        if moves and value & CALLS:
+            name = keep("page", name)
+        place = "index", name, *at
+        if update:
+            x = x[0], place, x[2]
+        return rows, ("set", place, x)
 
     def statement(self, line, s):
         self.line = line
@@ -761,6 +860,7 @@ class Meaning:
                     counters[x[1]] = kind
                     self.names[x[1]] = Name(kind)
         self.own |= set(counters)
+        self.hidden = []
         self.later = {s[1] for s in declared if s[1] in names}
         return self.block(p.body), [
             ("decl", name, kind, None, None) for name, kind in counters.items()

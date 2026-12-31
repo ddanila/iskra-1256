@@ -397,6 +397,15 @@ expression. The Python compiler does the same, so `random` goes on in the same w
 
 So the last segment finds only bytes and words, and never has to ask about a sign.
 
+### An index that a call could change
+
+`writer` takes the index of an element after its value, which needs no cell for the index.
+That is the wrong [order](fast.md) in `t[n] = f(2)` if `f` changes `n`. `reader` sees both
+sides, so it notes whether one of them calls something and whether the other one reads a
+global variable or an array, or calls something as well. `typer` then puts the index into a
+variable without a name first. With `+=` and the like the same happens to an index with a
+call, as the element is read and written.
+
 ### Numbers known in advance
 
 The same third step looks at an operator whose right side is a number, since a general
@@ -445,13 +454,13 @@ the call of `g` comes between the arguments of `f`. If `g` may lead to `f` again
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 324.6 KB |
-| Segments by the Python compiler | 1,208, 7,843, 7,931, 7,887, 7,882, 3,294, 7,837, 4,107, 4,583, 4,388 and 8,082 bytes |
-| Segments by the Iskra | 1,689, 7,541, 7,603, 7,306, 7,595, 3,419, 7,609, 4,748, 4,990, 4,828 and 7,772 bytes |
+| Source | 327.5 KB |
+| Segments by the Python compiler | 1,208, 8,045, 7,901, 8,008, 8,068, 3,294, 7,837, 4,111, 4,600, 4,388 and 8,082 bytes |
+| Segments by the Iskra | 1,689, 7,750, 7,711, 7,342, 7,648, 3,419, 7,609, 4,748, 5,014, 4,828 and 7,772 bytes |
 | Data RAM written | 65,060 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 294 s of processor time |
-| Zones read and recorded | 1,825 and 270 |
+| From power-on to `OK` | 302 s of processor time |
+| Zones read and recorded | 1,838 and 272 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

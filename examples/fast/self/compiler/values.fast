@@ -42,6 +42,8 @@ byte place = 0
 // The page of a fraction, and the operator before its new value
 byte place_page = 0
 byte change = 0
+// 1 if that element waits already, since the value may change it
+byte held = 0
 byte count = 0
 // The other place in the tokens, if the index of an element comes after its value
 page other_page = 0
@@ -779,6 +781,10 @@ proc end_place()
     out(t_argument)
     if ending == k_fraction
         out2(t_call, t_argument)
+        if held != 0
+            argument(place_page)
+            out2(t_call, t_argument)
+        end
         tn = 0
         begun = 0
         return
@@ -994,6 +1000,7 @@ proc begin_statement()
         if op == s_keep
             // Each step of the value is a statement, so the line may go on on another page.
             direct = 1
+            held = 0
             change = t
             if t != 0 and ending != k_fraction
                 variable(place, ending)
@@ -1003,6 +1010,8 @@ proc begin_statement()
         end
         if ending == k_fraction
             count = t
+            next()
+            held = t
             next()
             change = t
             next()
@@ -1029,7 +1038,7 @@ proc begin_statement()
             out2(t_open, p_fkeep + 1)
             push_bracket(e_place, 0)
             if change != 0
-                out2(t_open, p_ffetch)
+                out2(t_open, p_ffetch + held)
             end
             out2(t_open, p_element)
             argument(place)
@@ -1180,13 +1189,13 @@ proc keep_fraction()
         if cn == 0
             act(p_fr_part)
             reach(p_fload, place, place_page)
-        else
+        else if held == 0
             // This procedure does both.
             end_place_page()
             out(t_argument)
         end
         push_kind(k_fraction)
-        second = 1
+        second = held == 0
         operator(change)
     end
     check()
@@ -1299,7 +1308,7 @@ proc read_line()
                 whole()
             end
         end
-        if op == t_line
+        if op == t_line or op == s_comma and ending == t_store
             if ending == e_later
                 store_later()
             else if ending == s_write
