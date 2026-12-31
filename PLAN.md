@@ -101,6 +101,28 @@ code](docs/unharvard.md#from-the-keyboard-to-a-program) on one Iskra, if its cod
 card. All ports do. A program that takes [procedures in assembly from other
 files](docs/fast.md#native-programs) needs the Python compiler.
 
+## Next for FAST
+
+FAST stays an experiment, so its syntax may still change. Two steps stand above: a [stronger
+chess](#chess-in-machine-code), and [surveys and workbooks on
+paper](#п7-programs-in-fast-interactive). These are ideas in the order to try them:
+
+1. **New programs.** Records, imports and fixed-point numbers have served only examples and
+   tests so far. A new game that uses them would show what is awkward in the language, and
+   whether the steps below are worth their effort.
+2. **An editor on the Iskra.** FAST Interactive writes [one program as a
+   listing](docs/unharvard.md#from-the-keyboard-to-a-program), but not one of [several
+   files](docs/unharvard.md#files-that-a-program-imports). An editor in FAST that reads and
+   writes source tapes would close that gap.
+3. **A smaller compiler.** It is close to its [limits of RAM and program
+   space](docs/unharvard.md#what-it-takes) when it compiles itself, so another feature of the
+   language has to begin with room. Keep that compilation under six minutes.
+4. **Assembly from other files on the Iskra.** The calculator and the chess program need it.
+   It takes an assembler with labels in the compiler, and so the room of the step before.
+
+A [FAST tape on a real drive](docs/open-questions.md) and the [UnHarvard
+card](docs/unharvard.md#decision-before-hardware) wait for a machine.
+
 ## Standard of evidence
 
 - Repeat a result from a cold start and preserve the shortest known input.
