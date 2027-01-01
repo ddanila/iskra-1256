@@ -1,8 +1,8 @@
-# A dungeon on the UnHarvard card
+# A dungeon on the UnHarvard card or in the ROM
 
 [Подземелье](../examples/fast/games/dungeon.fast) is a game in compiled [FAST](fast.md) for an
-Искра-1256 with the [UnHarvard card](unharvard.md) and 12 KiB of data RAM. Six random levels lie
-below each other. You see them from inside, and on the last one a dragon guards the crown.
+Искра-1256 with the [UnHarvard card](unharvard.md) and 12 KiB of data RAM. It also fits into the
+ROM of П7, for a machine without the card. Six random levels lie below each other. You see them from inside, and on the last one a dragon guards the crown.
 Nothing moves until you press a key.
 
 ```text
@@ -57,6 +57,19 @@ characters for the same keys, and each goes on with a game that the other one ha
 | A turn with its two pictures, mean | 0.32 s | 0.44 s |
 | The longest of all | 0.46 s | 0.65 s |
 | Building the six levels | 5.5 s | 10.9 s |
+
+### In the place of П7
+
+```sh
+python3 -m tools.fast build examples/fast/games/dungeon.fast --target rom --kib 16 -o build/fast/dungeon-rom
+```
+
+`build/fast/dungeon-rom.bin` holds 16 KiB for the program ROM. П7 is gone then, and the game
+begins when power comes on. It plays as the one on the card does, character for character and
+just as fast. Only a game that you put off needs a cassette.
+
+All four parts of the program are in the ROM together. One after another they would be a little
+too long for it. They fit because what they have in common is there only once.
 
 ## The view
 

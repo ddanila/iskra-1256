@@ -101,12 +101,13 @@ def metadata(spec, result, rows, starts, modules, positions, frames, links, comp
         frames=frames,
         initial=initial,
         kib=spec.get("kib", 4),
-        done=symbols.get("DONE"),
-        trap=symbols.get("TRAP") if fast else None,
-        sqrtTrap=symbols.get("SQRT_TRAP") if fast and c.sqrt_trap else None,
+        ending=c.ending if fast else "main",
+        done=c.label_at(symbols, "done") if fast else symbols.get("DONE"),
+        trap=c.label_at(symbols, "trap") if fast else None,
+        sqrtTrap=c.label_at(symbols, "sqrt_trap") if fast and c.sqrt_trap else None,
         ram=RAM,
         lines=result["lines"],
     )
     if fast and c.range_trap:
-        debug["rangeTrap"] = symbols["RANGE_TRAP"]
+        debug["rangeTrap"] = c.label_at(symbols, "range_trap")
     return link, debug

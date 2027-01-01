@@ -13,6 +13,7 @@ from tools.fast.dungeon import (
     built,
     finish,
     iskra_cassette,
+    rom,
 )
 
 NUMBER = 7
@@ -33,9 +34,10 @@ class Dungeon(unittest.TestCase):
             with self.subTest(number=number):
                 attempt, keys, shown = finish(number)
                 self.assertTrue(attempt)
-                with Game(self.tapes["iskra"]) as game:
-                    game.press(*keys)
-                    self.assertEqual(game.shown, shown)
+                for machine in (Game(self.tapes["iskra"]), Game(rom=rom())):
+                    with machine as game:
+                        game.press(*keys)
+                        self.assertEqual(game.shown, shown)
 
     def test_time(self):
         """Nobody waits long for a picture, or for the two of a turn."""
@@ -85,7 +87,7 @@ class Dungeon(unittest.TestCase):
             with self.subTest(name), Game(self.tapes[name]) as game:
                 game.press(*keys)
                 game.press(LATER)
-                self.assertIn("drugu`", game.text())
+                self.assertIn("dlq igry", game.text())
                 game.cassette()
                 game.insert(b"")
                 game.press(ENTER)
@@ -98,6 +100,25 @@ class Dungeon(unittest.TestCase):
                     later.insert(self.tapes[other])
                     later.press(ENTER)
                     self.assertEqual(later.text().split("\n")[:LINES], view)
+
+    def test_put_off_in_rom(self):
+        """Without the card only the game itself is on a cassette."""
+        with Game(rom=rom()) as game:
+            game.press(*START, 6, 8, 8)
+            view = game.text().split("\n")[:LINES]
+            game.press(LATER, ENTER)
+            self.assertIn("zapisana", game.text())
+            self.assertNotIn("programmoj", game.text())
+            kept = game.cassette()
+            # The program begins again by itself, and then with another game.
+            for taken in range(2):
+                with self.subTest(taken=taken):
+                    game.press(ENTER, LATER, ENTER)
+                    self.assertEqual(game.text().split("\n")[:LINES], view)
+                    game.press(LATER, ENTER)
+        with Game(kept, 2, rom()) as later:
+            later.press(LATER, ENTER)
+            self.assertEqual(later.text().split("\n")[:LINES], view)
 
     def test_circuit(self):
         """The circuit model agrees with the functional one on the first pictures."""

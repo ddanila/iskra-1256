@@ -496,6 +496,21 @@ end
 
 The build shows the size of all segments together. Each must fit the card by itself.
 
+With `--target rom` all segments go into one 16 KiB ROM instead, in the place of П7. `restart`
+then jumps to the next segment, and from the last one to the first. The variables stay where they
+are, so the program needs no more RAM than on the card.
+The [linker](../tools/fast/united.py) keeps a procedure or a table once if it comes out the same
+in several segments. The constant `unharvard` is `true` in a program for the card and `false` in
+one for the ROM, and the compiler leaves out the branch that cannot run. A program that stands on
+no cassette has none to rewind:
+
+```text
+    if unharvard
+        rewind
+    end
+    restart
+```
+
 [Two segments](../examples/fast/projects/segments.fast) counts primes in one segment after
 the other has marked the products. Open it
 [in DAC](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-13#machine-code) to stop

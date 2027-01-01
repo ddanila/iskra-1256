@@ -7,7 +7,6 @@ cells and values from one segment to the next. docs/fast.md describes the rules.
 import re
 
 from .syntax import uncommented
-from .targets import resolve
 
 
 def split(spec):
@@ -21,8 +20,6 @@ def split(spec):
     marks = [i for i, code in enumerate(codes) if code == "segment"]
     if not marks:
         return []
-    if not resolve(spec.get("target", "rom")).cassette:
-        raise ValueError(f"{entry}:{marks[0] + 1}: segments need the unharvard target")
     for i, code in enumerate(codes):
         if i > marks[0] and re.match(r"(import|extern)\s", code):
             raise ValueError(f"{entry}:{i + 1}: expected {code.split()[0]} above")

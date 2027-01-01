@@ -8,7 +8,7 @@ from .meaning import Meaning
 from .numeric import Numeric
 from .aggregate import Aggregates
 from .decimal_ops import DecimalOps
-from .screen import Screen
+from .screen import Screen, put_in
 from .syntax import parse, uncommented, walk
 from .backend import Backend, cell
 from .layout import Group, pack
@@ -22,6 +22,15 @@ from .statements import Statements
 def procedures(source):
     """What a segment defines, only to look at"""
     return tuple(parse(source)[1].values())
+
+
+def declared(globals, procs):
+    """The line and the name of each variable and procedure."""
+    for line, s in globals:
+        yield from ((line, x[1]) for x in walk(s) if x and x[0] == "decl")
+    for name, p in procs.items():
+        yield from ((p.line, x) for x in (name, *(a for a, _ in p.args)))
+        yield from ((p.line, x[1]) for x in walk(p.body) if x and x[0] == "decl")
 
 
 class Compiler(
@@ -39,8 +48,10 @@ class Compiler(
         origins=None,
         segment=0,
         siblings=(),
+        card=False,
     ):
-        """Segment number SEGMENT of a program gets the sources of all of them."""
+        """Segment number SEGMENT of a program gets the sources of all of them. CARD tells
+        whether the program will stand on the UnHarvard card."""
         if opt == "s":
             if not generate:
                 raise ValueError("size selection requires linked candidates")
@@ -83,10 +94,13 @@ class Compiler(
             raise ValueError("segments need the unharvard target")
         # The next segment starts where this one leaves its variables.
         self.safe = self.safe and not marks
-        screen = Screen({*self.procs, *(modules or {})})
+        screen = Screen({*self.procs, *(modules or {})}, card)
+        for line, name in declared(self.globals, self.procs):
+            if name in screen.constants:
+                raise ValueError(f"line {line}: {name} is a constant of the language")
         for p in self.procs.values():
             screen.procedure(p)
-        self.globals += screen.tables()
+        self.globals = put_in(self.globals, screen.constants) + screen.tables()
         shared = self.globals[: marks[0]] if marks else []
         own = self.globals[marks[0] + 1 :] if marks else self.globals
         self.globals = shared + own
@@ -200,6 +214,12 @@ class Compiler(
                 self.decisions.append("layout fallback O1")
         except ValueError as exc:
             raise ValueError(f"line {self.line}: {exc}") from exc
+
+    # The procedure whose result is that of the program
+    ending = "main"
+
+    def label_at(self, symbols, name):
+        return symbols.get(name.upper())
 
     def paired(self, symbols):
         if self.rotated:

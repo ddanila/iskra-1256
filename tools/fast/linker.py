@@ -7,6 +7,7 @@ from .flow import smallest, static_cost
 from .layout import render
 from .modules import imported, in_order, sources
 from .targets import resolve
+from .united import STRIDE, United
 
 from .relocation import RAM, fail, split, declarations, assemble, probe
 from .placement import place
@@ -42,6 +43,8 @@ def _segments(spec, expanded, check):
     if not texts:
         return _smallest(spec, expanded, check)
     projects = [dict(files, **{entry: text}) for text in texts]
+    if not resolve(spec.get("target", "rom")).cassette:
+        return _smallest(dict(spec, _parts=projects), expanded, check)
     # All segments look at the sources of all, which the first one works out here.
     spec = dict(spec, _siblings=projects, _sources=[])
     parts = [
@@ -85,6 +88,76 @@ def _smallest(spec, expanded, check):
         return image
 
 
+def _compile_all(spec, modules, opt, kib):
+    """The compiler, or what stands for those of all segments in one ROM, and the file and
+    line of each line that it has read."""
+    parts = spec.get("_parts")
+    if not parts:
+        return _compile(spec, modules, opt, kib)
+    spec = dict(spec, _siblings=parts, _sources=[])
+    made = [
+        _compile(dict(spec, files=part, _segment=k), modules, opt, kib)
+        for k, part in enumerate(parts)
+    ]
+    return United([c for c, _ in made]), {
+        n + k * STRIDE: place
+        for k, (_, places) in enumerate(made)
+        for n, place in places.items()
+    }
+
+
+def _compile(spec, modules, opt, kib):
+    """One compiler with its instructions, and the file and line of each line."""
+    entry, files = spec["entry"], spec["files"]
+    combined, locations = sources(entry, files)
+    source, imports = declarations(combined, modules, entry, locations)
+    homes = locations
+    if "_written" in spec:
+        origins = {int(i): n for i, n in spec["_written"][1].items()}
+        locations = {
+            n: (f, origins.get(i, 0) if f == entry else i)
+            for n, (f, i) in locations.items()
+        }
+    siblings = spec.get("_sources", [])
+    if not siblings:
+        siblings += [
+            declarations(sources(entry, part)[0], modules, entry)[0]
+            for part in spec.get("_siblings", ())
+        ]
+    try:
+        c = Compiler(
+            source,
+            opt,
+            kib,
+            segment=spec.get("_segment", 0),
+            siblings=siblings,
+            modules=imports,
+            generate=False,
+            checked=bool(spec.get("checked")),
+            card=resolve(spec.get("target", "rom")).cassette,
+            origins=homes,
+        )
+    except ValueError as exc:
+        match = re.match(r"line (\d+): (.*)", str(exc))
+        if match:
+            file, line = locations.get(int(match[1]), (entry, 0))
+            raise ValueError(f"{file}:{line}: {match[2]}") from exc
+        raise ValueError(entry + ":" + str(exc)) from exc
+    if re.search(r"\bdecimal\b", source) and any(
+        RAM[x] < 24
+        for module in imports.values()
+        for _, cells in module.frame["args"]
+        for x in cells
+    ):
+        raise ValueError("decimal scratch cannot hold persistent arguments")
+    for proc, frame in c.frames.items():
+        if proc in c.externals:
+            continue
+        for key, line in frame["declarations"].items():
+            frame["declarations"][key] = locations[line][1]
+    return c, locations
+
+
 def _project(spec, expanded, check):
     if spec.get("version", 1) != 1:
         raise ValueError("unsupported project version")
@@ -106,57 +179,12 @@ def _project(spec, expanded, check):
     fixed, modules = split(expanded, target.cassette)
     shared = [r for r in fixed if r["text"].split()[0].lower() in (".equ", ".reg")]
     fast = entry.endswith((".fast", ".fi"))
-    if fast:
-        combined, locations = sources(entry, files)
-        source, imports = declarations(combined, modules, entry, locations)
-        homes = locations
-        if "_written" in spec:
-            original, origins, source_names = spec["_written"]
-            origins = {int(i): n for i, n in origins.items()}
-            locations = {
-                n: (f, origins.get(i, 0) if f == entry else i)
-                for n, (f, i) in locations.items()
-            }
-            spec = dict(spec, files={**files, entry: original})
-        siblings = spec.get("_sources", [])
-        if not siblings:
-            siblings += [
-                declarations(sources(entry, part)[0], modules, entry)[0]
-                for part in spec.get("_siblings", ())
-            ]
-        try:
-            c = Compiler(
-                source,
-                opt,
-                kib,
-                segment=spec.get("_segment", 0),
-                siblings=siblings,
-                modules=imports,
-                generate=False,
-                checked=bool(spec.get("checked")),
-                origins=homes,
-            )
-        except ValueError as exc:
-            match = re.match(r"line (\d+): (.*)", str(exc))
-            if match:
-                file, line = locations.get(int(match[1]), (entry, 0))
-                raise ValueError(f"{file}:{line}: {match[2]}") from exc
-            raise ValueError(entry + ":" + str(exc)) from exc
-        frames = c.frames
-        if re.search(r"\bdecimal\b", source) and any(
-            RAM[x] < 24
-            for module in imports.values()
-            for _, cells in module.frame["args"]
-            for x in cells
-        ):
-            raise ValueError("decimal scratch cannot hold persistent arguments")
-        for proc, frame in frames.items():
-            if proc in c.externals:
-                continue
-            for key, line in frame["declarations"].items():
-                frame["declarations"][key] = locations[line][1]
-    else:
-        frames = {}
+    c, locations = _compile_all(spec, modules, opt, kib) if fast else (None, {})
+    frames = c.frames if fast else {}
+    if "_written" in spec:
+        # Messages and maps show what the user has written.
+        files = {**files, entry: spec["_written"][0]}
+        spec = dict(spec, files=files)
     cache = {}
 
     def settled(start):
@@ -292,8 +320,8 @@ def _project(spec, expanded, check):
         links,
         c if fast else None,
     )
-    if fast and "_written" in spec and source_names:
-        debug["sourceNames"] = source_names
+    if fast and "_written" in spec and spec["_written"][2]:
+        debug["sourceNames"] = spec["_written"][2]
     if target.cassette:
         end = max(map(int, result["lines"])) + 1
         if end > target.limit or debug["initial"]:

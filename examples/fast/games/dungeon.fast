@@ -2,6 +2,7 @@
 // «Подземелье». Six levels that you see from inside, and a crown that a dragon guards on the
 // last one. The program stands on the cassette in four segments: the beginning with the
 // pictures, the builder of the levels, the game, and the end, which can also keep a game.
+// They also fit together into the ROM of the П7 board, which needs no cassette with the program.
 const levels = 6
 const clear = 3
 const enter = 81
@@ -193,8 +194,8 @@ table crown_ = " *  *  *",
   " I#####I"
 byte kept[160]
 page picture
-// This number tells that a game has just come from a cassette. Memory keeps it while the
-// beginning of the program is loaded once more.
+// This number tells that a game has just come from a cassette. Memory keeps it while the card
+// loads the beginning of the program once more.
 const brought = 47802
 word sign
 
@@ -284,9 +285,11 @@ proc bring()
     riches = kept[150]
     turns = kept[152] + (kept[153] shl 8)
     cave = kept[154] + (kept[155] shl 8)
-    print
-    put "ВЕРНИТЕ КАССЕТУ С ПРОГРАММОЙ И НАЖМИТЕ ПУСК "
-    key any
+    if unharvard
+        print
+        put "ВЕРНИТЕ КАССЕТУ С ПРОГРАММОЙ И НАЖМИТЕ ПУСК "
+        key any
+    end
 end
 
 proc main()
@@ -312,8 +315,10 @@ proc main()
         print
         if pressed == 3
             bring()
-            sign = brought
-            rewind
+            if unharvard
+                sign = brought
+                rewind
+            end
         else
             put "НОМЕР ПОДЗЕМЕЛЬЯ ? "
             input cave
@@ -1157,7 +1162,7 @@ byte kept[160]
 
 proc keep()
     byte any
-    print "ПОСТАВЬТЕ ДРУГУЮ КАССЕТУ И НАЖМИТЕ ПУСК"
+    print "ПОСТАВЬТЕ КАССЕТУ ДЛЯ ИГРЫ И НАЖМИТЕ ПУСК"
     key any
     for i = 0 to 47
         kept[i] = thing[i].place
@@ -1178,7 +1183,10 @@ proc keep()
     rewind
     save "ИГРА", kept[0 : 160]
     save "КАРТА", known[0 : 1536]
-    print "ИГРА ЗАПИСАНА. ВЕРНИТЕ КАССЕТУ С ПРОГРАММОЙ."
+    print "ИГРА ЗАПИСАНА."
+    if unharvard
+        print "ВЕРНИТЕ КАССЕТУ С ПРОГРАММОЙ."
+    end
 end
 
 proc main(): byte
@@ -1199,7 +1207,9 @@ proc main(): byte
     put "ПУСК  ЕЩЕ РАЗ "
     key pressed
     if pressed == enter
-        rewind
+        if unharvard
+            rewind
+        end
         restart
     end
     return ended

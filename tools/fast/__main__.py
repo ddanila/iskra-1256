@@ -145,7 +145,7 @@ def main():
             if times:
                 print(report(read_profile(times), debug, spec["files"]))
                 times.unlink()
-            frame = end["frames"].get("main", {})
+            frame = end["frames"].get(end["ending"], {})
             print(
                 json.dumps(
                     dict(

@@ -66,23 +66,31 @@ def put_in(node, parts):
 
 
 class Screen:
-    def __init__(self, names):
-        """NAMES are those of all procedures, the ones in assembly among them."""
+    def __init__(self, names, card=False):
+        """NAMES are those of all procedures, the ones in assembly among them. CARD is the
+        value of the constant UNHARVARD."""
         self.names = names
+        self.constants = {"unharvard": "true" if card else "false"}
         self.texts = {}
         self.count = 0
         self.sends = "_send" in names
         self.put = "_send" if self.sends else "_put"
 
     def procedure(self, p):
-        p.body = self.block(p.body)
+        p.body = self.block(put_in(p.body, self.constants))
         if p.name == "main" and "_arm" in self.names:
             p.body.insert(0, (p.line, ("do", ("call", "_arm"))))
 
     def block(self, body):
-        return [
-            (self.line, new) for self.line, s in body for new in list(self.statement(s))
-        ]
+        found = []
+        for self.line, s in body:
+            if s[0] == "if" and s[1] in ("true", "false"):
+                # Nothing else may run, so it needs no place in the program.
+                found += self.block(s[2] if s[1] == "true" else s[3])
+            else:
+                line = self.line
+                found += [(line, new) for new in list(self.statement(s))]
+        return found
 
     def tables(self):
         return [

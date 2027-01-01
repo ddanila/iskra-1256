@@ -2,6 +2,8 @@
  * stdin holds the monitor, 8192 bytes. The arguments are carried out in order:
  *   kib=N         install this much data RAM before power comes on, 4 at first
  *   firmware=FILE give the card 16 KiB of firmware, before power comes on
+ *   rom=FILE      put these 16 KiB in the place of the П7 ROM and take the card out,
+ *                 before power comes on
  *   power=N       switch on, with RAM and registers filled from the seed N
  *   reset         press Reset, which keeps RAM and enters 0100
  *   insert=FILE   put in a cassette of whole zones, or a blank one without FILE
@@ -36,7 +38,7 @@ static iskra_tape tape;
 static iskra_observation bus;
 static uint64_t start_ticks, start_steps;
 static unsigned depth, peak, loaded, recorded, rewinds, displayed;
-static bool guest, stocked;
+static bool guest, stocked, bare;
 static bool stating;
 static char states[1000];
 static unsigned state_count;
@@ -80,7 +82,7 @@ static void power(unsigned seed) {
   iskra_functional_init(&m,image,valid);
   card=(iskra_unharvard){.firmware=stocked ? firmware : NULL};
   m.ram_size=ram_size;
-  m.card=&card;
+  m.card=bare ? NULL : &card;
   m.tape=&tape;
   m.observe=&bus;
   /* RAM and the page register hold anything when power comes on. */
@@ -171,6 +173,11 @@ static int act(char *name) {
     FILE *f=file(value,"rb");
     if(fread(firmware,1,sizeof firmware,f)!=sizeof firmware || fclose(f)) return 2;
     stocked=true;
+  } else if(!strcmp(name,"rom")) {
+    FILE *f=file(value,"rb");
+    if(fread(image,1,sizeof image,f)!=sizeof image || fclose(f)) return 2;
+    memset(valid,1,sizeof valid);
+    bare=true;
   } else if(!strcmp(name,"power")) power((unsigned)atoi(value));
   else if(!strcmp(name,"insert")) insert(value);
   else if(!strcmp(name,"save")) dump(value,media,tape.length);

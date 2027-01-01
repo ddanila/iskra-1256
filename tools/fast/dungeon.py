@@ -30,12 +30,20 @@ STEPS = 8, 9, 2, 7
 SIDES = (1, 0), (0, 1), (-1, 0), (0, -1)
 
 
+def project():
+    return dict(entry=SOURCE.name, files={SOURCE.name: SOURCE.read_text()})
+
+
+@lru_cache
+def rom():
+    """The same game for an Iskra without the card, in the place of the П7 ROM."""
+    return bytes(build(dict(project(), target="rom", kib=16))["bytes"])
+
+
 @lru_cache
 def built():
     """The cassette, and where the game keeps its variables."""
-    files = {SOURCE.name: SOURCE.read_text()}
-    spec = dict(entry=SOURCE.name, files=files, target="unharvard", kib=KIB)
-    image = build(spec)
+    image = build(dict(project(), target="unharvard", kib=KIB))
     game = image["segments"][1]["debug"]["frames"]["main"]["variables"]
     return bytes(image["debug"]["tape"]), game
 
@@ -46,9 +54,10 @@ def iskra_cassette():
 
 
 class Game:
-    """One Iskra with the cassette in its drive, from power-on."""
+    """One Iskra with the cassette in its drive, from power-on. It has the card, or ROM in the
+    place of П7 and the 16 KiB of data RAM that the game needs."""
 
-    def __init__(self, tape, seed=1):
+    def __init__(self, tape=b"", seed=1, rom=None):
         self.folder = tempfile.TemporaryDirectory()
         self.machine = Machine().__enter__()
         self.screen = Screen()
@@ -56,7 +65,11 @@ class Game:
         self.shown = []
         self.ticks = 0
         self.insert(tape)
-        self.machine(f"kib={KIB}", f"power={seed}")
+        if rom:
+            path = Path(self.folder.name, "rom")
+            path.write_bytes(rom)
+            self.machine(f"rom={path}")
+        self.machine(f"kib={16 if rom else KIB}", f"power={seed}")
         self.go()
 
     def __enter__(self):

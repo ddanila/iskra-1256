@@ -47,6 +47,7 @@ def lessons():
         ("The Iskra compiles FAST", "self/compiler.fast", [], [], itself),
         ("An array of records", "projects/balls.fast", [], []),
         ("UnHarvard · a dungeon", "games/dungeon.fast", [], [], dict(card, kib=16)),
+        ("The dungeon in the place of П7", "games/dungeon.fast", [], [], dict(kib=16)),
     ]:
         paths = [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]
         settings = dict(*more)

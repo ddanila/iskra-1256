@@ -8,7 +8,7 @@ from tools.fast.cassette import programs
 from tools.fast.monitor import monitor
 from tools.fast.projects import build, check
 from tools.fast.runtime import execute, read
-from tools.fast.trace import difference
+from tools.fast.trace import compare, difference
 
 # The first segment fills an array and the last one adds it up.
 SHARED = """
@@ -54,6 +54,7 @@ def project(text, **options):
     spec = dict(entry="a.fast", files={"a.fast": text}, target="unharvard")
     return build({**spec, **options})
 
+
 TEXTS = """fraction x = 0.25
 word n
 proc more()
@@ -76,18 +77,21 @@ proc main(): word
 end
 """
 
+
 def run(made):
-    last = [made, *made["segments"]][-1]["debug"]
+    """What a program returns on its machine."""
+    debug = made["debug"]
+    last = [made, *made.get("segments", [])][-1]["debug"]
     _, ram, _ = execute(
         made["bytes"],
         made["kind"],
         bytes(4096),
-        made["symbols"]["FN_MAIN"],
+        made["symbols"]["FN_MAIN"] if "tape" in debug else 0,
         last["done"],
         last["trap"],
-        boot=made["debug"],
+        boot=debug if "tape" in debug else None,
     )
-    return read(ram, last["frames"]["main"]["result"])
+    return read(ram, last["frames"][last["ending"]]["result"])
 
 
 class Segments(unittest.TestCase):
@@ -151,8 +155,83 @@ class Segments(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, message),
             ):
                 project(text)
-        with self.assertRaisesRegex(ValueError, "a.fast:10: segments need the unharv"):
-            project(SHARED + ADD, target="rom")
+
+    def test_rom(self):
+        """One ROM can hold all segments, each procedure and table once."""
+        made = project(SHARED + FILL + ADD, target="rom")
+        self.assertEqual(run(made), RESULT)
+        self.assertEqual(made["source"].count("fn_count:"), 1)
+        self.assertNotIn("fn_count__2:", made["source"])
+        self.assertIn("fn_fill:", made["source"])
+        self.assertIsNone(compare(made, 400)["firstDifference"])
+        debug = made["debug"]
+        # A step in the second segment has a line and a procedure too.
+        at = debug["pcs"][debug["done"]]
+        self.assertEqual(at["proc"], debug["ending"])
+        for opt in (0, 1, "s"):
+            with self.subTest(opt=opt):
+                self.assertEqual(
+                    run(project(SHARED + FILL + ADD, target="rom", opt=opt)), RESULT
+                )
+        self.assertEqual(run(project(TEXTS, target="rom")), 17 * 4 + 2)
+
+    def test_same_text(self):
+        """Procedures of two segments that call different ones are different."""
+        part = """segment
+byte own
+proc step()
+    n += {0}
+end
+proc twice()
+    step()
+    step()
+end
+proc main(){1}
+    twice()
+    {2}
+end
+"""
+        text = "byte n = 1\n" + part.format(5, "", "restart")
+        text += part.format(9, ": byte", "return n")
+        for target in ("rom", "unharvard"):
+            with self.subTest(target):
+                self.assertEqual(run(project(text, target=target)), 29)
+
+    def test_round(self):
+        """The last segment leads back to the first one in a ROM."""
+        text = """byte rounds
+word sum
+segment
+proc main()
+    sum += 1
+    restart
+end
+segment
+proc main(): word
+    rounds += 1
+    sum += 10
+    if rounds < 3
+        restart
+    end
+    return sum
+end
+"""
+        self.assertEqual(run(project(text, target="rom")), 33)
+
+    def test_card(self):
+        """A program can ask where it stands."""
+        text = "proc main(): byte\nif unharvard\nreturn 1\nend\nreturn 2\nend\n"
+        for target, value in (("unharvard", 1), ("rom", 2)):
+            made = project(text, target=target)
+            self.assertEqual(run(made), value)
+            self.assertNotIn("BW1", made["source"])
+        for text in (
+            "byte unharvard\nproc main()\nend\n",
+            "proc main()\nbyte unharvard = 1\nend\n",
+            "proc unharvard()\nend\nproc main()\nend\n",
+        ):
+            with self.assertRaisesRegex(ValueError, "unharvard is a constant"):
+                project(text)
 
     def test_lines(self):
         """An error names the line of the whole source."""
