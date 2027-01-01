@@ -38,7 +38,7 @@ class Program:
 
     def fit(self, value):
         if self.kind == "fixed":
-            return (value + 8) % 16 - 8
+            return (value + 32768) % 65536 - 32768
         bits = dict(byte=8, word=16).get(self.kind)
         if bits:
             return value % 2**bits

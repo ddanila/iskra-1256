@@ -19,7 +19,7 @@ def cell(n):
 
 
 def width(t):
-    return {"decimal": 8, "integer": 2, "long": 4, "word": 2, "fixed": 2}.get(t, 1)
+    return {"decimal": 8, "integer": 2, "long": 4, "word": 2, "fixed": 4}.get(t, 1)
 
 
 def literal(n, w=1):

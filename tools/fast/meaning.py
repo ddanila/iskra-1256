@@ -15,8 +15,9 @@ after the value, so an index that a call could change before that waits in a var
 
 from typing import NamedTuple
 
-from .backend import PAIRS, TABLES
-from .numeric import CASTS, Constant
+from .backend import PAIRS, TABLES, width
+from . import kernels
+from .numeric import CASTS, Constant, encode
 from .syntax import walk
 
 RANGE = {
@@ -264,8 +265,6 @@ class Meaning:
             return "word"
         if name in CASTS or name == "decimal":
             return name
-        if name in ("q12", "mulwide"):
-            return "fixed" if name == "q12" else "long"
         if name in ("min", "max", "abs", "isqrt"):
             return next(filter(None, map(self.wide, args)), None)
         return "bool" if name in ("poll", "add_carry", "sub_borrow") else "byte"
@@ -558,7 +557,50 @@ class Meaning:
             return self.call(e).e
         if op == "index":
             return self.index(e)
-        return op, *(self.kept(x, kind) for x in parts)
+        if kind == "long" and op == "*":
+            factors = [self.factor(x) for x in parts]
+            if all(factors):
+                return op, *factors
+        parts = [self.kept(x, kind) for x in parts]
+        if kind in ("long", "fixed") and op in kernels.STEPS:
+            if not self.shorter(op, kind, *parts):
+                return "call", kernels.routine(kind, op), *parts
+        return op, *parts
+
+    def factor(self, e):
+        """A part of a LONG product if 16 bits hold it with its sign."""
+        while isinstance(e, tuple) and e[:2] == ("call", "long") and len(e) == 3:
+            e = e[2]
+        if self.wide(e):
+            return None
+        v = self.value(e)
+        if v.constant or not v.within(-32768, 32767):
+            return None
+        return "call", "long", cast(v, "integer")
+
+    def shorter(self, op, kind, a, b):
+        """Whether there is a shorter way than the one for all numbers."""
+        numbers = [self.amount(x, kind) for x in (a, b)]
+        if op == "mod":
+            return numbers[1] == 0
+        if op == "/":
+            return numbers[1] is not None and numbers[1].bit_count() < 2
+        few = [n for n in numbers if n is not None]
+        return any(n.bit_count() < 2 or kind == "long" and n < 16 for n in few)
+
+    def amount(self, e, kind):
+        """A number without its sign, as the bits of this kind."""
+        while isinstance(e, tuple) and e[0] == "neg":
+            e = e[1]
+        if isinstance(e, str):
+            e = self.look(e).number
+        elif isinstance(e, tuple):
+            e = e[1] if e[0] == "fraction" else None
+        if e is None:
+            return None
+        # Below 0 there is room for one number more.
+        below = encode(kind, -abs(e) if isinstance(e, int) else "-" + e.lstrip("-"))
+        return -below % 256 ** width(kind)
 
     def call(self, e):
         _, name, *args = e
@@ -589,8 +631,7 @@ class Meaning:
         elif name == "append" and len(args) == 2:
             args = [args[0], self.low(args[1])]
         elif name not in ("length", "clear_string"):
-            kind = dict(q12="long", mulwide="fixed").get(name) or self.wide(e)
-            args = [self.kept(a, kind) for a in args]
+            args = [self.kept(a, self.wide(e)) for a in args]
         kind = self.result(e)
         return Value(("call", name, *args), kind, *RANGE.get(kind, (0, 0)))
 

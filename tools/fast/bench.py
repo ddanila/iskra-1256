@@ -477,7 +477,7 @@ def main():
     lines.extend(
         [
             "",
-            "## Q4.12 and decimal, nominal µs",
+            "## Fixed-point and decimal, nominal µs",
             "",
             "| Kernel | Assembly | O0 | O1 | O2 | Os | П7 |",
             "|---|---:|---:|---:|---:|---:|---:|",

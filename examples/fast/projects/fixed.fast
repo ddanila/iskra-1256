@@ -1,5 +1,5 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// Squared distance in signed Q4.12.
+// Squared distance with numbers that have a point.
 proc distance(x: fixed, y: fixed): fixed
     return x * x + y * y
 end

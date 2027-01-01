@@ -218,11 +218,11 @@ const p_library = 24
 // The build finds out the numbers of the library and adds a constant for each one that has a
 // name here, as P_LEFT. These tell where its parts are:
 // - Up to P_OWN the tokens call it, and the rest only serves that. A program may use their
-//   numbers if it does not need them. Those from P_RARE on are for tape and devices.
+//   numbers if it does not need them. CALLS brings those from P_SPLIT on.
 // - A program with fractions uses the numbers from P_FRACTIONS to P_END. From
 //   P_OWN_FRACTIONS on they only serve the others.
-// - One with LONG, FIXED or DECIMAL uses the same numbers up to P_BORROW, which is the last
-//   word of the language for them.
+// - One with LONG, FIXED or DECIMAL uses the same numbers up to P_WIDE_END. P_BORROW is the
+//   last one that the tokens have for them.
 // - Parameters below OWN_PARAMETER are those that every program can call, and those of the
 //   program begin with FIRST_PARAMETER.
 // The array of the library has the page before those of the program.

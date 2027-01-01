@@ -132,3 +132,119 @@
     ADDK 1
     RET
 .endproc
+
+; Products, quotients and remainders. The routines of long.asm have their operands in B0 to B7
+; and the result in B0 to B3.
+.proc l_times
+    CALL w_operands
+    CALL long_times
+    CALL w_result
+    RET
+.endproc
+
+.proc f_times
+    CALL w_operands
+    CALL fixed_times
+    CALL w_result
+    RET
+.endproc
+
+.proc l_ratio
+    CALL w_operands
+    CALL long_ratio
+    CALL w_result
+    RET
+.endproc
+
+.proc l_rest
+    CALL w_operands
+    CALL long_rest
+    CALL w_result
+    RET
+.endproc
+
+.proc f_ratio
+    CALL w_operands
+    CALL fixed_ratio
+    CALL w_result
+    RET
+.endproc
+
+.proc w_operands
+    ADD [$70]
+    ST A1
+    ADDK 1
+    PAGE
+    ADD A1
+    ADDI 255
+    ST A1
+    ADD [A1]
+    ST B7
+    ADD A1
+    ADDI 255
+    ST A1
+    ADD [A1]
+    ST B6
+    ADD A1
+    ADDI 255
+    ST A1
+    ADD [A1]
+    ST B5
+    ADD A1
+    ADDI 255
+    ST A1
+    ADD [A1]
+    ST B4
+    ADD A1
+    ADDI 255
+    ST A1
+    ADD [A1]
+    ST B3
+    ADD A1
+    ADDI 255
+    ST A1
+    ADD [A1]
+    ST B2
+    ADD A1
+    ADDI 255
+    ST A1
+    ADD [A1]
+    ST B1
+    ADD A1
+    ADDI 255
+    ST A1
+    ADD [A1]
+    ST B0
+    ADD A1
+    ST [$70]
+    PAGE
+    RET
+.endproc
+
+; They have left room for it.
+.proc w_result
+    ADD [$70]
+    ST A1
+    ADDK 1
+    PAGE
+    ADD B0
+    ST [A1]
+    ADD A1
+    ADDK.ST 1
+    ADD B1
+    ST [A1]
+    ADD A1
+    ADDK.ST 1
+    ADD B2
+    ST [A1]
+    ADD A1
+    ADDK.ST 1
+    ADD B3
+    ST [A1]
+    ADD A1
+    ADDK.ST 1
+    ADD A1
+    ST [$70]
+    PAGE
+    RET
+.endproc

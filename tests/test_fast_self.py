@@ -1096,7 +1096,7 @@ class Wide:
     # What the last lines return about a value of each type
     SUMS = {
         "long": "word({0}) + word({0} shr 16) * 7",
-        "fixed": "word(mulwide({0}, 1.0) shr 12)",
+        "fixed": "word(integer({0})) * 7 + word(integer(({0} mod 0.25) * 16384.0 * 4.0))",
         "decimal": "word({0} mod 65521) + digit({0}, 13)",
         "word": "{0}",
         "integer": "word({0})",
@@ -1145,8 +1145,9 @@ class Wide:
             wide = self.random.randrange(-(2**31), 2**31)
             return str(pick((0, 1, -1, 65536, 2**31 - 1, 1 - 2**31)) if edge else wide)
         if kind == "fixed":
-            some = self.random.randrange(-7999, 8000) / 1000
-            return str(pick((0.5, -1.0, 7.5, 0.0, -7.75)) if edge else some)
+            some = self.random.randrange(-8000, 8000) * pick((1, 1, 4000)) / 1000
+            ends = "0.5", "-1.0", "0.0", "0.00002", "-32768.0", "32767.99999", "-255.99"
+            return pick(ends) if edge else f"{some:.3f}"
         if kind == "decimal":
             some = self.random.randrange(10 ** self.random.randint(1, 16))
             return str(pick((0, 1, 9, 10**15, 10**16 - 1)) if edge else some)
@@ -1182,7 +1183,7 @@ class Wide:
             if share < 0.7:
                 return f"({a}) / {pick(('0.5', '-3.25', '7.0'))}"
             if share < 0.8:
-                return pick((f"abs({a})", f"-({a})", f"q12(mulwide({a}, {b}))"))
+                return pick((f"abs({a})", f"-({a})", f"({a}) mod {pick(('0.3', '9.0'))}"))
             return f"({a} {pick('+-*')} {b})"
         if share < 0.7:
             return f"({a}) {pick(('/', 'mod'))} {pick((3, 10, 100, 127))}"
@@ -1204,8 +1205,9 @@ class Wide:
         if kind == "byte" and self.random.random() < 0.3:
             return f"digit({self.value('decimal', depth)}, {self.random.randrange(16)})"
         if kind == "long" and self.random.random() < 0.2:
-            pair = (self.value("fixed", depth) for _ in "ab")
-            return f"mulwide({', '.join(pair)})"
+            a, b = (self.value("integer", depth) for _ in "ab")
+            part = self.random.choice(("", " / 4096", " mod 100"))
+            return f"(long({a}) * long({b}){part})"
         return f"{kind}({self.value(self.random.choice(others[kind]), depth)})"
 
     def condition(self):
@@ -1724,13 +1726,17 @@ class Compiler(unittest.TestCase):
             "if x > w and y < 0\nreturn 1\nend\nreturn 2": 1,
             "x = 2147483647\nx += 1\nreturn x < 0": 1,
             "return byte(x mod 1000 + -y)": 3,
-            # A FIXED counts in units of 1/4096.
+            # A FIXED counts in units of 1/65536.
             "return integer(f * 4.0) + integer(-g * 2.0)": 10,
             "return integer(f / 0.25) + integer(g)": 4,
             "return integer(half(f + half(g)) * 7.0)": 1,
             "f = -(f / g) * 3.0\nreturn integer(f * 4.0)": 7,
             "f = -0.5 - g\nreturn integer(f * 4.0)": 7,
-            "x = mulwide(f, g)\nreturn integer(q12(x) * -2.0)": 6,
+            "f = f * 200.0 * g * 48.5\nreturn integer(f / -1000.0)": 32,
+            "f = 32767.5\nf += 1\nreturn f < -32767.0": 1,
+            "f = -0.0000152587890625\nreturn integer(f) == 0 and f < 0": 1,
+            "return integer((g mod 1.0) * -8.0) + integer(f mod g)": 3,
+            "x = long(i) * long(i) / 4096\nreturn byte(x)": 21,
             "return f > g and abs(g) == 2.25": 1,
             "return byte(long(fixed(b - 196))) + integer(f)": 5,
             # A DECIMAL has 16 digits.
@@ -2145,7 +2151,7 @@ class Compiler(unittest.TestCase):
             "sbyte d[4]": 1,
             "long l = 5000000000": 3,
             "long l[4]": 1,
-            "fixed x = 8.5": 3,
+            "fixed x = 32768.5": 3,
             "fixed x = a": 23,
             "decimal d = 12345678901234567": 3,
             "decimal d = a": 23,

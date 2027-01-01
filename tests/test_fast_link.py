@@ -50,7 +50,7 @@ class Link(unittest.TestCase):
                     "fibonacci.fast": 144,
                     "standalone.asm": 0,
                     "signed.fast": 65535,
-                    "fixed.fast": 7424,
+                    "fixed.fast": 118784,
                     "decimal.fast": 0x9007199254741000,
                     "mandelbrot.fast": 0,
                     "patch.asm": 0,

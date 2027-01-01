@@ -267,3 +267,25 @@ proc next_part(): byte
     end
     return token
 end
+
+// The type that the token of a type stands for
+proc type_of(token: byte): byte
+    if token == s_long
+        return k_long
+    end
+    if token == s_fixed
+        return k_fixed
+    end
+    if token == s_decimal
+        return k_decimal
+    end
+    return k_plain
+end
+
+// How many words has a variable of this type?
+proc words_of(kind: byte): byte
+    if kind == k_decimal
+        return 4
+    end
+    return 1 + (kind != k_plain)
+end

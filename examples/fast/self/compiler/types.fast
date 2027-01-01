@@ -1,17 +1,16 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 // This segment finds the type of each value in a program with fractions, or with LONG,
-// FIXED and DECIMAL, and writes all conversions. A FIXED is a word with a sign, and an
-// expression with it stays one, with other numbers and calls for some of its operators. The
-// values of the others wait in RAM while the program works them out, the last one on top.
+// FIXED and DECIMAL, and writes all conversions. The values of these types wait in RAM while
+// the program works them out, the last one on top.
 // The last fraction is where the library keeps F, and one that needs no F itself goes to G.
-// A variable has two words for a LONG and four for a DECIMAL, the highest first. A fraction
-// has a place in the first pages, which the tokens tell. All values of an expression are
-// fractions if one of them is.
+// A variable has two words for a LONG or a FIXED and four for a DECIMAL, the highest first. A
+// fraction has a place in the first pages, which the tokens tell. All values of an expression
+// are fractions if one of them is.
 
-// What MULWIDE, Q12, DIGIT, ADD_CARRY and SUB_BORROW take, each up to a 255
-table own_takes = 0, 1, 1, 255, 2, 255, 3, 0, 255, 3, 3, 255, 3, 3, 255
+// What DIGIT, ADD_CARRY and SUB_BORROW take, each up to a 255
+table own_takes = 0, 3, 0, 255, 3, 3, 255, 3, 3, 255
 
-// The type of a value. The first two are words, and the others wait in RAM.
+// The type of a value. The first one is a word, and the others wait in RAM.
 const k_plain = 0
 const k_fixed = 1
 const k_long = 2
@@ -63,12 +62,6 @@ page lp = 0
 byte joint = 0
 // 1 if a minus stands before the operand, which has been looked at already
 byte looked = 0
-// 1 between a minus and the FIXED behind it if it takes nothing else
-byte single = 0
-// What the last look has found: how many divisions begin here, and whether the value is the
-// right operand of one
-byte starts = 0
-byte behind = 0
 // The next variable as the source counts and as the next segment does, and both at the first
 // one that is not global
 byte variable_ = t_variables
@@ -97,7 +90,7 @@ page takes_at = 0
 page takes = 0
 // 1 for what belongs to one segment only
 page local_ones = 0
-// 1 for a procedure that gets its values in RAM, since one of them is a LONG or a DECIMAL.
+// 1 for a procedure that gets its values in RAM, since one of them waits there anyway.
 // It takes them from there when it begins.
 page in_ram = 0
 
@@ -175,19 +168,6 @@ proc extent(token: byte): byte
     return 0
 end
 
-proc type_of(token: byte): byte
-    if token == s_long
-        return k_long
-    end
-    if token == s_fixed
-        return k_fixed
-    end
-    if token == s_decimal
-        return k_decimal
-    end
-    return k_plain
-end
-
 // Both belong to one expression. A plain value may join any other.
 proc merge(a: byte, b: byte): byte
     if a == k_plain or a == k_large and b != k_plain
@@ -245,10 +225,6 @@ proc look(): byte
     // How many brackets of MIN and the like are open. For each of them ZONE has 1 if it takes
     // two values.
     byte marks = 0
-    // The operator before this value takes it.
-    byte outer = 0
-    starts = 0
-    behind = 0
     while true
         byte token = peek()
         byte kind = 255
@@ -274,12 +250,6 @@ proc look(): byte
                 n = 2
                 stack[1 + row_seen] = stack[row_seen]
                 stack[row_seen] = stack[tn - 1]
-                if outer == 0
-                    behind = token == t_divide
-                end
-                outer = 1
-            else if n == 2 and outer == 0 and marks == 0 and token == t_divide
-                starts += 1
             end
             n -= 1
             byte both = merge(stack[n - 1 + row_seen], stack[n + row_seen])
@@ -419,7 +389,7 @@ end
 
 // An argument begins or ends that has to go to RAM.
 proc to_ram(name: byte, begins: byte)
-    if in_ram[name] != 0 and aim < k_long
+    if in_ram[name] != 0 and aim == k_plain
         if begins != 0
             out2(s_convert, s_ram)
         else
@@ -439,7 +409,7 @@ proc begin_convert(wrap: byte)
     aim = around
     byte new = type_of(type_)
     byte ending = type_
-    if new >= k_long and (kind == new or kind == k_large)
+    if new != k_plain and (kind == new or kind == k_large)
         // It is one already.
         ending = 0
         kind = new
@@ -453,20 +423,8 @@ proc begin_convert(wrap: byte)
         if new == k_decimal and kind != k_plain
             fail(x_types)
         end
-        if new == k_fixed
-            out2(s_convert, t_integer)
-            type_ = t_integer
-        end
-        if new != k_fixed or kind == k_long
-            if kind >= k_long
-                type_ += kind shl 6
-            end
-            out2(s_convert, type_)
-        end
-        if kind == k_fixed and new != k_fixed
-            tell(k_plain)
-            out2(t_open, p_f_whole)
-        end
+        type_ += kind shl 6
+        out2(s_convert, type_)
     end
     push_bracket(ending, wrap, kind, new)
 end
@@ -613,18 +571,6 @@ proc operand()
         if group == k_large
             group = k_long
         end
-        if group == k_fixed
-            if behind != 0
-                out(t_argument)
-            end
-            if starts != 0
-                tell(k_plain)
-            end
-            while starts != 0
-                out2(t_open, p_f_ratio)
-                starts -= 1
-            end
-        end
     end
     looked = 0
     byte kind = group
@@ -634,12 +580,7 @@ proc operand()
             fail(x_types)
         end
         looked = 1
-        if kind == k_fixed
-            look_here()
-            pass_over(extent(peek()))
-            single = peek() == s_negate
-        end
-        if kind == k_plain or single != 0
+        if kind == k_plain
             out(op)
         end
         return
@@ -707,7 +648,7 @@ proc operand()
         end
     end
     byte told = own
-    if own == k_fixed or compared != 0
+    if compared != 0
         told = k_plain
     end
     tell(told)
@@ -776,17 +717,7 @@ proc operator(op: byte)
         end
         return
     end
-    if left == k_fixed
-        if op == t_divide
-            out2(t_argument, t_call)
-            return
-        end
-        if op == t_times
-            op = t_qmul
-        else if compared == 0 and op != t_plus and op != t_minus and op != t_mod
-            fail(x_types)
-        end
-    else if left == k_decimal
+    if left == k_fixed or left == k_decimal
         if op <= t_and or op == t_shl or op == t_shr
             fail(x_types)
         end
@@ -803,7 +734,7 @@ end
 // A value that has to differ from 0
 proc truth()
     byte kind = stack[tn - 1]
-    if kind >= k_long and kind != k_fraction
+    if kind != k_plain and kind != k_fraction
         tell(kind)
         out2(t_digits, t_not_equal)
         stack[tn - 1] = k_plain
@@ -895,22 +826,7 @@ proc end_bracket()
     pop_bracket()
     byte new = stack[cn + row_new]
     byte ending = stack[cn + row_name]
-    if op != s_convert_end
-        out(op)
-    else if ending != 0
-        byte kind = stack[tn]
-        if kind == k_fixed and new != k_fixed
-            out2(t_argument, t_call)
-        end
-        if new == k_fixed and kind != k_fixed
-            if kind == k_long
-                out(op)
-            end
-            // A shift by 12
-            tell(k_plain)
-            out2(t_number, 12)
-            out(t_shl)
-        end
+    if op != s_convert_end or ending != 0
         out(op)
     end
     complete_(new, stack[cn + row_wrap])
@@ -947,17 +863,8 @@ proc go_on(kind: byte)
             next()
             out2(s_apply, t)
             next()
-        else if op == s_negate and stack[tn - 1] == k_fixed and single == 0
-            // A division may begin with this value, so nothing stood before it.
-            tell(k_plain)
-            out2(t_wide_number, 255)
-            out2(255, t_xor)
-            out2(t_number, 1)
-            out(t_plus)
-            next()
         else if op == s_negate or op == t_slt
             copy(1)
-            single = 0
         else if op == t_not
             truth()
             copy(1)
@@ -1002,28 +909,13 @@ proc set_variable(name: byte)
     byte kind = types[name]
     byte op = sign()
     name = numbers[name]
-    if kind >= k_long
+    if kind != k_plain
         out2(s_keep, kind)
         out2(name, op != 0)
         go_with(op, kind)
         return
     end
     out2(t_set, name)
-    if kind == k_fixed and op != 0
-        if op == t_divide
-            tell(k_plain)
-            out2(t_open, p_f_ratio)
-            out2(name, t_argument)
-            go(kind)
-            out2(t_argument, t_call)
-            return
-        end
-        if op == t_times
-            op = t_qmul
-        else if op > t_minus
-            fail(x_types)
-        end
-    end
     if op != 0
         out(op)
     end
@@ -1163,10 +1055,7 @@ proc declare(kind: byte)
     types[variable_] = kind
     numbers[variable_] = number_
     variable_ += 1
-    number_ += 1
-    if kind >= k_long
-        number_ += kind + kind - 3
-    end
+    number_ += words_of(kind)
     if number_ > v_library or number_ < t_variables
         fail(13)
     end
@@ -1176,23 +1065,15 @@ end
 proc write_type(before: byte)
     byte type_ = t
     byte kind = type_of(type_)
-    byte n = 1
-    if kind == k_fixed
-        type_ = t_integer
-    else if kind != k_plain
-        n = kind + kind - 2
-        type_ = t_word
-    end
     if before == 0
-        if kind != k_fixed
-            type_ = t
-        end
         out(type_)
-        n = 0
-    end
-    while n != 0
-        out2(s_declare, type_)
-        n -= 1
+    else
+        if kind != k_plain
+            type_ = t_word
+        end
+        for i = 1 to words_of(kind)
+            out2(s_declare, type_)
+        end
     end
     declare(kind)
     next()
@@ -1208,7 +1089,7 @@ proc new_variable()
     if t == t_line
         return
     end
-    if types[name] < k_long
+    if types[name] == k_plain
         go(types[name])
         return
     end
@@ -1241,8 +1122,6 @@ proc procedure()
         takes[taken] = kind
         if kind != k_plain
             typed = 1
-        end
-        if kind >= k_long
             in_ram[name] = 1
         end
         taken += 1
@@ -1262,9 +1141,6 @@ proc procedure()
     if t != t_line
         functions = 1
         gives = type_of(t)
-        if gives == k_fixed
-            t = t_integer
-        end
         copy(1)
     end
     if results[name] == 255
@@ -1333,7 +1209,7 @@ end
 
 proc return_()
     next()
-    if gives >= k_long
+    if gives != k_plain
         if t == t_line
             fail(x_return)
         end
@@ -1519,31 +1395,24 @@ proc main()
     takes = pool + 4
     local_ones = pool + 5
     in_ram = pool + 6
-    results[p_l_cut] = k_fixed
-    results[p_l_product] = k_long
     i = 0
-    while i != 15
+    while i != 10
         takes[i] = own_takes[i]
         i += 1
     end
     taken = i
-    takes_at[p_l_product] = 1
-    takes_at[p_l_cut] = 4
-    takes_at[p_d_digit] = 6
-    takes_at[p_d_carry] = 9
-    takes_at[p_borrow] = 12
-    byte begun = (wide and 5) == 0
+    takes_at[p_d_digit] = 1
+    takes_at[p_d_carry] = 4
+    takes_at[p_borrow] = 7
     // The page where values wait is the first one, or it follows the fractions.
     byte waits = 1
     if fractional != 2
         fractional = 1
-        begun = 0
         waits = fraction_page + (fraction_at != 0)
     end
-    if begun == 0
-        crowded = 1
-        paged += waits
-    end
+    crowded = 1
+    paged += waits
+    byte begun = 0
     line = 1
     hundreds = 0
     next()

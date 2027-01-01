@@ -237,8 +237,8 @@ machine code. Each shows the same screens as the program that was typed.
   `table steps: sbyte = -1, 1`. A `const` is one number. All elements of an array may begin with one number, as in `byte data[256] = 32`.
 * `record point(x: byte, y: word)` declares two variables, `point.x` and `point.y`. The name
   of a field has up to 14 letters, as in [this example](../examples/fast/projects/records.fast).
-* [`long`, `fixed` and `decimal`](fast.md#signed-and-fixed-point-arithmetic) with `mulwide`,
-  `q12`, `digit`, `add_carry` and `sub_borrow`, and `decimal data[32]`. A program has either these types or fractions.
+* [`long`, `fixed` and `decimal`](fast.md#signed-and-fixed-point-arithmetic) with
+  `digit`, `add_carry` and `sub_borrow`, and `decimal data[32]`. A program has either these types or fractions.
 * A `string` with `append`, `length` and `clear_string`. `text[0]` is one of its characters.
 * Procedures take and return any of these types, but return no page. A parameter without a
   type is a word. One that gives a result, or takes a `long`, `fixed` or `decimal`, has to
@@ -371,10 +371,9 @@ code, unless it belongs to a segment behind the first one or to a procedure.
 A [wrong operation](fast.md#fractions) such as a division by zero leaves a mark in page zero,
 and the program stops when the value is about to leave F.
 
-### How LONG and DECIMAL wait
+### How LONG, FIXED and DECIMAL wait
 
-A `fixed` is a word with a sign, so sums and comparisons of them need nothing new. A `long`
-takes four bytes and a `decimal` eight. Their values wait in one page of RAM, the last one on
+A `long` or a `fixed` takes four bytes and a `decimal` eight. Their values wait in one page of RAM, the last one on
 top, two bytes for each step of the way. The compiler writes calls that put a value
 there and calls that replace the last two by a result:
 
@@ -385,14 +384,14 @@ there and calls that replace the last two by a result:
 | `f(x, n)` | `x` goes there and so does `n`. The procedure takes them to its parameters when it begins |
 
 The [procedures](../examples/fast/self/wide.fast) are FAST with a little
-[machine code](../examples/fast/self/wide.asm) for the decimal instructions, and a program
-gets those that it uses. They are shorter and slower than what the [Python
+[machine code](../examples/fast/self/wide.asm), and a program gets those that it uses. Products
+and quotients run in the [same routines](../examples/fast/lib/long.asm) as with the Python compiler. The way through RAM takes longer than what the [Python
 compiler](fast.md#signed-and-fixed-point-arithmetic) writes into each line:
 
 | One step | Time |
 |---|---:|
-| `long`: `x + y`, `x * y`, `x / y` | 0.8, 10 and 24 ms |
-| `fixed`: `x * y`, `x / y` | 5 and 4 ms |
+| `long`: `x + y`, `x * y`, `x / y` | 1, 2 and 3 ms |
+| `fixed`: `x + y`, `x * y`, `x / y` | 1, 2 and 6 ms |
 | `decimal`: `x + y`, `x * y`, `x / y` | 2, 50 and 28 ms |
 
 ### Words that need only a byte

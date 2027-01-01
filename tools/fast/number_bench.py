@@ -1,12 +1,14 @@
-"""Dyadic Q4.12 inputs and results exactly representable in П7 decimal."""
+"""Fixed-point inputs and results exactly representable in П7 decimal."""
 
 from decimal import Decimal
 import re
 from .. import assembler
 from ..console import encode as key, display
+from . import kernels
 from .compiler import Compiler
+from .projects import build
 from .numeric import encode, decode
-from .runtime import execute, read, run, store, write, ROOT
+from .runtime import execute, read, run, write, ROOT
 
 INPUTS = ("0.75", "0.5", "0.125", "0.25")
 CASES = {
@@ -51,26 +53,31 @@ def p7(name, body, out, inputs=INPUTS):
 
 
 def assembly(name, root, out):
-    fn = "quotient" if name == "divide" else "product"
-    src = "CALL " + fn + "\n"
+    """The routines that FAST calls too, without a compiler around them."""
+    src = ".org 0\n"
     if name == "square":
-        src = "ADD B0\nST B2\nADD B1\nST B3\n" + src
+        src += "".join(f"ADD B{i}\nST B{i + 4}\n" for i in range(4))
+    src += f"CALL fixed_{'ratio' if name == 'divide' else 'times'}\n"
     if name == "coordinate":
-        src += "ADD B6\nADD A0\nST B6\nBW2 carry\nADD B7\nADD A1\nST B7\nJMP done\ncarry:\nADD B7\nADD A1\nADDK 1\nST B7\n"
+        # Nothing but the upper byte of the fraction can change, and no carry leaves it.
+        src += "ADD [$39]\nADD B1\nST B1\n"
+    src += "done: JMP done\n"
     if name == "complex":
         src = (root / "complex.asm").read_text()
-    src += "done: JMP done\n.org 256\n" + (root / f"{fn}.asm").read_text()
-    (out / f"{name}.asm").write_text(src)
-    rom, kind, _, _, symbols = assembler.assemble(src)
+    files = {"main.asm": src, kernels.FILE.name: kernels.FILE.read_text()}
+    image = build(dict(entry="main.asm", files=files))
+    (out / f"{name}.asm").write_text(image["source"])
     ram = bytearray(4096)
-    cells = ("BB BC", "BD BE") if name == "complex" else ("B0 B1", "B2 B3")
-    for pair, n in zip((*cells, "A0 A1", "A2 A3"), INPUTS):
-        store(ram, pair.split(), encode("fixed", n))
-    stats, after, _ = execute(rom, kind, ram, 0, symbols["DONE"])
+    first = 48 if name == "complex" else 32
+    for place, n in zip((first, first + 4, 56, 60), INPUTS):
+        ram[place : place + 4] = encode("fixed", n).to_bytes(4, "little")
+    rom, kind = bytes(image["bytes"]), bytes(image["kind"])
+    stats, after, _ = execute(rom, kind, ram, 0, image["symbols"]["DONE"])
     stats["rom"] = sum(map(bool, kind))
-    stats["values"] = [decode("fixed", read(after, ["B6", "B7"]))]
-    if name == "complex":
-        stats["values"].append(decode("fixed", read(after, ["A4", "A5"])))
+    places = [32] + [64] * (name == "complex")
+    stats["values"] = [
+        decode("fixed", int.from_bytes(after[at : at + 4], "little")) for at in places
+    ]
     return stats
 
 

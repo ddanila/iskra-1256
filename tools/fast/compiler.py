@@ -1,8 +1,9 @@
 """Coordinate FAST frame analysis, lowering, optimization and layout."""
 
 import re
+from dataclasses import replace
 from functools import lru_cache
-from . import flow
+from . import flow, kernels
 from .meaning import Meaning
 from .numeric import Numeric
 from .aggregate import Aggregates
@@ -95,6 +96,13 @@ class Compiler(
             if name in self.procs:
                 raise ValueError("duplicate procedure " + name)
             self.procs[name] = m.signature
+        self.inside = {}
+        texts = [x for s in (source, *siblings) for x in s.splitlines()]
+        if any(kernels.WIDE.search(uncommented(x)) for x in texts):
+            self.inside = {name: m for name, (m, _) in kernels.routines().items()}
+        for name, m in self.inside.items():
+            self.frames[name] = m.frame
+            self.procs[name] = replace(m.signature, name=name, common=True)
         self.bodies = {}
         # The file of each line, and of each global variable
         self.file_of = lambda line: (origins or {}).get(line, ("",))[0]
@@ -109,7 +117,9 @@ class Compiler(
         self.array = 1
         self.table_high = None
         reserved = {x for m in self.externals.values() for x in m.frame["used"]}
-        self.free = [x for x in self.pool if x not in reserved]
+        # Only procedures may share cells with what they call.
+        shared_cells = {x for m in self.inside.values() for x in m.frame["used"]}
+        self.free = [x for x in self.pool if x not in reserved | shared_cells]
         self.emit("ST A7")
         if marks:
             # Every segment must come to the same cells, whatever its own level is.
@@ -144,7 +154,8 @@ class Compiler(
             if marks and self.common_env is None:
                 self.common_env = self.global_env
                 self.common_names = self.global_names
-            self.global_free = self.free[self.high :]
+            rest = (shared_cells - reserved).union(self.free[self.high :])
+            self.global_free = [x for x in self.pool if x in rest]
             start = self.groups
             if "main" not in self.procs:
                 raise ValueError("missing main")
@@ -158,6 +169,8 @@ class Compiler(
             for name in reversed(self.bodies):
                 if not opt or name in live:
                     self.groups.extend(self.bodies[name])
+            for name in kernels.needed(self.groups):
+                self.groups.extend(kernels.body(name, self.procs["main"].line))
             self.table_routines()
             self.emit("trap:", "JMP trap")
             if self.range_trap:

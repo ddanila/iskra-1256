@@ -32,7 +32,7 @@ proc main()
         part = 0
         spot = 0
         byte helper = p_library
-        byte end_ = p_rare
+        byte end_ = p_split
         while helper != end_
             extent = next_part()
             byte used = 0
@@ -51,10 +51,10 @@ proc main()
                 extent -= 1
             end
             helper += 1
-            if helper == p_rare and fractional == 2
+            if helper == p_split and fractional == 2
                 // Those for LONG, FIXED and DECIMAL follow.
                 helper = p_fractions
-                end_ = p_borrow
+                end_ = p_wide_end
             end
         end
         out(t_library)

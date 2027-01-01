@@ -457,13 +457,18 @@ def routines():
         for name, body in assembly(file):
             found[name] = Routine(name, body, registers)
     names = "self/fraction", "lib/fraction", "lib/functions", "lib/fractext"
-    for file in (*names, "lib/fractcall", "self/wide"):
+    for file in (*names, "lib/fractcall", *WIDE_FILES):
         for name, body in assembly(file + ".asm"):
             found[name] = Routine(name, body)
     for routine in found.values():
         for name in routine.calls:
             found[name].inner = True
     return found
+
+
+def behind(names):
+    """These routines and all that they call"""
+    return {*names}.union(*(behind(routines()[n].calls) for n in names))
 
 
 def callers_first(calls):
@@ -486,17 +491,19 @@ fr_negate fr_abs fr_not fr_or fr_and fr_add fr_sub fr_mul fr_div fr_pow fr_sqrt 
 fr_sin fr_cos fr_tan fr_atan fr_tenths""".split()
 # What the tokens of a program with LONG, FIXED or DECIMAL call. They have the same numbers,
 # so a program has either these types or fractions.
-WIDE = """w_begin w_push w_pop l_from l_low l_add l_negate l_abs l_times l_product l_ratio
-l_shift l_logic l_compare l_pick l_root l_cut f_ratio f_whole d_add d_carry d_compare d_pick
-d_times d_ratio d_from d_word d_digit d_load
-d_fetch d_store""".split()
-# The words of the language for some of them. The last one is D_CARRY too.
-WIDE_WORDS = dict(
-    mulwide="l_product", q12="l_cut", digit="d_digit", add_carry="d_carry"
-)
+WIDE = """w_begin w_push w_pop l_from l_low l_add l_negate l_abs l_times l_ratio l_rest l_shift
+l_logic l_compare l_pick l_root f_from f_whole f_times f_ratio d_add d_carry d_compare d_pick d_times
+d_ratio d_from d_word d_digit d_load d_fetch d_store""".split()
+# The assembly behind them
+WIDE_FILES = "self/wide", "lib/long"
+# The words of the language for some of them. SUB_BORROW has a number but is D_CARRY too.
+WIDE_WORDS = dict(digit="d_digit", add_carry="d_carry")
 BORROW = "sub_borrow"
 # The tokens never call this one of library.fast, so its number is behind theirs.
 INNER = "sign_of"
+# CALLS brings the parts from this one on, and LIBRARY the others, since a segment of the
+# compiler has a limited number of tables.
+SPLIT = "show"
 # The compiler calls these by other names than P_ and their own.
 OTHER_NAMES = dict(
     show_signed="signed",
@@ -548,9 +555,11 @@ def numbered(wide=False):
     machine += [name for name, _ in assembly("lib/tape.asm")]
     order = [*first, *machine, *procedures(tape)]
     common = len(dict.fromkeys(order))
-    order += [*(WIDE if wide else FRACTIONS), *procedures(others)]
-    alone = {name for name, _ in assembly("self/wide.asm")}
-    needed = called if wide else set(routines()) - alone
+    order += [*([*WIDE, BORROW] if wide else FRACTIONS), *procedures(others)]
+    if wide:
+        needed = behind(called.union(WIDE).intersection(routines()))
+    else:
+        needed = {*routines()} - {n for f in WIDE_FILES for n, _ in assembly(f + ".asm")}
     order += [name for name in routines() if name in needed]
     numbers = {name: FIRST + i for i, name in enumerate(dict.fromkeys(order))}
     return text, numbers, common
@@ -561,6 +570,7 @@ def made(wide=False):
     """The tokens of each procedure of the library, and the calls that are worth knowing."""
     text, numbers, common = numbered(wide)
     found, calls = compiled(text, numbers)
+    found |= {numbers[n]: b"" for n in (BORROW,) if n in numbers}
     last = FIRST + common
     for name, routine in routines().items():
         if name not in numbers:
@@ -593,12 +603,11 @@ def signatures(text, numbers, names):
 
 def last_wide():
     """The number behind those for LONG, FIXED and DECIMAL"""
-    end, first = FIRST + len(numbered(wide=True)[1]), FIRST + numbered()[2]
-    if end >= first + len(FRACTIONS):
+    if len(WIDE) >= len(FRACTIONS):
         raise ValueError(
             "LONG, FIXED and DECIMAL need more numbers than fractions have"
         )
-    return end
+    return FIRST + len(numbered(wide=True)[1])
 
 
 def known():
@@ -623,14 +632,15 @@ def known():
         for w in ("min", "max", "isqrt", "peek", "poke")
     }
     named |= {w: (EXTRA_WORD, wide_numbers[n]) for w, n in WIDE_WORDS.items()}
-    named[BORROW] = EXTRA_WORD, end
+    named[BORROW] = EXTRA_WORD, wide_numbers[BORROW]
     called = (f"{spelled(w)}, {t}, {n}" for w, (t, n) in named.items())
     constants = dict(
-        p_rare=numbers["refuse"],
+        p_split=numbers[SPLIT],
         p_fractions=last,
         p_own_fractions=last + len(FRACTIONS),
         p_end=FIRST + len(numbers),
-        p_borrow=end,
+        p_borrow=wide_numbers[BORROW],
+        p_wide_end=end,
         own_parameter=own_parameter,
         first_parameter=own_parameter + count,
     )
@@ -659,10 +669,10 @@ def library():
     """All that the compiler gets from library.fast, tape.fast, the files for fractions and
     for LONG, FIXED and DECIMAL and the machine code."""
     _, numbers, common = numbered()
-    rare, last, end = numbers["refuse"], FIRST + common, last_wide()
+    half_way, last, end = numbers[SPLIT], FIRST + common, last_wide()
     (parts, pairs), (wide_parts, wide_pairs) = made(), made(wide=True)
     # The parts for LONG, FIXED and DECIMAL follow those that every program can have.
-    small = lengths(parts, range(FIRST, rare)) + lengths(wide_parts, range(last, end))
+    small = lengths(parts, range(FIRST, half_way)) + lengths(wide_parts, range(last, end))
     others = [parts[n] for n in range(FIRST, last)] + [*wide_parts.values()]
     if max(map(len, others)) > 254:
         raise ValueError("only the parts for fractions may have more than 254 bytes")
@@ -681,7 +691,7 @@ def library():
         items[name] = listed(name, [*chain.from_iterable(rows), 0])
     fractions = lengths(parts, range(last, FIRST + len(numbers)))
     items["in_part"] = dict(
-        calls=stored(lengths(parts, range(rare, last)), 136),
+        calls=stored(lengths(parts, range(half_way, last)), 136),
         fraction_library=stored(fractions, 208),
         library=stored(small, 136),
     )

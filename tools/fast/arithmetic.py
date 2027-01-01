@@ -107,30 +107,6 @@ class Arithmetic:
         self.move(d, total)
         self.temp = base
 
-    def fixed_div(self, d, x, y):
-        # Both magnitudes are <= 32768. The remainder is strictly less
-        # than y, so a single word holds the shifted remainder and next bit.
-        self.compare("=", y, (0,), "trap")
-        self.move(d, (0,))
-        r = self.scratch(2)
-        self.move(r, (0,))
-
-        def step():
-            skip, zero = self.label(), self.label()
-            self.addsub(r, r, r)
-            self.test_bit(x[1], 7, zero, False)
-            self.addsub(r[:1], r[:1], (1,))
-            self.mark(zero)
-            self.addsub(x, x, x)
-            self.addsub(d, d, d)
-            self.compare("<", r, y, skip)
-            self.addsub(r, r, y, True)
-            self.addsub(d[:1], d[:1], (1,))
-            self.mark(skip)
-
-        # Shift in the dividend followed by twelve fractional zeroes.
-        self.counter(28, step)
-
     def binary_div(self, d, a, b, remainder):
         if self.opt == 2 and len(d) == 2:
             b = (*b, 0)[:2]
@@ -277,7 +253,7 @@ class Arithmetic:
         self.counter(n, step)
         self.temp = base
 
-    def word_product(self, d, a, b, wide, regs):
+    def word_product(self, d, a, b, shift, regs):
         """16x16 magnitudes. Two byte passes avoid shifting a word per bit."""
         x, y, total, count = regs[:2], regs[2:4], regs[4:8], regs[8]
         self.move(x, a)
@@ -357,10 +333,7 @@ class Arithmetic:
                 ]
             )
             self.emit(*code)
-        if wide:
-            self.move(d, total)
-        else:
-            self.resize_bits(d, total, -12)
+        self.resize_bits(d, total, -shift)
         if a != b:
             self.negate_if(d, a[-1])
             self.negate_if(d, b[-1])

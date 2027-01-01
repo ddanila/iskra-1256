@@ -1,7 +1,7 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// What programs with LONG, FIXED and DECIMAL call when the Iskra compiles them, with wide.asm.
-// The build puts both into the compiler as tokens.
-// The operands wait in RAM, the last one on top, and so does the result. A FIXED is a word.
+// What programs with LONG, FIXED and DECIMAL call when the Iskra compiles them, with wide.asm
+// and lib/long.asm. The build puts them into the compiler as tokens.
+// The operands wait in RAM, the last one on top, and so does the result.
 
 // A whole number becomes a LONG, and with MINUS it may have a sign.
 proc l_from(n: word, minus: byte)
@@ -65,84 +65,6 @@ end
 
 proc l_abs()
     byte below = l_sign()
-end
-
-proc l_times()
-    word bh = w_pop()
-    word bl = w_pop()
-    word ah = w_pop()
-    word al = w_pop()
-    w_push(product(al, bl, 0))
-    w_push(product(al, bl, 1) + al * bh + ah * bl)
-end
-
-// All 32 bits of the product of two numbers with a sign
-proc l_product(a: word, b: word)
-    word high = product(a, b, 1)
-    if a >= 32768
-        high -= b
-    end
-    if b >= 32768
-        high -= a
-    end
-    w_push(product(a, b, 0))
-    w_push(high)
-end
-
-// The quotient, or the remainder, which has the sign of the first number
-proc l_ratio(remainder: byte)
-    byte below = l_sign()
-    word bh = w_pop()
-    word bl = w_pop()
-    byte minus = l_sign()
-    word ah = w_pop()
-    word al = w_pop()
-    word rh = 0
-    word rl = 0
-    byte n = 32
-    // Division by zero stops here.
-    while bh == 0 and bl == 0
-    end
-    if ah == 0
-        ah = al
-        al = 0
-        n = 16
-    end
-    repeat
-        rh += rh
-        if rl >= 32768
-            rh += 1
-        end
-        rl += rl
-        if ah >= 32768
-            rl += 1
-        end
-        ah += ah
-        if al >= 32768
-            ah += 1
-        end
-        al += al
-        if rh > bh or rh == bh and rl >= bl
-            if rl < bl
-                rh -= 1
-            end
-            rl -= bl
-            rh -= bh
-            al += 1
-        end
-        n -= 1
-    until n == 0
-    if remainder != 0
-        w_push(rl)
-        w_push(rh)
-        below = 0
-    else
-        w_push(al)
-        w_push(ah)
-    end
-    if below != minus
-        l_negate()
-    end
 end
 
 // A shift to the left, or to the right with the sign
@@ -245,56 +167,19 @@ proc l_root()
     w_push(0)
 end
 
-// A product of 24 bits behind the point gets 12, like a FIXED.
-proc l_cut(): integer
-    byte below = l_sign()
+// A FIXED has its whole part in the upper word.
+proc f_from(n: word)
+    w_push(0)
+    w_push(n)
+end
+
+// The whole part, always the one closer to 0
+proc f_whole(): integer
     word high = w_pop()
-    word n = (high shl 4) + (w_pop() shr 12)
-    if below != 0
-        return 0 - n
+    if w_pop() != 0 and high >= 32768
+        high += 1
     end
-    return n
-end
-
-proc f_ratio(a: word, b: word): integer
-    byte below = 0
-    if a >= 32768
-        a = 0 - a
-        below = 1
-    end
-    if b >= 32768
-        b = 0 - b
-        below = 1 - below
-    end
-    // Division by zero stops here.
-    while b == 0
-    end
-    word rest = 0
-    byte n = 28
-    repeat
-        rest += rest
-        if a >= 32768
-            rest += 1
-        end
-        a += a
-        if rest >= b
-            rest -= b
-            a += 1
-        end
-        n -= 1
-    until n == 0
-    if below != 0
-        return 0 - a
-    end
-    return a
-end
-
-// The whole part of a FIXED
-proc f_whole(a: word): integer
-    if a >= 32768
-        return 0 - ((0 - a) shr 12)
-    end
-    return a shr 12
+    return high
 end
 
 // Packed decimals. The calculation takes place at $00, with the second number at $08 and

@@ -422,10 +422,11 @@ class Expressions:
                 if len(v) > len(d) or dt == "bool" and t != "bool":
                     raise ValueError("argument type for " + name)
                 self.move(d, v)
-            body = self.bodies[name][1:-2] if name not in self.externals else []
+            shared = name in self.externals or name in self.inside
+            body = [] if shared else self.bodies[name][1:-2]
             if (
                 self.opt == 2
-                and name not in self.externals
+                and not shared
                 and sum(size(o) for g in body for o in g.ops)
                 <= (10 if self.safe else 4)
                 and all(
@@ -464,14 +465,6 @@ class Expressions:
             return self.string_op(name, args)
         if name == "digit" and len(args) == 2:
             return "byte", self.digit(*args)
-        if name == "q12" and len(args) == 1:
-            t, v = self.value(args[0])
-            if t != "long":
-                raise ValueError("q12 requires a wide product")
-            d = self.scratch(2)
-            self.resize_bits(d, self.magnitude(v), -12)
-            self.negate_if(d, v[-1])
-            return "fixed", d
         if name in CASTS + BUILTINS:
             return self.intrinsic(name, args)
         arity = {

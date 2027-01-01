@@ -228,17 +228,7 @@ class Semantics:
             self.opt == 2
             and len(self.free) > 48
             and not self.free[8].startswith("[")
-            and any(
-                x and (x[0] == "*" or x[0] == "call" and x[1] == "mulwide")
-                for x in nodes
-            )
-            and (
-                "fixed" in [t for _, t in p.args]
-                or any(
-                    len(x) == 5 and x[0] == "decl" and x[2] == "fixed" for x in nodes
-                )
-                or any(map(widened, nodes))
-            )
+            and any(map(widened, nodes))
         ):
             self.product_regs = tuple(self.free[:9])
             self.free = self.free[9:]

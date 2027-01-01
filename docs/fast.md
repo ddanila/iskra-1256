@@ -320,7 +320,7 @@ and results remain JSON integers.
 | `sbyte` | 1 | −128 | 127 |
 | `integer` | 2 | −32768 | 32767 |
 | `long` | 4 | −2147483648 | 2147483647 |
-| `fixed` | 2 | −8 | 7.999755859375 |
+| `fixed` | 4 | −32768 | 32767.9999847412109375 |
 
 Signed storage is little-endian two's complement. Values wrap to the
 destination width, including the minimum value under negation or `abs`.
@@ -336,20 +336,20 @@ variables, narrowing them and crossing between integer and fixed-point arithmeti
 explicit conversions such as `long(x)`, `fixed(x)` or `byte(x)`. Widening a signed
 integer extends its sign. Narrowing drops high bits.
 
-A `fixed` cell pair stores an integer in units of 1/4096. Decimal
-literals are scaled with integer arithmetic. Conversion, multiplication
-and division truncate toward zero. A product uses 32 bits before
-rescaling. Use `mulwide(x,y)` to retain the full signed product as a
-`long` in units of 1/16777216. For example, compare
-`mulwide(x,x) + mulwide(y,y)` with 67108864 for an escape radius of two
-when the sum is known to fit a signed 32-bit value.
+A `fixed` has four bytes, two before the point and two behind it. So it counts in units of
+1/65536, and sums and comparisons are those of a `long`. Decimal literals are scaled with
+integer arithmetic. Conversion, multiplication and division truncate toward zero, and a
+result that is too large wraps.
 
-`long(x) * long(y)` of two `integer` values takes the same short way, because O2 sees that
-16 bits hold each factor. Over the common [Mandelbrot](../examples/fast/common/mandelbrot.fi)
-it makes compiled code faster than the ROM, 44 s against 56 s.
-
-Use `q12(product)` to return a wide product to Q4.12 with truncation
-toward zero.
+Products and quotients of `fixed` and `long` come from [one set of
+routines](../examples/fast/lib/long.asm), which a program has once however often it uses them.
+A product takes 1 to 3 ms, a quotient of `fixed` 4 to 10 ms and one of `long` 2 to 4 ms. A
+power of two as a constant only moves bits. Where time matters and the numbers are small,
+choose the units yourself: `long(x) * long(y) / 4096` multiplies two `integer` values that
+count in 1/4096. Compiled with `-O2` it takes 1.2 ms, because 16 bits hold each factor.
+The [Mandelbrot](../examples/fast/projects/mandelbrot.fast) does that. Over the
+[common one](../examples/fast/common/mandelbrot.fi) the same products make compiled code
+faster than the ROM, 44 s against 56 s.
 
 ## Packed decimal and application data
 
@@ -537,7 +537,7 @@ can use this module.
 ```
 
 * Parameters are positional. Bind each to an A or B cell or a page-zero
-  address such as `$32`. Give one binding per byte, low byte first. A `fixed` takes two and a `long` takes four.
+  address such as `$32`. Give one binding per byte, low byte first. A `fixed` or a `long` takes four.
   A result may reuse input cells. Declare all other writable cells with
   `.clobber A0, B3`. The caller must expect parameters to change.
 * FAST stages arguments before filling registers. It reserves external
@@ -653,10 +653,7 @@ becomes branches. FAST still evaluates both sides of `and` and `or` where
 skipping one could hide a call, a trap or a device access. `a[i] += x`
 computes the address once. An ascending sum from zero can
 run backwards. Unsigned byte division uses repeated subtraction.
-Wider inputs use bounded binary long division. O2 divides fixed-point
-magnitudes in 28 iterations, feeding 16 dividend bits and twelve
-fractional zeroes into a 16-bit remainder. No shifted remainder exceeds
-65535. Nibble loads and stores rescale products through A7. Repeated
+Words use bounded binary long division. Nibble loads and stores rescale products through A7. Repeated
 wide operations can share a procedure-local helper with a disjoint
 33-byte workspace. Variable bit operations can be expensive.
 
@@ -746,7 +743,7 @@ gap is the four microseconds spent copying the initial index for sum(5).
 `make fast-bench` fails if any original case slows down relative to the baseline
 at `2b02b96` or if the geometric mean exceeds 1.03. The separate `extended` results cover edge values,
 sorting distributions, spills, page changes, shifts and calls. These
-additional workloads have their own mean of 1.069 against a limit of 1.10.
+additional workloads have their own mean of 1.049 against a limit of 1.10.
 The signed and fixed group has a limit of 1.20. Each decimal case must
 also stay within 1.20 times assembly time. The Mandelbrot limit is 1.25.
 
@@ -754,23 +751,23 @@ also stay within 1.20 times assembly time. The Mandelbrot limit is 1.25.
 
 The [numeric benchmark](../tools/fast/number_bench.py) evaluates
 x = 0.75, y = 0.5 and c = 0.125 + 0.25i. These inputs and all expected
-outputs are exactly representable in Q4.12 and decimal. The [hand
-routines](../examples/fast/numeric) assume nonnegative operands and
-a positive divisor. FAST accepts signed inputs and checks the divisor.
+outputs are exactly representable in both formats. The assembly calls the [same
+routines](../examples/fast/lib/long.asm) as FAST, with [its own code](../examples/fast/numeric/complex.asm)
+around them, so the difference is what the compiler adds.
 П7 uses its own decimal arithmetic. The table gives nominal microseconds
-on the same 4 KiB model with core `7831abcf`.
+on the same 4 KiB model with core `c1cc0c05`.
 
 | Kernel | Assembly | FAST O2 | П7 |
 |---|---:|---:|---:|
-| x × y | 1296.4 | 996.0 | 3738.4 |
-| x² | 1324.8 | 985.6 | 3738.4 |
-| x / y | 2226.4 | 2662.2 | 4432.8 |
-| x × y + 0.125 | 1314.0 | 1005.6 | 4597.0 |
-| (x + yi)² + c | 4019.6 | 3224.6 | 15840.9 |
+| x × y | 943.2 | 998.8 | 3738.4 |
+| x² | 1011.0 | 1047.8 | 3738.4 |
+| x / y | 4275.8 | 4337.0 | 4432.8 |
+| x × y + 0.125 | 950.6 | 1055.6 | 4597.0 |
+| (x + yi)² + c | 3228.9 | 3323.3 | 15840.9 |
 
 The complex step checks both outputs, 0.4375 and 1. The geometric
 mean of FAST O2 time divided by assembly time across these five cases
-and signed addition and subtraction is 0.883. For packed decimal add
+and signed addition and subtraction is 1.035. For packed decimal add
 and subtract, FAST takes 181.4 µs each versus 188.6 µs for assembly.
 FAST retains six result bytes in registers. Assembly stores all eight.
 П7 takes 2620.9 and 2877.2 µs respectively.
@@ -780,13 +777,13 @@ FAST retains six result bytes in registers. Assembly stores all eight.
 Run `make fast-mandelbrot` for a 32 × 16 grid with a 32-iteration limit.
 The [FAST program](../examples/fast/projects/mandelbrot.fast) stores
 escape counts in RAM pages 1 and 2. Zero means no escape within the
-limit. On the 4 KiB model FAST O2 takes 24.236 simulated seconds and
-1578 program bytes. Hand assembly takes 24.336 seconds and 469 bytes.
+limit. On the 4 KiB model FAST O2 takes 24.221 simulated seconds and
+1559 program bytes. Hand assembly takes 24.336 seconds and 469 bytes.
 Both match the [integer reference](../tools/fast/mandelbrot.py) at
 every point. П7 takes 225.593 seconds summed over individual points,
 excluding input and output. It agrees with the 70-digit decimal
 reference everywhere. Eight counts differ between the two arithmetic
-models because Q4.12 truncates intermediate products.
+models because units of 1/4096 truncate intermediate products.
 
 ### Timing boundaries and inputs
 

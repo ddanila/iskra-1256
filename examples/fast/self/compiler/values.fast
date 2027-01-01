@@ -9,7 +9,7 @@ table orders = 1, 6, 5, 2, 4, 3
 // behind FR_ABS, and 0 for what needs whole numbers.
 table acts = 2, 0, 3, 0, 128, 129, 1, 2, 130, 0, 0, 0, 4, 5, 0, 6, 7, 0, 8
 
-// The type of a value. A FIXED is a word like any other here, but a number is not.
+// The type of a value. All but the first one and a fraction wait in RAM.
 const k_plain = 0
 const k_fixed = 1
 const k_long = 2
@@ -202,14 +202,6 @@ proc whole()
     end
 end
 
-// How many words has a value of this type?
-proc words_of(kind: byte): byte
-    if kind == k_decimal
-        return 4
-    end
-    return 2
-end
-
 // The next one of the words that wait
 proc pop_word()
     out2(t_open, p_w_pop)
@@ -303,9 +295,8 @@ proc pair(at_: byte): byte
     return (stack[at_ + row_digits] shl 4) + stack[at_ + row_digits + 1]
 end
 
-// Make a number of the first digits, with its lowest byte first. The last byte that it may
-// have holds the sign.
-proc whole_number(last_: byte, top: byte)
+// Make a number of the first digits, with its lowest byte first. The last one holds the sign.
+proc whole_number(last_: byte)
     for k = 0 to 3
         zone[k] = 0
     end
@@ -320,9 +311,9 @@ proc whole_number(last_: byte, top: byte)
             fail(3)
         end
     end
-    if zone[top] >= 128
+    if zone[3] >= 128
         // Only the lowest number has this, and a minus belongs to it.
-        zone[top] -= 128
+        zone[3] -= 128
         if negative == 0 and t != s_negate
             fail(3)
         end
@@ -331,7 +322,7 @@ proc whole_number(last_: byte, top: byte)
     more = 1
     for k = 0 to 3
         if zone[k] != 0
-            if last_ == 0 or k > top
+            if last_ == 0
                 fail(3)
             end
         end
@@ -342,7 +333,7 @@ proc whole_number(last_: byte, top: byte)
         end
     end
     if last_ == 0
-        zone[top] += 128
+        zone[3] += 128
     end
 end
 
@@ -357,24 +348,17 @@ proc push_word(n: word)
     end_call()
 end
 
-proc fixed_number()
-    if point == 2
-        fail(3)
+// A LONG or a FIXED of so many digits before the point
+proc wide_number(digits: byte)
+    digits_down(digits)
+    if said == k_fixed
+        for k = 1 to 16
+            twice(31, 0)
+        end
     end
-    digits_down(4)
-    for k = 1 to 12
-        twice(31, 0)
-    end
-    whole_number(4, 1)
-    word_number(word_at(0), 1)
-    push_kind(k_plain)
-end
-
-proc long_number()
-    digits_down(15)
-    whole_number(15, 3)
+    whole_number(digits)
     push_word(word_at(0))
-    push_kind(k_long)
+    push_kind(said)
     push_word(word_at(2))
 end
 
@@ -418,7 +402,7 @@ end
 // Values
 
 proc variable(n: byte, kind: byte)
-    if kind < k_long
+    if kind == k_plain
         out(n)
         push_kind(k_plain)
         return
@@ -501,12 +485,13 @@ proc operand()
         read_number()
         if said == k_fraction
             fraction_number()
-        else if said == k_fixed
-            fixed_number()
-        else if said == k_long
-            long_number()
-        else
+        else if said == k_decimal
             decimal_number()
+        else
+            if said == k_fixed and point == 2
+                fail(3)
+            end
+            wide_number(9 + (said == k_long) * 6)
         end
         return
     end
@@ -552,28 +537,31 @@ proc operand()
         what = e_ram
     else if op == t_open
         what = e_call
-        if said >= k_long
+        if said != k_plain
             if name >= p_abs and name <= p_isqrt
                 what = e_fold
             else
                 begin_call(name)
             end
-        else if name == p_l_cut or name == p_d_digit or name == p_d_carry or name == p_borrow
+        else if name == p_d_digit or name == p_d_carry or name == p_borrow
             what = e_fold
         else
             out2(op, name)
         end
     else if op == s_convert
-        if name == s_long
+        byte to_ = name and 63
+        if to_ == s_long
             begin_call(p_l_from)
-        else if name == s_decimal
+        else if to_ == s_fixed
+            begin_call(p_f_from)
+        else if to_ == s_decimal
             begin_call(p_d_from)
-        else if name == s_ram
+        else if to_ == s_ram
             begin_call(p_w_push)
-        else if name == s_real
+        else if to_ == s_real
             begin_call(p_ffrom)
         else
-            out2(op, name and 63)
+            out2(op, to_)
         end
     else if said == k_decimal
         begin_call(p_d_load)
@@ -645,9 +633,15 @@ proc operator(op: byte)
         else
             act_with(p_d_add, op - t_plus)
         end
+    else if kind == k_fixed and op != t_mod
+        if op == t_divide
+            begin_call(p_f_ratio)
+        else
+            begin_call(p_f_times)
+        end
     else if op == t_divide or op == t_mod
         if far == 0
-            act_with(p_l_ratio, op - t_divide)
+            begin_call(p_l_ratio + op - t_divide)
         else
             act_with(p_d_ratio, op - t_divide)
         end
@@ -704,7 +698,7 @@ proc end_name()
     byte name = stack[cn + row_name]
     byte kind = stack[cn + row_kind]
     if stack[cn + row_ending] == e_call
-        if kind >= k_long
+        if kind != k_plain
             end_call()
             full = kind == k_fraction
         else
@@ -721,7 +715,7 @@ proc end_name()
         if direct == 0 or deep != 0
             inner = 1
         end
-        if kind >= k_long and inner != 0
+        if kind != k_plain and inner != 0
             out(s_void)
             begun = 1
         else
@@ -732,18 +726,13 @@ proc end_name()
             // Its values have been waiting there.
             out(s_join)
         end
-        if kind < k_long
-            kind = k_plain
-        end
         push_kind(kind)
         return
     end
     // Its values wait in RAM.
-    if kind < k_long
+    if kind == k_plain
         tn -= 1
-        if name == p_l_cut
-            out2(t_open, name)
-        else if name != p_d_digit
+        if name != p_d_digit
             tn -= 1
             out2(t_open, p_d_carry)
             argument(name == p_borrow)
@@ -755,7 +744,7 @@ proc end_name()
     if name == p_abs
         if kind == k_fraction
             act(p_fr_abs)
-        else if kind == k_long
+        else if kind != k_decimal
             act(p_l_abs)
         end
     else if name == p_isqrt
@@ -765,10 +754,10 @@ proc end_name()
         if name == p_max
             relation = 5
         end
-        if kind == k_long
-            act_with(p_l_pick, relation)
-        else
+        if kind == k_decimal
             act_with(p_d_pick, relation)
+        else
+            act_with(p_l_pick, relation)
         end
         end_call()
         tn -= 1
@@ -837,21 +826,11 @@ proc end_bracket()
         return
     end
     if op == s_convert_end
-        if name == s_long or name == s_decimal or name == s_ram or name == s_real
-            out(t_argument)
-            if name == s_long or name == s_real
-                out2(s_sign, t_argument)
-            end
-            end_call()
-            if name == s_real
-                push_fraction()
-                return
-            end
-            push_kind(k_long + (name == s_decimal))
-            return
-        end
         if kind == k_long
             out2(t_open, p_l_low)
+            end_value()
+        else if kind == k_fixed
+            out2(t_open, p_f_whole)
             end_value()
         else if kind == k_decimal
             out2(t_open, p_d_word)
@@ -862,6 +841,23 @@ proc end_bracket()
             end
             out(t_argument)
             end_value()
+        end
+        name = name and 63
+        kind = type_of(name)
+        if kind != k_plain or name == s_ram or name == s_real
+            out(t_argument)
+            // What waits since before the bracket belongs to this call.
+            begun = stack[cn + row_begun]
+            if kind == k_long or name == s_real
+                out2(s_sign, t_argument)
+            end
+            end_call()
+            if name == s_real
+                push_fraction()
+                return
+            end
+            push_kind(kind)
+            return
         end
     end
     out(op)
@@ -902,7 +898,7 @@ end
 
 proc end_block()
     if blocks == 0
-        if gives >= k_long and returned == 0
+        if gives != k_plain and returned == 0
             fail(x_return)
         end
         return
@@ -974,7 +970,7 @@ proc begin_statement()
     if op == t_open or op == s_call
         // Nothing takes the value of a call.
         direct = op == s_call
-        if said >= k_long
+        if said != k_plain
             direct = 1
             ending = t_open
         end
@@ -1078,7 +1074,7 @@ proc begin_statement()
             if waiting == 32
                 fail(8)
             end
-            if t == s_long or t == s_decimal
+            if type_of(t) != k_plain
                 in_ram = 1
             end
             next()
@@ -1090,9 +1086,8 @@ proc begin_statement()
             waiting = 0
         end
         copy(1)
-        gives = k_plain
-        if t == s_long or t == s_decimal
-            gives = k_long
+        gives = type_of(t)
+        if gives != k_plain
             next()
         else if t != t_line
             copy(1)
@@ -1139,12 +1134,8 @@ proc take_values()
     byte name = first
     for i = row_types to row_types + waiting - 1
         byte type_ = stack[i]
-        byte n = 1
-        if type_ == s_long
-            n = 2
-            type_ = t_word
-        else if type_ == s_decimal
-            n = 4
+        byte n = words_of(type_of(type_))
+        if n != 1
             type_ = t_word
         end
         name += n
@@ -1157,8 +1148,8 @@ proc take_values()
     while waiting != 0
         waiting -= 1
         type_ = stack[row_types + waiting]
-        if type_ == s_long or type_ == s_decimal
-            ending = k_long + (type_ == s_decimal)
+        ending = type_of(type_)
+        if ending != k_plain
             name -= words_of(ending)
             place = name
             keep_words()
@@ -1350,7 +1341,7 @@ proc read_line()
             end_statement()
             return
         else if op == s_negate
-            if stack[tn - 1] < k_long
+            if stack[tn - 1] == k_plain
                 copy(1)
             else
                 next()

@@ -1,22 +1,23 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// Q4.12 pixel centres. Each half of the grid occupies one RAM page.
+// Integers count in units of 1/4096 here. No number gets to 8, so 16 bits hold them all, and
+// their products take half the time of FIXED ones. Each half of the grid occupies one page.
 byte top[256]
 byte bottom[256]
 
-proc escape(cr: fixed, ci: fixed): byte
-    fixed x = 0
-    fixed y = 0
+proc escape(cr: integer, ci: integer): byte
+    integer x = 0
+    integer y = 0
     long xx = 0
     long yy = 0
     for step = 1 to 32
-        fixed xy = x * y
-        x = q12(xx) - q12(yy) + cr
+        integer xy = integer(long(x) * long(y) / 4096)
+        x = integer(xx / 4096) - integer(yy / 4096) + cr
         y = xy + xy + ci
-        if x > 2 or x < -2 or y > 2 or y < -2
+        if x > 8192 or x < -8192 or y > 8192 or y < -8192
             return step
         end
-        xx = mulwide(x,x)
-        yy = mulwide(y,y)
+        xx = long(x) * long(x)
+        yy = long(y) * long(y)
         if xx + yy > 67108864
             return step
         end
@@ -25,10 +26,10 @@ proc escape(cr: fixed, ci: fixed): byte
 end
 
 proc main()
-    fixed ci = -0.9375
+    integer ci = -3840
     byte index = 0
     for row = 0 to 15
-        fixed cr = -1.953125
+        integer cr = -8000
         for col = 0 to 31
             byte count = escape(cr, ci)
             if row < 8
@@ -37,8 +38,8 @@ proc main()
                 bottom[index] = count
             end
             index += 1
-            cr += 0.09375
+            cr += 384
         end
-        ci += 0.125
+        ci += 512
     end
 end

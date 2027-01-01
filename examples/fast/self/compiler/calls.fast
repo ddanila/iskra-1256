@@ -324,9 +324,9 @@ proc check_calls()
     end
 end
 
-// Write the parts for tape and devices that each segment uses, each behind its length. A 0
+// Write the parts from P_SPLIT on that each segment uses, each behind its length. A 0
 // ends those of a segment.
-proc add_rare()
+proc add_later()
     np = tp
     ni = ti
     page last = uses
@@ -335,7 +335,7 @@ proc add_rare()
         uses += 1
         part = 0
         spot = 0
-        for helper = p_rare to p_fractions - 1
+        for helper = p_split to p_fractions - 1
             byte extent = next_part()
             // From FIRST_OWN on it is a procedure of the program.
             byte used = 0
@@ -372,6 +372,6 @@ proc main()
     until t == 0
     // The number of the last row
     zone[0] = uses - firsts
-    add_rare()
+    add_later()
     restart
 end

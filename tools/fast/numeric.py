@@ -1,12 +1,14 @@
-"""Signed scalars, exact Q4.12 literals and conversions for native FAST."""
+"""Signed scalars, exact fixed-point literals and conversions for native FAST."""
 
 import re
 from .backend import PAIRS, TABLES, width, literal, extend
 
 SIGNED = ("sbyte", "integer", "long", "fixed")
 CASTS = SIGNED + ("byte", "word")
-BUILTINS = ("abs", "min", "max", "isqrt", "mulwide")
-SCALE = 4096
+BUILTINS = ("abs", "min", "max", "isqrt")
+# A FIXED counts in units of 1/65536.
+POINT = 16
+SCALE = 1 << POINT
 STEPS = ("+", "-", "*", "/", "mod", "and", "or", "xor", "shl", "shr", "neg")
 
 
@@ -23,7 +25,7 @@ def encode(t, n):
         whole, _, fraction = str(n).lstrip("+-").partition(".")
         denom = 10 ** len(fraction)
         numerator = int(whole + fraction) * SCALE
-        if numerator > (32768 if str(n).startswith("-") else 32767) * denom:
+        if numerator > (1 << 31) * denom - (not str(n).startswith("-")):
             raise ValueError("fixed argument out of range")
         n = (numerator // denom) * (-1 if str(n).startswith("-") else 1)
     if type(n) != int:
@@ -50,7 +52,7 @@ def decode(t, n):
     return (
         ("-" if n < 0 else "")
         + str(whole)
-        + (f".{frac * 5**12:012d}".rstrip("0") if frac else "")
+        + (f".{frac * 5**POINT:0{POINT}d}".rstrip("0") if frac else "")
     )
 
 
@@ -99,10 +101,6 @@ class Numeric:
                 return name
             if name in CASTS:
                 return name
-            if name == "q12":
-                return "fixed"
-            if name == "mulwide":
-                return "long"
             if name in ("min", "max") and len(e) == 4:
                 if "decimal" in map(self.hint, e[2:]):
                     return "decimal"
@@ -166,15 +164,13 @@ class Numeric:
             return literal(n, w)
         if t == "fixed":
             d = self.scratch(w)
-            self.resize_bits(d, self.magnitude(v), -12)
+            self.resize_bits(d, self.magnitude(v), -POINT)
             self.negate_if(d, v[-1])
             return d
         if target == "fixed":
             if len(v) == 1:
                 v = self.convert(t, v, "integer", True)
-            d = self.scratch(w)
-            self.resize_bits(d, v, 12)
-            return d
+            return 0, 0, *v[:2]
         if len(v) >= w:
             return v[:w]
         if t not in SIGNED:
@@ -217,7 +213,7 @@ class Numeric:
     def signed_math(self, d, a, b, op, t):
         if op in ("/", "mod") and not any(b):
             raise ValueError("division by zero")
-        if self.opt == 2 and op in ("*", "/"):
+        if (self.opt == 2 or t == "fixed") and op in ("*", "/"):
             if op == "*" and all(isinstance(n, int) for n in a):
                 a, b = b, a
             if all(isinstance(n, int) for n in b):
@@ -226,7 +222,7 @@ class Numeric:
                     self.move(d, (0,))
                     return
                 if abs(k).bit_count() == 1:
-                    bits = abs(k).bit_length() - 1 - (12 if t == "fixed" else 0)
+                    bits = abs(k).bit_length() - 1 - (POINT if t == "fixed" else 0)
                     if op == "/":
                         bits = -bits
                     if bits < 0:
@@ -276,52 +272,43 @@ class Numeric:
         self.move(d, z)
 
     def emit_math(self, d, a, b, op, t):
-        fixed = t == "fixed"
         if op in ("+", "-"):
             self.addsub(d, a, b, op == "-")
             return
         if op in ("or", "and", "xor"):
-            if fixed:
+            if t == "fixed":
                 raise ValueError("fixed bitwise operation")
             self.bitwise(op, d, a, b)
             return
         if op in ("/", "mod") and not any(b):
             raise ValueError("division by zero")
-        if op == "*" and not fixed:
+        if op == "*":
             if len(d) == 1:
                 self.product(d, a, b)
             else:
                 self.binary_product(d, a, b)
             return
-        if fixed and self.product_regs and op in ("*", "mulwide"):
-            self.decisions.append("two-pass register product")
-            self.word_product(d, a, b, op == "mulwide", self.product_regs)
-            return
         x, y = self.magnitude(a), self.magnitude(b)
-        if fixed and op == "/" and self.opt == 2:
-            self.fixed_div(d, x, y)
-            self.negate_if(d, a[-1])
-            self.negate_if(d, b[-1])
-            self.decisions.append("28-bit fixed division")
-            return
-        w = 4 if fixed and op != "mod" else len(d)
-        tmp = self.scratch(w)
-        if op in ("*", "mulwide"):
-            self.binary_product(tmp, extend(x, w), y, consume=True)
-            if op == "*":
-                self.resize_bits(d, tmp, -12)
-            else:
-                self.move(d, tmp[: len(d)])
-        else:
-            if fixed and op == "/":
-                scaled = self.scratch(w)
-                self.resize_bits(scaled, x, 12)
-                x = scaled
-            self.binary_div(tmp, x, extend(y, w), op == "mod")
-            self.move(d, tmp[: len(d)])
+        tmp = self.scratch(len(d))
+        self.binary_div(tmp, x, y, op == "mod")
+        self.move(d, tmp)
         self.negate_if(d, a[-1])
         if op != "mod":
             self.negate_if(d, b[-1])
+
+    def integer_product(self, d, a, b, shift=0):
+        """All bits of the product of two integers, or what is left after a shift to the
+        right of its amount."""
+        if self.product_regs:
+            self.decisions.append("two-pass register product")
+            self.word_product(d, a, b, shift, self.product_regs)
+            return
+        total = self.scratch(4)
+        x = extend(self.magnitude(a), 4)
+        self.binary_product(total, x, self.magnitude(b), consume=True)
+        self.resize_bits(d, total, -shift)
+        self.negate_if(d, a[-1])
+        self.negate_if(d, b[-1])
 
     def narrow(self, e):
         """An operand of a long product without its widening, if 16 bits hold it."""
@@ -331,10 +318,10 @@ class Numeric:
             return self.narrow(e[2])
         return e if self.hint(e) in ("sbyte", "integer") else None
 
-    def signed_value(self, e, t):
+    def signed_value(self, e, t, w=None):
+        """An operation on operands of this type, or the lowest W bytes of its result."""
         op = e[0]
-        w = width(t)
-        d = self.scratch(w)
+        d = self.scratch(w or width(t))
         if op == "neg":
             self.addsub(d, (0,), self.operand(e[1], t), True)
         elif op in ("shl", "shr"):
@@ -344,20 +331,32 @@ class Numeric:
                 raise ValueError("invalid shift")
             self.signed_shift(d, a, b, op == "shr")
         else:
-            small = self.opt == 2 and (op, t) == ("*", "long")
-            factors = [self.narrow(x) for x in e[1:]] if small else [None]
+            product, shift = e, 0
+            k = self.constant(e[2])
+            if op == "/" and isinstance(k, int) and k > 0 and k.bit_count() == 1:
+                product, shift = e[1], k.bit_length() - 1
+            factors = [None]
+            if self.opt == 2 and t == "long" and product[0] == "*":
+                factors = [self.narrow(x) for x in product[1:]]
             # A constant factor has shorter ways than a product.
             if any(x is None or self.constant(x) is not None for x in factors):
                 a, b = self.pair(e[1], e[2], t)
                 self.signed_math(d, a, b, op, t)
             else:
                 a, b = self.pair(*factors, "integer")
-                self.signed_math(d, a, b, "mulwide", "fixed")
+                self.integer_product(d, a, b, shift)
                 self.decisions.append("product of two integers")
         return t, d
 
+    def narrows(self, e):
+        """Whether this is a LONG that only moves bits down, so few bytes can do."""
+        if self.opt < 2 or not isinstance(e, tuple) or e[0] != "/":
+            return False
+        k = self.constant(e[2])
+        return self.hint(e) == "long" and isinstance(k, int) and abs(k) > 1 and abs(k).bit_count() == 1
+
     def intrinsic(self, name, args):
-        if len(args) != (2 if name in ("min", "max", "mulwide") else 1):
+        if len(args) != (2 if name in ("min", "max") else 1):
             raise ValueError("bad argument count for " + name)
         if name in CASTS:
             n = self.constant(args[0])
@@ -365,13 +364,10 @@ class Numeric:
                 return name, self.operand(args[0], name)
             if isinstance(n, int) and n < 0:
                 return name, literal(n, width(name))
+            if self.narrows(args[0]) and width(name) < 4:
+                return name, self.signed_value(args[0], "long", width(name))[1]
             t, v = self.value(args[0])
             return name, self.convert(t, v, name, True)
-        if name == "mulwide":
-            a, b = self.pair(*args, "fixed")
-            d = self.scratch(4)
-            self.signed_math(d, a, b, "mulwide", "fixed")
-            return "long", d
         if name in ("min", "max"):
             t = self.numeric_type(args)
             if t:

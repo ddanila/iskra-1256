@@ -63,9 +63,9 @@ class Numeric(unittest.TestCase):
 
     def test_wide(self):
         rng = random.Random(1256)
-        for t, bits in [("integer", 16), ("long", 32), ("fixed", 16)]:
+        for t, bits in [("integer", 16), ("long", 32), ("fixed", 32)]:
             high = 1 << (bits - 1)
-            scale = 4096 if t == "fixed" else 1
+            scale = 65536 if t == "fixed" else 1
             cases = [
                 (-high, -1),
                 (-high, high - 1),
@@ -126,7 +126,8 @@ class Numeric(unittest.TestCase):
                 ("x*0.5", "fixed", "-0.625"),
                 ("x * -2", "fixed", "2.5"),
                 ("integer(x)", "integer", -1),
-                ("mulwide(x,0.5)", "long", -10485760),
+                ("x * 100.25", "fixed", "-125.3125"),
+                ("x / 0.001", "fixed", "-1260.30767822265625"),
                 ("fixed(integer(x))", "fixed", "-1"),
             ]:
                 c = Compiler(f"proc main(x: fixed): {out}\nreturn {expr}\nend", opt)
@@ -135,14 +136,14 @@ class Numeric(unittest.TestCase):
     def test_exact(self):
         for value, text in [
             (0, "0"),
-            (1, "0.000244140625"),
-            (65535, "-0.000244140625"),
-            (32768, "-8"),
-            (32767, "7.999755859375"),
+            (1, "0.0000152587890625"),
+            (2**32 - 1, "-0.0000152587890625"),
+            (2**31, "-32768"),
+            (2**31 - 1, "32767.9999847412109375"),
         ]:
             self.assertEqual(decode("fixed", value), text)
             self.assertEqual(encode("fixed", text), value)
-        self.assertEqual(encode("fixed", "-0.00024414062499999999"), 0)
+        self.assertEqual(encode("fixed", "-0.00001525878906249999"), 0)
         for expr in ("1.5", "x / 0"):
             with self.assertRaises(ValueError):
                 Compiler(f"proc main(x: integer,y: byte): integer\nreturn {expr}\nend")
@@ -155,12 +156,12 @@ class Numeric(unittest.TestCase):
             args=["-1.25"],
             files={
                 "main.fast": "extern proc pass(x: fixed): fixed\nproc main(x: fixed): fixed\nreturn pass(x)\nend",
-                "lib.asm": ".proc pass\n.param x,fixed,B0,B1\n.result fixed,B0,B1\n RET\n.endproc",
+                "lib.asm": ".proc pass\n.param x,fixed,B0,B1,B2,B3\n.result fixed,B0,B1,B2,B3\n RET\n.endproc",
             },
         )
         r = build(spec)
         self.assertEqual(r["debug"]["frames"]["main"]["resultType"], "fixed")
-        self.assertEqual(list(r["debug"]["initial"].values()), [0, 236])
+        self.assertEqual(list(r["debug"]["initial"].values()), [0, 192, 254, 255])
 
     def test_numbers_below_zero(self):
         """They are as wide as the operation or the destination, and so are names."""
@@ -191,17 +192,71 @@ class Numeric(unittest.TestCase):
                     c = Compiler(source, opt=opt)
                     self.assertEqual(run(c, [1000])[0]["result"], wanted & 65535)
 
-    def test_register_product(self):
+    def test_fixed(self):
+        """Products and quotients lose what stands behind the last bit, and wrap."""
         rng = random.Random(1256)
-        c = Compiler("proc main(a: fixed,b: fixed): long\nreturn mulwide(a,b)\nend")
-        values = [-32768, -32767, -1, 0, 1, 255, 256, 32767]
-        for x, y in [(a, b) for a in values for b in values] + [
-            (rng.randrange(-32768, 32768), rng.randrange(-32768, 32768))
-            for _ in range(80)
+        ends = [-(2**31), 1 - 2**31, -65536, -257, -1, 0, 1, 255, 65535, 2**31 - 1]
+        pairs = [(a, b) for a in ends for b in ends]
+        for _ in range(80):
+            # Small numbers and those with few digits as well
+            pairs.append([wrap(rng.getrandbits(rng.randrange(1, 33)), 32) for _ in "ab"])
+        for op, want in [
+            ("*", lambda a, b: trunc(a * b, 65536)),
+            ("/", lambda a, b: trunc(a * 65536, b)),
         ]:
-            self.assertEqual(
-                run(c, [decode("fixed", n % 65536) for n in (x, y)])[0]["result"], x * y
-            )
+            c = Compiler(f"proc main(a: fixed, b: fixed): fixed\nreturn a {op} b\nend")
+            for x, y in pairs:
+                if op == "/" and not y:
+                    continue
+                got = run(c, [decode("fixed", n % 2**32) for n in (x, y)])[0]["result"]
+                self.assertEqual(got, decode("fixed", want(x, y) % 2**32), (op, x, y))
+
+    def test_shared_fixed(self):
+        """Products in several procedures take one routine, which keeps their variables."""
+        source = """fixed total = 1
+proc area(r: fixed): fixed
+    fixed square = r * r
+    total *= square
+    return square * 3.1416
+end
+proc main(x: fixed): fixed
+    fixed y = area(x) + area(x + 1) * x / area(2)
+    return y * total - x
+end
+"""
+        once = sum(map(bool, Compiler(source).kind))
+        twice = source.replace("return y * total", "y *= x\nreturn y * total")
+        # One more product takes its operands and its result to the routine and back.
+        self.assertLess(sum(map(bool, Compiler(twice).kind)) - once, 60)
+
+        def times(a, b):
+            return trunc(a * b, 65536)
+
+        x, one, pi = 98304, 65536, int(encode("fixed", "3.1416"))
+        area = [times(times(r, r), pi) for r in (x, x + one, 2 * one)]
+        y = area[0] + trunc(times(area[1], x) * 65536, area[2])
+        total = one
+        for r in (x, x + one, 2 * one):
+            total = times(total, times(r, r))
+        want = times(y, total) - x
+        for opt in (0, 1, 2, "s"):
+            got = run(Compiler(source, opt), ["1.5"])[0]["result"]
+            self.assertEqual(got, decode("fixed", want % 2**32), opt)
+
+    def test_narrow_quotient(self):
+        """A conversion that keeps few bytes of a quotient gives the same as all of it."""
+        rng = random.Random(1256)
+        for kind, bits in ("byte", 8), ("sbyte", 8), ("integer", 16), ("word", 16):
+            for divisor in 1, 2, 256, 4096, -16, 3:
+                c = Compiler(
+                    f"proc main(x: long): {kind}\nreturn {kind}(x / {divisor})\nend"
+                )
+                for _ in range(6):
+                    x = wrap(rng.getrandbits(32), 32)
+                    n = trunc(x, divisor) % 2**bits
+                    if kind in ("sbyte", "integer"):
+                        n = wrap(n, bits)
+                    self.assertEqual(run(c, [x])[0]["result"], n, (kind, divisor, x))
 
     def test_product_of_integers(self):
         """A product of widened integers equals that of the wide values."""
@@ -213,6 +268,7 @@ class Numeric(unittest.TestCase):
             ("long(x) * long(y)", lambda x, y: x * y),
             ("long(x) * long(x) + long(y)", lambda x, y: x * x + y),
             ("long(x) * y - long(sbyte(y)) * x", lambda x, y: x * (y - low(y))),
+            ("long(x) * long(y) / 4096", lambda x, y: trunc(x * y, 4096)),
             ("long(x) * long(x + y)", lambda x, y: x * wrap(x + y, 16)),
             ("long(word(y)) * long(x)", lambda x, y: y % 65536 * x),
         ]:
@@ -223,7 +279,7 @@ class Numeric(unittest.TestCase):
                 self.assertEqual(got, wrap(want(x, y), 32), (expr, x, y))
 
     def test_circuit(self):
-        for op, expected in [("*", -2560), ("/", -10240)]:
+        for op, expected in [("*", -40960), ("/", -163840)]:
             c = Compiler(
                 f"proc main(): fixed\nfixed x=-1.25\nfixed y=0.5\nreturn x {op} y\nend"
             )
@@ -234,5 +290,5 @@ class Numeric(unittest.TestCase):
             last = {int(r[2], 16): int(r[3], 16) for r in rows if r[0] == b"w"}
             self.assertEqual(
                 bytes(last[ADDR[k]] for k in c.result),
-                expected.to_bytes(2, "little", signed=True),
+                expected.to_bytes(4, "little", signed=True),
             )
