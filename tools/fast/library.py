@@ -103,6 +103,9 @@ class Library:
             if name not in found:
                 found.add(name)
                 waiting += self.found("\n".join(self.rows[name]))
+                if name == "put":
+                    # MAIN selects the display first.
+                    waiting.append("display")
         return [name for name in self.rows if name in found]
 
     def give(self, names):
@@ -113,7 +116,7 @@ class Library:
             rows = [self.private(row) for row in self.rows[name]]
             if self.kinds[name] == "proc":
                 rows = [self.inner.sub(r"_\1", row) for row in rows]
-                if "send" in names and name != "send":
+                if "send" in names and name not in ("put", "send"):
                     # The device that OUTPUT chose gets everything.
                     rows = [row.replace("_put(", "_send(") for row in rows]
                 procs += rows

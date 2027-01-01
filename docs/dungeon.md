@@ -56,10 +56,10 @@ characters for the same keys, and each goes on with a game that the other one ha
 
 | Measured over a whole game | Python compiler | On the Iskra |
 |---|---:|---:|
-| A step, a blow or a wait, mean | 0.26 s | 0.34 s |
-| A turn with its two pictures, mean | 0.46 s | 0.56 s |
-| The longest of all, a door that opens | 0.80 s | 0.94 s |
-| Building the six levels | 5.4 s | 10.5 s |
+| A step, a blow or a wait, mean | 0.22 s | 0.31 s |
+| A turn with its two pictures, mean | 0.36 s | 0.49 s |
+| The longest of all, a door that opens | 0.73 s | 0.88 s |
+| Building the six levels | 5.3 s | 10.5 s |
 
 ### In the place of П7
 
@@ -95,9 +95,10 @@ has those of the direction on the left, about ten columns farther right there, a
 those of the direction on the right. So walls and monsters move half as far at a time, for the
 price of one more picture.
 
-Most rows of characters have only walls and go straight to the display. Only a row with a monster
-or a thing is put together in RAM first, which takes longer. If the view has a hall, all rows
-are. Gold, barrels and stairs lie on the floor and lamps hang from the ceiling, so each of them
+Most rows of characters have only walls and go straight to the display. In a row with a monster or
+a thing, only its own characters go to RAM first, and walls and the floor then fill the gaps while
+the row is displayed. So nothing is drawn twice. If the view has a hall, each column of every row
+also looks for an edge, which takes longer. Gold, barrels and stairs lie on the floor and lamps hang from the ceiling, so each of them
 costs only its half of the picture.
 
 The ceiling of a hall is twice as high, and its floor is a quarter of a wall higher or lower than

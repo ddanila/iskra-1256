@@ -78,8 +78,9 @@ class Screen:
 
     def procedure(self, p):
         p.body = self.block(put_in(p.body, self.constants))
-        if p.name == "main" and "_arm" in self.names:
-            p.body.insert(0, (p.line, ("do", ("call", "_arm"))))
+        if p.name == "main":
+            first = [name for name in ("_arm", "_display") if name in self.names]
+            p.body[:0] = [(p.line, self.call(name)) for name in first]
 
     def block(self, body):
         found = []
@@ -136,6 +137,12 @@ class Screen:
             return [self.call(self.put, character(c)) for c in text]
         return self.fill(SAY, TEXT=self.text(text), LAST=len(text) - 1)
 
+    def send(self, value):
+        """Show a character. The display is selected, so two instructions are enough."""
+        if self.sends or isinstance(value, int):
+            return [self.call(self.put, value)]
+        return [self.call("xchg", value), self.call("io", 9)]
+
     def do_write(self, items):
         rows = []
         for kind, *item in items:
@@ -154,7 +161,7 @@ class Screen:
             if kind == "text":
                 rows += self.say(item[0])
             elif kind == "value":
-                rows.append(self.call(self.put, item[0]))
+                rows += self.send(item[0])
             else:
                 target, first, count = item
                 parts = dict(TARGET=target, FIRST=first)

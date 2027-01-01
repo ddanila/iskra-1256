@@ -195,6 +195,14 @@ proc arm()
     io(13)
 end
 
+// The display is selected whenever the program runs, so that PUT can send at once. MAIN of each
+// segment begins with this, since the tape brought it, and what selects another device ends with
+// it.
+proc display()
+    xchg(5)
+    io(0)
+end
+
 // MAIN begins with this if the program needs a key, a random number or a printer.
 proc start()
     paper = 0
@@ -296,8 +304,6 @@ proc random_(limit: word): word
 end
 
 proc put_(code: byte)
-    xchg(5)
-    io(0)
     xchg(code)
     io(9)
 end
@@ -365,13 +371,11 @@ end
 proc at_(row: byte, column: byte)
     put_(1)
     while row != 0
-        xchg(10)
-        io(9)
+        put_(10)
         row -= 1
     end
     while column != 0
-        xchg(9)
-        io(9)
+        put_(9)
         column -= 1
     end
 end
@@ -429,6 +433,7 @@ proc glance()
     if poll()
         take()
     end
+    display()
 end
 
 // The key that waits, or 255
@@ -443,6 +448,7 @@ proc key_(): byte
     glance()
     if held == 255
         take()
+        display()
     end
     byte k = held
     held = 255
@@ -462,6 +468,7 @@ proc wait_(time: word)
         end
         time -= 1
     end
+    display()
 end
 
 // The number with one more digit. Anything else stops here, and so does a number that is
@@ -720,15 +727,15 @@ proc device_(which: byte, command: byte, code: byte): word
     if choose(which) == 0
         refuse()
     end
-    return exchange(command, code)
+    word answer = exchange(command, code)
+    display()
+    return answer
 end
 
 // This takes the place of PUT in a program with OUTPUT. A printer takes each byte as the last
 // of its line, once it is ready.
 proc send(code: byte)
     if paper == 0
-        xchg(5)
-        io(0)
         xchg(code)
         io(9)
         return
@@ -747,6 +754,7 @@ proc send(code: byte)
         code += 128
     end
     state = exchange(10, code)
+    display()
 end
 
 proc output_(which: byte)

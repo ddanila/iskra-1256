@@ -2216,6 +2216,26 @@ end
         sizes = [selfhost.figures(x)["bytes"][0] for x in (product, plain)]
         self.assertGreater(sizes[0], sizes[1] + 50)
 
+    def test_display_stays_selected(self):
+        """PUT sends at once, so the display is selected again after each statement that
+        uses another device, and in each segment, which comes from the tape."""
+        rows = ["c = 65", "poll n", "wait 2", "n = device(8, 15, 0)", "wait 1"]
+        text = (
+            "byte c\nsegment\nproc main()\nbyte n\n"
+            + "".join(f"{row}\nput c\nc += 1\n" for row in rows)
+            + "restart\nend\nsegment\nbyte row[2]\nproc main(): word\nput c\n"
+            + 'save "A", row[0 : 2]\nput c + 1\nrewind\nput c + 2\nreturn 7\nend\n'
+        )
+        made = selfhost.compile_and_run(text)
+        self.assertEqual(made["stops"][-1].shown, "ABCDEFGH")
+        self.assertEqual(made["result"], 7)
+        spec = dict(entry="a.fast", files={"a.fast": text}, target="unharvard", kib=8)
+        with tempfile.TemporaryDirectory() as folder:
+            tape = Path(folder, "tape")
+            tape.write_bytes(bytes(build(spec)["debug"]["tape"]))
+            runs = selfhost.machine("kib=8", f"insert={tape}", "power=1", "run")
+        self.assertEqual(runs[-1].shown, "ABCDEFGH")
+
     def test_errors(self):
         """Wrong programs show the code and the line. The Python compiler refuses
         them too, unless it knows more of the language or has no such limit."""

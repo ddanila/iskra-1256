@@ -293,7 +293,9 @@ every element a number when the program starts or, inside a procedure, when it g
   a loader supplies the argument cells.
 * `peek(address)` reads a byte and `poke(address, value)` writes one.
   `io(command)`, `xchg(output)` and `poll()` expose device status, input
-  and request state. Raw memory and assembly can overwrite compiler cells.
+  and request state. The display is selected whenever your program runs, and `put` only sends
+  the character. So after you have selected another device, go back with `xchg(5)` and `io(0)`
+  before you show anything. Raw memory and assembly can overwrite compiler cells.
   Inspect the map before using them. For example, `asm ADDI 23 | ST B0`
   writes 23 into B0, and [this program](../examples/fast/projects/assembly.fast) adds
   numbers of 16 digits. A sequence starts and ends with ACC clear. The

@@ -652,9 +652,6 @@ byte back_y
 // What the player sees. ORDER tells which comes first, second and so on from far to near.
 record seen[16](far: byte, middle: byte, half: byte, low: byte, high: byte, kind: byte, line: byte, skip: byte, apart: byte, thing: byte, order: byte)
 byte count
-// How far the largest of them reaches below the horizon, and above it, in rows
-byte most
-byte most_up
 // From 0 for a look up to 12 for one down, in rows
 const level_view = 6
 byte tilt
@@ -988,8 +985,6 @@ proc show(i: byte, place: byte, kind: byte, ahead: word, aside: word)
     end
     seen[k].low = low
     seen[k].high = high
-    most = max(most, low)
-    most_up = max(most_up, high)
     byte skip = sizes[half]
     seen[k].skip = skip
     // The last row of the picture ends on the floor.
@@ -1048,8 +1043,6 @@ end
 proc find(direction: byte, last: byte)
     byte i = first
     count = 0
-    most = 0
-    most_up = 0
     repeat
         glimpse(i, thing[i].place, thing[i].kind, direction, last)
         glimpse(i, fixture[i].place, fixture[i].kind, direction, last)
@@ -1134,28 +1127,9 @@ proc tell(line: byte)
     clear_string(news)
 end
 
-// A row with things goes together in RAM first.
-proc crowded(walls: page, off: byte)
-    byte c = 0
-    repeat
-        byte code = walls[c + plane]
-        if code >= full
-            code = walls[c + shade]
-        else
-            if code == part_
-                code = rim
-            else
-                code = ground[c + base]
-            end
-            if uneven
-                if band[c] >= full and band[c + far] < full
-                    code = band[c + shade]
-                end
-            end
-        end
-        row[c] = code
-        c += 1
-    until c == width
+// Put what stands in this row into ROW, and tell whether there is anything.
+proc standing(walls: page, off: byte): bool
+    bool any_ = false
     byte m = 0
     while m < count
         byte i = seen[m].order
@@ -1165,10 +1139,41 @@ proc crowded(walls: page, off: byte)
         end
         if reach >= off
             paint(i, walls)
+            any_ = true
         end
         m += 1
     end
-    put row[0 : 64]
+    return any_
+end
+
+// Walls and the floor fill the gaps between what ROW holds, and so do the edges of floors and
+// ceilings. ROW is empty after that.
+proc crowded(walls: page)
+    byte c = 0
+    repeat
+        byte code = row[c]
+        if code != 0
+            row[c] = 0
+        else
+            code = walls[c + plane]
+            if code >= full
+                code = walls[c + shade]
+            else
+                if code == part_
+                    code = rim
+                else
+                    code = ground[c + base]
+                end
+                if uneven
+                    if band[c] >= full and band[c + far] < full
+                        code = band[c + shade]
+                    end
+                end
+            end
+        end
+        put code
+        c += 1
+    until c == width
 end
 
 // Most rows have only walls and go straight to the display.
@@ -1200,9 +1205,7 @@ proc scene(walls: page)
         band = walls
         band += 1
         plane = 0
-        byte reach = most_up
         if not above
-            reach = most
             band += 1
             plane = lid
             off = line - 12
@@ -1217,8 +1220,8 @@ proc scene(walls: page)
         end
         full = off + off
         part_ = full - 1
-        if uneven or reach >= off
-            crowded(walls, off)
+        if standing(walls, off) or uneven
+            crowded(walls)
         else
             bare(walls)
         end
@@ -1531,6 +1534,9 @@ proc main()
     turn(0)
     clear_string(news)
     tilt = level_view
+    for c = 0 to width - 1
+        row[c] = 0
+    end
     opening = false
     jolt = 0
     draw(0)

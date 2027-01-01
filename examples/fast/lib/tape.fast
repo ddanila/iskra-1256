@@ -156,6 +156,7 @@ proc tape_save(origin: word, size: word, p: page)
         tape_rest(40)
     end
     tape_move(0)
+    display()
 end
 
 // Go to the file with the name in the statement, or to the next one if it has none.
@@ -207,9 +208,11 @@ proc tape_load(place: word, size: word, p: page)
         zone += 1
     end
     tape_move(0)
+    display()
 end
 
 proc tape_rewind()
     byte state = tape_ready()
     tape_move(15)
+    display()
 end

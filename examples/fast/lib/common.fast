@@ -2,9 +2,6 @@
 // What the statements for the screen, the keyboard, tape, devices and fractions call. The
 // compiler adds the procedures that a program needs, with _ in front of all names here.
 
-// display.asm
-extern proc put(code: byte)
-extern proc cursor(x: byte, y: byte)
 // keyboard.asm
 extern proc arm()
 extern proc requested(): bool
@@ -74,6 +71,18 @@ table glyphs = "0123456789.-+/* ;           : , Ъ!        ()ЙЦУКЕНГШЩ�
     "                   #       = ><?            JCUKENG[]ZHFYWAPROLD",
     "V  SMITXB@Q                                                     "
 
+// The display is selected whenever the program runs, so that PUT can send at once. MAIN of each
+// segment begins with this, and what selects another device ends with it.
+proc display()
+    xchg(5)
+    io(0)
+end
+
+proc put(code: byte)
+    xchg(code)
+    io(9)
+end
+
 proc show(n: word, width: byte)
     word scale = 10000
     byte left = 5
@@ -138,6 +147,7 @@ proc glance()
         held = read_key()
         arm()
     end
+    display()
 end
 
 proc poll_key(): byte
@@ -152,6 +162,7 @@ proc next_key(): byte
     if held == 255
         held = read_key()
         arm()
+        display()
     end
     byte k = held
     held = 255
@@ -168,6 +179,7 @@ proc pause(ms: word)
         end
         ms -= 1
     end
+    display()
 end
 
 proc input_number(): word
@@ -271,7 +283,7 @@ proc device(number: byte, command: byte, value: byte): word
         refuse()
     end
     word answer = exchange(command, value)
-    listen()
+    display()
     return answer
 end
 
@@ -296,6 +308,7 @@ proc send(code: byte)
         code += 128
     end
     state = exchange(10, code)
+    display()
 end
 
 proc travel(row: byte, column: byte)
@@ -311,7 +324,17 @@ proc travel(row: byte, column: byte)
 end
 
 proc place(row: byte, column: byte)
-    cursor(column, row)
+    put(1)
+    while row != 0
+        xchg(10)
+        io(9)
+        row -= 1
+    end
+    while column != 0
+        xchg(9)
+        io(9)
+        column -= 1
+    end
 end
 
 proc qmul(x: word, y: word): word

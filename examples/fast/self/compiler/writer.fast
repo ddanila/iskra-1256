@@ -1116,12 +1116,24 @@ proc end_call(returns: byte)
     until nest[i] == k_call
     // These arguments have waited.
     byte j = i
+    byte kind = k_number
     while byte(j + 1) != top
         j += 1
+        kind = nest[j]
         give(i, j, is_wide(j), byte(j + 1) != top)
     end
     top = i
-    call(nest[top + lower])
+    i = nest[top + lower]
+    if i == p_put and kind != k_number and printing == 0
+        // The display is selected, so the character goes there without a call.
+        emit(39)
+        emit2(33, 0)
+        emit2(35, 9)
+        emit(41)
+        emit2(33, 0)
+    else
+        call(i)
+    end
     if returns == 1
         push_pair()
     else if returns == 0
@@ -1384,6 +1396,9 @@ proc enter()
         place = 3
         if proc_high[p_start] != 0
             call(p_start)
+        end
+        if proc_high[p_display] != 0
+            call(p_display)
         end
     else if last != 0
         store_slot(slot + last - 1)

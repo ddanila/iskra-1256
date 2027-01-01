@@ -806,6 +806,8 @@ def compiled(text, numbers):
             elif row[0] in FIRST_VALUES and name != numbers["start"]:
                 # MAIN has to give these their first values.
                 calls.add((name, numbers["start"]))
+    # MAIN also selects the display.
+    calls.add((numbers["put_"], numbers["display"]))
     # The table goes with the procedure that reads it.
     found[reader] = tables + found[reader]
     return {n: row for n, row in found.items() if n >= FIRST}, calls
