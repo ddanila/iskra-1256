@@ -137,6 +137,7 @@ class Segments(unittest.TestCase):
     def test_errors(self):
         for text, message in [
             (SHARED + "segment\nbyte n\n" + ADD[9:], "invalid or duplicate name n"),
+            (SHARED + "segment\nproc n()\nend\n" + ADD[9:], "duplicate name n"),
             (SHARED + "segment\nbyte a\n", "missing main"),
             (SHARED + "proc main()\nend\n" + ADD, "main belongs to a segment"),
             (SHARED + ADD + 'segment\nimport "b.fast"\n', "expected import above"),

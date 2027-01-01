@@ -28,7 +28,7 @@ Nothing moves until you press a key.
 |---|---|
 | 8, 2 | Half a step ahead or back |
 | 7, 9 | Half a step to the left or right |
-| 4, 6 | Turn by a sixteenth of a circle |
+| 4, 6 | Turn by a sixteenth of a circle, with a picture from halfway |
 | ПУСК | Strike at what stands in the middle of the picture |
 | 5 | The map of what you have seen |
 | 0 | Wait |
@@ -53,8 +53,9 @@ characters for the same keys, and each goes on with a game that the other one ha
 
 | Measured over a whole game | Python compiler | On the Iskra |
 |---|---:|---:|
-| One key with its picture, mean | 0.32 s | 0.47 s |
-| One key with its picture, longest | 0.45 s | 0.63 s |
+| A step, a blow or a wait, mean | 0.30 s | 0.47 s |
+| A turn with its two pictures, mean | 0.47 s | 0.66 s |
+| The longest of all | 0.63 s | 0.86 s |
 | Building the six levels | 5.8 s | 11.1 s |
 
 ## The view
@@ -66,6 +67,11 @@ costs additions and comparisons, and its only products are two with a number bel
 
 A wall that runs north and south is `#`, and one that runs east and west is `=`. Farther away they
 become `:` and `-`, then `.`. `I` marks where another piece of wall begins.
+
+A turn first shows the view from halfway. That needs no more rays. The left half of this picture
+has those of the direction on the left, about ten columns farther right there, and the right half
+those of the direction on the right. So walls and monsters move half as far at a time, and a turn
+takes 0.15 s more.
 
 The ray leaves the number of the picture in every place that it crosses. That tells the program
 which monsters it has to draw, and the map what you have seen. A monster is a picture of 16 by 16

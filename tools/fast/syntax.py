@@ -419,6 +419,8 @@ def parse(source):
                 raise ValueError("unknown result type")
             if name in procs:
                 raise ValueError("duplicate procedure " + name)
+            if any(name in s[1:2] for _, s in globals):
+                raise ValueError("duplicate name " + name)
             if other := next((p for p in procs if p.lower() == name.lower()), None):
                 raise ValueError(f"{name} differs from {other} only by case")
             body, end = block()

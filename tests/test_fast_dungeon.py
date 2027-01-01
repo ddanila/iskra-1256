@@ -38,13 +38,30 @@ class Dungeon(unittest.TestCase):
                     self.assertEqual(game.shown, shown)
 
     def test_time(self):
-        """A picture takes less than a third of a second, or half of one from the Iskra."""
-        for name, most in (("python", 0.34), ("iskra", 0.65)):
+        """Nobody waits long for a picture, or for the two of a turn."""
+        for name, step, turn in (("python", 0.34, 0.5), ("iskra", 0.55, 0.75)):
             with self.subTest(name), Game(self.tapes[name]) as game:
                 game.press(*START)
                 for key in (6,) * 16 + (8,) * 8:
                     game.press(key)
-                    self.assertLess(game.seconds, most)
+                    self.assertLess(game.seconds, turn if key == 6 else step)
+
+    def test_halfway(self):
+        """A wall moves evenly over the two pictures of each turn."""
+        with Game(self.tapes["python"]) as game:
+            game.press(*START)
+            places = []
+            for key in (6, 6, 4, 4):
+                game.press(key)
+                # Each picture begins at the top, and so do the two lines below the last one.
+                pictures = [
+                    p for p in game.shown[-1].split("\x01") if len(p) >= 14 * 64
+                ]
+                self.assertEqual(len(pictures), 2)
+                places += pictures
+            # Back on the same way, so the pictures from halfway are the same.
+            self.assertEqual(places[0][: 14 * 64], places[6][: 14 * 64])
+            self.assertEqual(places[2][: 14 * 64], places[4][: 14 * 64])
 
     def test_power_on(self):
         """What the RAM holds at power-on makes no difference."""

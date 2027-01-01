@@ -30,8 +30,8 @@ byte looks[2560]
 byte optics[1280]
 // Eight things on each level
 record thing[48](place: byte, kind: byte, hits: byte)
-// The cosines of the 16 directions
-fixed way[16]
+// The cosines of the 16 directions and of those halfway between them
+fixed way[32]
 // Where the player stands, in 1/16 of a place
 byte x
 byte y
@@ -440,16 +440,20 @@ end
 
 proc directions()
     way[0] = 1.0
-    way[1] = 0.92388
-    way[2] = 0.70711
-    way[3] = 0.38268
-    way[4] = 0.0
-    for i = 1 to 4
-        way[i + 4] = -way[4 - i]
-        way[i + 8] = -way[i]
+    way[1] = 0.98079
+    way[2] = 0.92388
+    way[3] = 0.83147
+    way[4] = 0.70711
+    way[5] = 0.55557
+    way[6] = 0.38268
+    way[7] = 0.19509
+    way[8] = 0.0
+    for i = 1 to 8
+        way[i + 8] = -way[8 - i]
+        way[i + 16] = -way[i]
     end
-    for k = 1 to 3
-        way[k + 12] = way[4 - k]
+    for k = 1 to 7
+        way[k + 24] = way[8 - k]
     end
 end
 
@@ -459,7 +463,7 @@ proc rays()
         // Where a ray crosses the screen, which is 1.32 wide
         fixed across = -0.6496875
         for c = 0 to 63
-            fixed part = way[h] - across * way[(h + 12) and 15]
+            fixed part = way[h * 2] - across * way[(h * 2 + 24) and 31]
             word length = 32767
             if abs(part) > 0.008
                 length = word(256.0 / abs(part))
@@ -522,8 +526,15 @@ segment
 const width = 64
 // The number of this picture, which a ray leaves in every place that it crosses
 byte now
-// What stands at the end of each ray, and how far away in 1/16 of a place
-record column[64](half: byte, shade: byte, far: byte)
+// What stands at the end of each ray, in two views of a page each. The half of a wall's height
+// comes first, then its character from SHADE on and how far away it is in 1/16 of a place from
+// FAR on.
+const shade = 64
+const far = 128
+byte columns[512]
+// The view that is new, and the one before it
+page view
+page before
 byte row[64]
 // The last wall that a ray has met. Another one begins with a line.
 byte edge
@@ -661,38 +672,38 @@ proc cast(c: byte)
     else
         sy -= dy
     end
-    byte far = 255
+    byte away_ = 255
     if sy < 4096
-        far = sy shr 4
+        away_ = sy shr 4
     end
-    column[c].far = far
-    column[c].half = heights[far]
+    view[c + far] = away_
+    view[c] = heights[away_]
     byte look = "="
     if side
         look = "#"
     end
-    if far > 40
+    if away_ > 40
         look = "-"
         if side
             look = ":"
         end
-        if far > 72
+        if away_ > 72
             look = "."
         end
     end
     if c != 0 and place != edge
-        if far < 73
+        if away_ < 73
             look = "I"
         end
     end
     edge = place
-    column[c].shade = look
+    view[c + shade] = look
 end
 
-// Turn a way in sixteenths, for the one ahead or the one to the right
+// Turn a way in sixteenths by so many parts of 32, for the one ahead or the one to the right
 proc turned(a: byte, b: byte, by: byte): integer
     fixed part_ = fixed(integer(a) - 128) * way[by]
-    return integer(part_ + fixed(integer(b) - 128) * way[(by + 12) and 15])
+    return integer(part_ + fixed(integer(b) - 128) * way[(by + 24) and 31])
 end
 
 // Put a thing into the list. It is so far AHEAD, and ASIDE is from 0 on the left to twice
@@ -720,18 +731,18 @@ proc show(i: byte, ahead: word, aside: word)
     count += 1
 end
 
-// Look for what a ray has met
-proc find()
+// Look for what a ray has met in one of so many last pictures. The direction is one of 32.
+proc find(direction: byte, last: byte)
     byte i = first
     count = 0
     repeat
         byte place = thing[i].place
-        if thing[i].kind != 0 and trail[place] == now
+        if thing[i].kind != 0 and byte(now - trail[place]) < last
             // In sixteenths and 128 more. Nothing farther away can be seen.
             byte dx = (place shl 4) + 136 - x
             byte dy = (place and 240) + 136 - y
-            integer ahead = turned(dx, dy, heading)
-            integer side = turned(dx, dy, (heading + 4) and 15)
+            integer ahead = turned(dx, dy, direction)
+            integer side = turned(dx, dy, (direction + 8) and 31)
             side += ahead
             if ahead > 4
                 if side > 0
@@ -746,13 +757,13 @@ proc find()
 end
 
 // The next row of a thing
-proc paint(i: byte)
+proc paint(i: byte, walls: page)
     // In sixteenths of a point
     byte v = seen[i].line and 240
     byte skip = seen[i].skip
     byte u = skip shr 1
     seen[i].line += skip + skip
-    byte far = seen[i].far
+    byte away_ = seen[i].far
     byte wide = seen[i].half
     byte c = seen[i].middle - wide - wide
     wide = wide * 4
@@ -760,7 +771,7 @@ proc paint(i: byte)
     picture += seen[i].kind - 1
     repeat
         if c < width
-            if far < column[c].far
+            if away_ < walls[c + far]
                 byte code = picture[v + (u shr 4)]
                 if code != 0
                     row[c] = code
@@ -788,18 +799,8 @@ proc tell(line: byte)
     clear_string(news)
 end
 
-proc draw()
-    now += 1
-    if now == 0
-        now = 1
-    end
-    trail[here()] = now
-    byte c = 0
-    repeat
-        cast(c)
-        c += 1
-    until c == width
-    find()
+// Draw what stands in a view.
+proc scene(walls: page)
     put 1
     byte off = 8
     bool lower = false
@@ -809,11 +810,11 @@ proc draw()
         else
             off -= 1
         end
-        c = 0
+        byte c = 0
         repeat
             byte code = " "
-            if column[c].half >= off
-                code = column[c].shade
+            if walls[c] >= off
+                code = walls[c + shade]
             end
             row[c] = code
             c += 1
@@ -822,7 +823,7 @@ proc draw()
         while m < count
             byte i = seen[m].order
             if seen[i].half >= off
-                paint(i)
+                paint(i, walls)
             end
             m += 1
         end
@@ -832,6 +833,54 @@ proc draw()
             off = 0
         end
     until lower and off == 7
+end
+
+// Halfway between two directions, the left half of a picture has the rays of the left one,
+// about 10 columns farther right there. The right half is its mirror image. This puts such a
+// half into the view before.
+proc slide(rays: page, left: bool)
+    byte i = 0
+    repeat
+        byte place = i
+        byte at_ = i + 10
+        if i < 16
+            at_ += 1
+        end
+        if not left
+            place = 63 - place
+            at_ = 63 - at_
+        end
+        before[place] = rays[at_]
+        before[place + shade] = rays[at_ + shade]
+        before[place + far] = rays[at_ + far]
+        i += 1
+    until i == 32
+end
+
+// BY is 1 after a turn to the right and 255 after one to the left. A picture from halfway
+// comes first then.
+proc draw(by: byte)
+    now += 1
+    if now == 0
+        now = 1
+    end
+    trail[here()] = now
+    page other = before
+    before = view
+    view = other
+    byte c = 0
+    repeat
+        cast(c)
+        c += 1
+    until c == width
+    if by != 0
+        slide(before, by == 1)
+        slide(view, by != 1)
+        find((heading * 2 - by) and 31, 2)
+        scene(before)
+    end
+    find(heading * 2, 1)
+    scene(view)
     tell(15)
     say(on_floor)
     say_number(level + 1)
@@ -1019,23 +1068,30 @@ end
 
 proc main()
     byte pressed
+    byte by = 0
     now = 0
     ended = 0
     trail = known
     trail += level
     heights = optics
     heights += 4
+    view = columns
+    before = view
+    before += 1
     put clear
     turn(0)
     clear_string(news)
     repeat
-        draw()
+        draw(by)
         key pressed
         clear_string(news)
+        by = 0
         if pressed == 4
-            turn(15)
+            by = 255
+            turn(by)
         else if pressed == 6
-            turn(1)
+            by = 1
+            turn(by)
         else if pressed == 5
             map()
         else if pressed == 3
