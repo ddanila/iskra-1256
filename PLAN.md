@@ -107,9 +107,10 @@ FAST stays an experiment, so its syntax may still change. Two steps stand above:
 chess](#chess-in-machine-code), and [surveys and workbooks on
 paper](#п7-programs-in-fast-interactive). These are ideas in the order to try them:
 
-1. **New programs.** Records, imports and fixed-point numbers have served only examples and
-   tests so far. A new game that uses them would show what is awkward in the language, and
-   whether the steps below are worth their effort.
+1. **Tables as parameters.** The [dungeon](docs/dungeon.md) was the first game with records,
+   `fixed` numbers, strings and segments. It repeats one loop for each of its ten pictures,
+   because a procedure can take an array by its page but not a table. Tables lie in program
+   RAM, so they need a parameter of their own.
 2. **An editor on the Iskra.** FAST Interactive writes [one program as a
    listing](docs/unharvard.md#from-the-keyboard-to-a-program), but not one of [several
    files](docs/unharvard.md#files-that-a-program-imports). An editor in FAST that reads and

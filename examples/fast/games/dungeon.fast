@@ -1,0 +1,1118 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// «Подземелье». Six levels that you see from inside, and a crown that a dragon guards on the
+// last one. The program stands on the cassette in four segments: the beginning with the
+// pictures, the builder of the levels, the game, and the end, which can also keep a game.
+const levels = 6
+const clear = 3
+const enter = 81
+// What the game ends with
+const dead = 1
+const won = 2
+const later = 3
+// The kinds of things. What comes before GOLD is alive.
+const dragon = 5
+const gold = 6
+const potion = 7
+const sword = 8
+const stairs = 9
+const crown = 10
+
+// A page for each level, of 16 by 16 places. In WORLD 1 is a wall. KNOWN has a number
+// other than 0 where the player has looked.
+byte world[1536]
+byte known[1536]
+// A page for each kind with a picture of 16 by 16. 0 lets what is behind it through.
+byte looks[2560]
+// How far a ray goes while it crosses one place from west to east, in 1/256 of a place, for
+// 64 columns and 8 of the 16 directions. The highest bit tells that it goes to the west.
+// The low bytes take two pages and the high ones too. A fifth page holds the half of a wall's
+// height at each distance, in 1/16 of a place.
+byte optics[1280]
+// Eight things on each level
+record thing[48](place: byte, kind: byte, hits: byte)
+// The cosines of the 16 directions
+fixed way[16]
+// Where the player stands, in 1/16 of a place
+byte x
+byte y
+byte heading
+byte level
+byte life
+byte power
+byte riches
+word turns
+word cave
+word seed
+byte ended
+page floor
+// The first thing on the level
+byte first
+// What FLOOD finds out
+byte away[256]
+byte queue[256]
+table steps = 1, 16, 255, 240
+
+// A number below N, which is at most 64
+proc chance(n: byte): byte
+    seed = seed * 5 + 77
+    seed += seed shl 8
+    byte found = seed shr 8
+    found = found and 63
+    while found >= n
+        found -= n
+    end
+    return found
+end
+
+proc enter_level(n: byte)
+    level = n
+    first = n * 8
+    floor = world
+    floor += n
+end
+
+// How many steps each place is away from this one. 255 stands for walls.
+proc flood(from: byte)
+    for i = 0 to 255
+        away[i] = 255
+    end
+    away[from] = 0
+    queue[0] = from
+    byte head = 0
+    byte tail = 1
+    while head != tail
+        byte p = queue[head]
+        head += 1
+        byte next = away[p] + 1
+        for k = 0 to 3
+            byte q = p + steps[k]
+            if floor[q] == 0 and away[q] == 255
+                away[q] = next
+                queue[tail] = q
+                tail += 1
+            end
+        end
+    end
+end
+
+segment
+table rat_ = "                ",
+  "                ",
+  "                ",
+  "                ",
+  "                ",
+  "  ()        ()  ",
+  " (##)======(##) ",
+  "  \#¤¤¤¤¤¤¤¤#/  ",
+  "   I¤O¤¤¤¤O¤I   ",
+  "   \¤¤¤¤¤¤¤¤/   ",
+  "  --\¤¤()¤¤/--  ",
+  "  /##\¤VV¤/##\  ",
+  " (############)=",
+  "  MM  MMMM  MM  "
+table bones_ = "     ------     ",
+  "    /¤¤¤¤¤¤\    ",
+  "   I¤()¤¤()¤I   ",
+  "   I¤¤¤/\¤¤¤I   ",
+  "    \¤HHHH¤/    ",
+  "     \HHHH/     ",
+  "  0===¤II¤===0  ",
+  " //¤(==II==)¤\\ ",
+  " II (==II==) II ",
+  " II  (=II=)  II ",
+  " W    ¤II¤    W ",
+  "     0====0     ",
+  "     II¤¤II     ",
+  "    LLI  ILL    "
+table ghoul_ = "      /##\      ",
+  "     /####\     ",
+  "    /#¤¤¤¤#\    ",
+  "   I#(O)(O)#I   ",
+  "   I#¤¤¤¤¤¤#I   ",
+  "   I##¤WW¤##I   ",
+  "  /###¤MM¤###\  ",
+  " /############\ ",
+  "/##/########\##\",
+  "W#WI########IW#W",
+  "   I########I   ",
+  "   I########I   ",
+  "  /##########\  ",
+  "  ##/ #### \##  "
+table troll_ = "   /\/####\/\   ",
+  "  I##########I  ",
+  "  I#(@)##(@)#I  ",
+  "  I####/\####I  ",
+  "  I#V======V#I  ",
+  "  \##########/  ",
+  " /############\ ",
+  "I##############I",
+  "I###I######I###I",
+  "I###I######I###I",
+  "(@@@)######(@@@)",
+  "   I###  ###I   ",
+  "   I###  ###I   ",
+  "  (####)(####)  "
+table dragon_ = "\\   /\  /\   //",
+  "\##\/##\/##\/##/",
+  "\##I#O####O#I##/",
+  "\##I########I##/",
+  " \#\#(*)(*)#/#/ ",
+  "  \#\VVVVVV/#/  ",
+  "   \#I¤¤¤¤I#/   ",
+  " /\##\AAAA/##/\ ",
+  "/############## ",
+  "I#/##======##\#I",
+  "I#I##======##I#I",
+  "VVV##======##VVV",
+  "  /####==####\  ",
+  " (VVVV)  (VVVV)="
+table gold_ = " ------ ",
+  "/¤%%%%¤\",
+  "I======I",
+  "I##()##I",
+  "I######I"
+table potion_ = "   []   ",
+  "   II   ",
+  "  /¤¤\  ",
+  " /++++\ ",
+  " \++++/ "
+table sword_ = "   /\   ",
+  "   II   ",
+  "   II   ",
+  " --++-- ",
+  "   ()   "
+table stairs_ = "########",
+  "#¤¤¤¤¤¤#",
+  "#==¤¤¤¤#",
+  "#====¤¤#",
+  "#======#"
+table crown_ = " *  *  *",
+  " I\/\/\I",
+  " I*¤¤¤*I",
+  " I=====I",
+  " I#####I"
+byte kept[160]
+page picture
+// This number tells that a game has just come from a cassette. Memory keeps it while the
+// beginning of the program is loaded once more.
+const brought = 47802
+word sign
+
+proc show(k: byte, code: byte)
+    if code == "¤"
+        code = " "
+    else if code == " "
+        code = 0
+    end
+    picture[k] = code
+end
+
+// Things are smaller and lie on the floor.
+proc lay(k: byte, code: byte)
+    show(180 + (k and 248) * 2 + (k and 7), code)
+end
+
+proc paint()
+    for i = 0 to 255
+        for k = 0 to 9
+            picture = looks
+            picture += k
+            picture[i] = 0
+        end
+    end
+    picture = looks
+    for a = 0 to 223
+        show(a + 32, rat_[a])
+    end
+    picture += 1
+    for b = 0 to 223
+        show(b + 32, bones_[b])
+    end
+    picture += 1
+    for c = 0 to 223
+        show(c + 32, ghoul_[c])
+    end
+    picture += 1
+    for d = 0 to 223
+        show(d + 32, troll_[d])
+    end
+    picture += 1
+    for e = 0 to 223
+        show(e + 32, dragon_[e])
+    end
+    picture += 1
+    for f = 0 to 39
+        lay(f, gold_[f])
+    end
+    picture += 1
+    for g = 0 to 39
+        lay(g, potion_[g])
+    end
+    picture += 1
+    for h = 0 to 39
+        lay(h, sword_[h])
+    end
+    picture += 1
+    for m = 0 to 39
+        lay(m, stairs_[m])
+    end
+    picture += 1
+    for n = 0 to 39
+        lay(n, crown_[n])
+    end
+end
+
+// Take up a game from a cassette. The builder makes the same levels from their number again.
+proc bring()
+    byte any
+    put "ПОСТАВЬТЕ КАССЕТУ С ИГРОЙ И НАЖМИТЕ ПУСК "
+    key any
+    rewind
+    load "ИГРА", kept[0 : 160]
+    load "КАРТА", known[0 : 1536]
+    for i = 0 to 47
+        thing[i].place = kept[i]
+        thing[i].kind = kept[i + 48]
+        thing[i].hits = kept[i + 96]
+    end
+    x = kept[144]
+    y = kept[145]
+    heading = kept[146]
+    level = kept[147]
+    life = kept[148]
+    power = kept[149]
+    riches = kept[150]
+    turns = kept[152] + (kept[153] shl 8)
+    cave = kept[154] + (kept[155] shl 8)
+    print
+    put "ВЕРНИТЕ КАССЕТУ С ПРОГРАММОЙ И НАЖМИТЕ ПУСК "
+    key any
+end
+
+proc main()
+    byte pressed
+    put clear
+    print "П О Д З Е М Е Л Ь Е"
+    print
+    print "НА ШЕСТОМ ЭТАЖЕ ЛЕЖИТ КОРОНА, И ЕЕ СТЕРЕЖЕТ ДРАКОН."
+    print
+    print "8 2    ВПЕРЕД, НАЗАД       ПУСК  УДАР"
+    print "4 6    ПОВОРОТ             5     КАРТА"
+    print "7 9    ШАГ ВБОК            0     ЖДАТЬ"
+    print "3      ОТЛОЖИТЬ ИГРУ"
+    print
+    print "(C) LLM, DANILA SUKHAREV, 2026"
+    print
+    put "ПУСК  НОВАЯ ИГРА     3  ОТЛОЖЕННАЯ "
+    paint()
+    if sign == brought
+        sign = 0
+    else
+        key pressed
+        print
+        if pressed == 3
+            bring()
+            sign = brought
+            rewind
+        else
+            put "НОМЕР ПОДЗЕМЕЛЬЯ ? "
+            input cave
+            for i = 0 to 1535
+                known[i] = 0
+            end
+            // A new game
+            life = 0
+        end
+    end
+    print
+    put "СТРОЮ "
+    restart
+end
+
+segment
+table sorts = 1, 1, 1, 1, 2, 2, 3, 3, 4
+table health = 0, 4, 8, 12, 16, 24
+
+// Passages between all places with two odd numbers. Each passage that is being dug holds the
+// way back, and the last column and the last row stop it.
+proc dig(first: byte)
+    for i = 0 to 255
+        floor[i] = (i and 15) != 15 and i < 240
+    end
+    byte p = first
+    floor[p] = 2
+    bool more = true
+    while more
+        byte turn = chance(4)
+        byte tries = 4
+        while tries != 0
+            if floor[byte(p + steps[turn] * 2)] == 1
+                break
+            end
+            turn = (turn + 1) and 3
+            tries -= 1
+        end
+        if tries != 0
+            floor[byte(p + steps[turn])] = 0
+            p += steps[turn] * 2
+            floor[p] = turn + 2
+        else
+            turn = floor[p] - 2
+            floor[p] = 0
+            if p == first
+                more = false
+            else
+                p -= steps[turn] * 2
+            end
+        end
+    end
+    for k = 0 to 15
+        floor[byte(k * 16 + 15)] = 1
+        floor[byte(k + 240)] = 1
+    end
+end
+
+// More ways than one, and two rooms
+proc open()
+    for i = 1 to 12
+        floor[byte(chance(13) * 16 + chance(13) + 17)] = 0
+    end
+    for k = 1 to 2
+        byte corner = chance(6) * 32 + chance(6) * 2 + 17
+        for a = 0 to 2
+            for b = 0 to 2
+                floor[byte(corner + a * 16 + b)] = 0
+            end
+        end
+    end
+end
+
+// The place farthest from the player that the next level can begin at
+proc farthest(): byte
+    byte best = 17
+    for i = 17 to 221
+        if (i and 17) == 17 and away[i] != 255 and away[i] > away[best]
+            best = i
+        end
+    end
+    return best
+end
+
+// The stairs or the crown, four that are alive, and three things to find
+proc fill(goal: byte)
+    byte place = goal
+    byte kind = stairs
+    if level == levels - 1
+        kind = crown
+    end
+    for i = 0 to 7
+        if i != 0
+            repeat
+                place = chance(13) * 16 + chance(13) + 17
+            until away[place] != 255 and away[place] > 2
+            kind = gold
+            if i < 5
+                kind = sorts[level + chance(4)]
+            else if i == 6
+                kind = potion
+            else if i == 7 and (level and 1) == 0
+                kind = sword
+            end
+        end
+        if i == 1 and level == levels - 1
+            // It stands beside the crown.
+            kind = dragon
+            for k = 0 to 3
+                if away[byte(goal + steps[k])] != 255
+                    place = goal + steps[k]
+                end
+            end
+        end
+        away[place] = 255
+        thing[first + i].place = place
+        thing[first + i].kind = kind
+        thing[first + i].hits = 0
+        if kind <= dragon
+            thing[first + i].hits = health[kind]
+        end
+    end
+end
+
+proc directions()
+    way[0] = 1.0
+    way[1] = 0.92388
+    way[2] = 0.70711
+    way[3] = 0.38268
+    way[4] = 0.0
+    for i = 1 to 4
+        way[i + 4] = -way[4 - i]
+        way[i + 8] = -way[i]
+    end
+    for k = 1 to 3
+        way[k + 12] = way[4 - k]
+    end
+end
+
+proc rays()
+    for h = 0 to 7
+        put "."
+        // Where a ray crosses the screen, which is 1.32 wide
+        fixed across = -0.6496875
+        for c = 0 to 63
+            fixed part = way[h] - across * way[(h + 12) and 15]
+            word length = 32767
+            if abs(part) > 0.008
+                length = word(256.0 / abs(part))
+            end
+            if part < 0
+                length += 32768
+            end
+            word k = word(h) * 64 + c
+            optics[k] = length
+            optics[k + 512] = length shr 8
+            across += 0.020625
+        end
+    end
+    optics[1024] = 7
+    for i = 1 to 255
+        optics[1024 + i] = min(7, 112 / i)
+    end
+end
+
+// Each level has its own numbers, so a game that goes on gets the same ones without FILL.
+proc build()
+    seed = cave
+    byte start = chance(7) * 32 + chance(7) * 2 + 17
+    byte present = level
+    if life == 0
+        x = (start shl 4) + 8
+        y = (start and 240) + 8
+    end
+    for n = 0 to levels - 1
+        put "."
+        enter_level(n)
+        seed = cave + n * 7919
+        dig(start)
+        open()
+        flood(start)
+        start = farthest()
+        if life == 0
+            fill(start)
+        end
+    end
+    enter_level(present)
+end
+
+proc main()
+    directions()
+    rays()
+    build()
+    if life == 0
+        enter_level(0)
+        heading = 0
+        life = 50
+        power = 1
+        riches = 0
+        turns = 0
+    end
+    restart
+end
+
+segment
+const width = 64
+// The number of this picture, which a ray leaves in every place that it crosses
+byte now
+// What stands at the end of each ray, and how far away in 1/16 of a place
+record column[64](half: byte, shade: byte, far: byte)
+byte row[64]
+// The last wall that a ray has met. Another one begins with a line.
+byte edge
+// Where the lengths of the rays stand for the present direction, and how they turn
+page low_x
+page low_y
+byte from_x
+byte from_y
+byte back_x
+byte back_y
+// What the player sees. ORDER tells which comes first, second and so on from far to near.
+record seen[8](far: byte, middle: byte, half: byte, kind: byte, line: byte, skip: byte, thing: byte, order: byte)
+byte count
+page heights
+page picture
+page trail
+// What happened in this turn
+string news[62]
+const beats = 11
+const killed = 12
+const hit = 13
+const missed = 14
+const found = 15
+const on_floor = 16
+const lives = 17
+const strong = 18
+table words = "        КРЫСА   СКЕЛЕТ  УПЫРЬ   ТРОЛЛЬ  ДРАКОН  ЗОЛОТО  ЗЕЛЬЕ   ",
+  "МЕЧ     ЛЕСТНИЦАКОРОНА  БЬЕТ    УБИТ    УДАР    МИМО    НАЙДЕНО ЭТАЖ    ЖИЗНЬ   СИЛА    "
+// How far half a step goes in each direction, in 1/16 of a place
+table stride: sbyte = 8, 7, 6, 3, 0, -3, -6, -7, -8, -7, -6, -3, 0, 3, 6, 7
+
+proc add(code: byte)
+    if length(news) < 62
+        append(news, code)
+    end
+end
+
+proc say(what: byte)
+    what = what * 8
+    repeat
+        if words[what] != " "
+            add(words[what])
+        end
+        what += 1
+    until (what and 7) == 0
+    add(" ")
+end
+
+proc say_number(n: byte)
+    if n > 9
+        add(n / 10 + "0")
+    end
+    add(n mod 10 + "0")
+    add(" ")
+end
+
+proc here(): byte
+    return (y and 240) + (x shr 4)
+end
+
+proc turn(by: byte)
+    heading = (heading + by) and 15
+    byte other = heading + 12
+    from_x = heading shl 6
+    from_y = other shl 6
+    back_x = heading shl 4 and 128
+    back_y = other shl 4 and 128
+    low_x = optics
+    low_y = optics
+    low_x += heading shr 2 and 1
+    low_y += other shr 2 and 1
+end
+
+// So many sixteenths of a distance
+proc part(d: word, n: byte): word
+    word sum = 0
+    bool long_ = d > 4095
+    if long_
+        d = d shr 4
+    end
+    for k = 0 to 4
+        sum += sum
+        if n and 16
+            sum += d
+        end
+        n += n
+    end
+    if long_
+        return sum
+    end
+    return sum shr 4
+end
+
+// The length of a ray between two lines of the plan, and 32768 more if it goes backwards
+proc ray(table_: page, k: byte, back: byte): word
+    word length = table_[k]
+    table_ += 2
+    return (word(table_[k] xor back) shl 8) + length
+end
+
+proc cast(c: byte)
+    byte place = here()
+    word dx = ray(low_x, from_x + c, back_x)
+    word dy = ray(low_y, from_y + c, back_y)
+    byte step_x = 1
+    byte step_y = 16
+    byte left = 16 - (x and 15)
+    if dx > 32767
+        dx -= 32768
+        step_x = 255
+        left = x and 15
+    end
+    word sx = part(dx, left)
+    left = 16 - (y and 15)
+    if dy > 32767
+        dy -= 32768
+        step_y = 240
+        left = y and 15
+    end
+    word sy = part(dy, left)
+    bool side
+    repeat
+        side = sx < sy
+        if side
+            sx += dx
+            place += step_x
+        else
+            sy += dy
+            place += step_y
+        end
+        trail[place] = now
+    until floor[place] != 0
+    if side
+        sy = sx - dx
+    else
+        sy -= dy
+    end
+    byte far = 255
+    if sy < 4096
+        far = sy shr 4
+    end
+    column[c].far = far
+    column[c].half = heights[far]
+    byte look = "="
+    if side
+        look = "#"
+    end
+    if far > 40
+        look = "-"
+        if side
+            look = ":"
+        end
+        if far > 72
+            look = "."
+        end
+    end
+    if c != 0 and place != edge
+        if far < 73
+            look = "I"
+        end
+    end
+    edge = place
+    column[c].shade = look
+end
+
+// Turn a way in sixteenths, for the one ahead or the one to the right
+proc turned(a: byte, b: byte, by: byte): integer
+    fixed part_ = fixed(integer(a) - 128) * way[by]
+    return integer(part_ + fixed(integer(b) - 128) * way[(by + 12) and 15])
+end
+
+// Put a thing into the list. It is so far AHEAD, and ASIDE is from 0 on the left to twice
+// as much on the right.
+proc show(i: byte, ahead: word, aside: word)
+    byte k = count
+    byte half = max(1, heights[byte(ahead)])
+    seen[k].far = ahead
+    seen[k].middle = byte(aside * 48 / ahead) - 16
+    seen[k].half = half
+    half = 64 / half
+    seen[k].skip = half
+    seen[k].line = half
+    seen[k].kind = thing[i].kind
+    seen[k].thing = i
+    while k != 0
+        byte other = seen[k - 1].order
+        if seen[other].far >= byte(ahead)
+            break
+        end
+        seen[k].order = other
+        k -= 1
+    end
+    seen[k].order = count
+    count += 1
+end
+
+// Look for what a ray has met
+proc find()
+    byte i = first
+    count = 0
+    repeat
+        byte place = thing[i].place
+        if thing[i].kind != 0 and trail[place] == now
+            // In sixteenths and 128 more. Nothing farther away can be seen.
+            byte dx = (place shl 4) + 136 - x
+            byte dy = (place and 240) + 136 - y
+            integer ahead = turned(dx, dy, heading)
+            integer side = turned(dx, dy, (heading + 4) and 15)
+            side += ahead
+            if ahead > 4
+                if side > 0
+                    if side < ahead + ahead
+                        show(i, ahead, side)
+                    end
+                end
+            end
+        end
+        i += 1
+    until (i and 7) == 0
+end
+
+// The next row of a thing
+proc paint(i: byte)
+    // In sixteenths of a point
+    byte v = seen[i].line and 240
+    byte skip = seen[i].skip
+    byte u = skip shr 1
+    seen[i].line += skip + skip
+    byte far = seen[i].far
+    byte wide = seen[i].half
+    byte c = seen[i].middle - wide - wide
+    wide = wide * 4
+    picture = looks
+    picture += seen[i].kind - 1
+    repeat
+        if c < width
+            if far < column[c].far
+                byte code = picture[v + (u shr 4)]
+                if code != 0
+                    row[c] = code
+                end
+            end
+        end
+        c += 1
+        u += skip
+        wide -= 1
+    until wide == 0
+end
+
+// Show the message on this line, and begin another one.
+proc tell(line: byte)
+    at line, 0
+    byte i = 0
+    while i < 62
+        byte code = " "
+        if i < length(news)
+            code = news[i]
+        end
+        put code
+        i += 1
+    end
+    clear_string(news)
+end
+
+proc draw()
+    now += 1
+    if now == 0
+        now = 1
+    end
+    trail[here()] = now
+    byte c = 0
+    repeat
+        cast(c)
+        c += 1
+    until c == width
+    find()
+    put 1
+    byte off = 8
+    bool lower = false
+    repeat
+        if lower
+            off += 1
+        else
+            off -= 1
+        end
+        c = 0
+        repeat
+            byte code = " "
+            if column[c].half >= off
+                code = column[c].shade
+            end
+            row[c] = code
+            c += 1
+        until c == width
+        byte m = 0
+        while m < count
+            byte i = seen[m].order
+            if seen[i].half >= off
+                paint(i)
+            end
+            m += 1
+        end
+        put row[0 : 64]
+        if off == 1 and not lower
+            lower = true
+            off = 0
+        end
+    until lower and off == 7
+    tell(15)
+    say(on_floor)
+    say_number(level + 1)
+    say(lives)
+    say_number(life)
+    say(strong)
+    say_number(power)
+    say(gold)
+    say_number(riches)
+    tell(14)
+end
+
+// Which thing stands there, or 255. With KIND 1 it is alive, and with GOLD it is not.
+proc which(place: byte, kind: byte): byte
+    byte i = first
+    repeat
+        if thing[i].place == place
+            if byte(thing[i].kind - kind) < 5
+                return i
+            end
+        end
+        i += 1
+    until (i and 7) == 0
+    return 255
+end
+
+proc attack(kind: byte)
+    byte harm = chance(kind * 2) + 1
+    say(kind)
+    say(beats)
+    say_number(harm)
+    put 7
+    if harm >= life
+        harm = life
+        ended = dead
+    end
+    life -= harm
+end
+
+// Everything alive that is near comes closer by a place, or attacks.
+proc prowl()
+    flood(here())
+    byte i = first
+    repeat
+        byte kind = thing[i].kind
+        byte place = thing[i].place
+        byte away_ = away[place]
+        if byte(kind - 1) < dragon and away_ < 8
+            if away_ == 1
+                attack(kind)
+            else
+                byte k = 4
+                while k != 0
+                    k -= 1
+                    byte next = place + steps[k]
+                    if away[next] < away_
+                        if which(next, 1) == 255
+                            thing[i].place = next
+                            k = 0
+                        end
+                    end
+                end
+            end
+        end
+        i += 1
+    until (i and 7) == 0
+end
+
+proc hurt(k: byte, harm: byte)
+    say(thing[k].kind)
+    if harm >= thing[k].hits
+        say(killed)
+        thing[k].kind = 0
+    else
+        thing[k].hits -= harm
+        say(hit)
+        say_number(harm)
+    end
+end
+
+// At the nearest that is alive and stands in front of the player
+proc strike()
+    byte i = count
+    while i != 0
+        i -= 1
+        byte k = seen[i].order
+        // It has to cover the middle of the picture.
+        byte aim = seen[k].half * 2
+        aim = seen[k].middle - width / 2 + aim
+        if seen[k].kind <= dragon
+            if seen[k].half > 3
+                if aim < seen[k].half * 4
+                    k = seen[k].thing
+                    hurt(k, chance(4) + 1 + power)
+                    return
+                end
+            end
+        end
+    end
+    say(missed)
+end
+
+// What lies where the player stands
+proc take()
+    byte i = which(here(), gold)
+    if i == 255
+        return
+    end
+    byte kind = thing[i].kind
+    if kind == stairs
+        enter_level(level + 1)
+        trail += 1
+    else
+        say(found)
+        thing[i].kind = 0
+        if kind == gold
+            riches += chance(9) + 1
+        else if kind == potion
+            life = min(60, life + 20)
+        else if kind == sword
+            power += 1
+        else
+            ended = won
+        end
+    end
+    say(kind)
+end
+
+// Whether the player can come so close to a place
+proc free(px: byte, py: byte): bool
+    byte place = (py and 240) + (px shr 4)
+    if floor[place] != 0
+        return false
+    end
+    return which(place, 1) == 255
+end
+
+// Half a step, or as much of it as the walls allow
+proc step(way_: byte)
+    byte dx = stride[way_ and 15]
+    byte dy = stride[(way_ + 12) and 15]
+    byte edge = 3
+    if dx > 127
+        edge = 253
+    end
+    if free(x + dx + edge, y)
+        x += dx
+    end
+    edge = 3
+    if dy > 127
+        edge = 253
+    end
+    if free(x, y + dy + edge)
+        y += dy
+    end
+    take()
+end
+
+proc map()
+    byte place = 0
+    put clear
+    repeat
+        if (place and 15) == 0
+            at place shr 4, 16
+        end
+        byte code = " "
+        if trail[place] != 0
+            code = "#"
+            if floor[place] == 0
+                code = "."
+                byte i = which(place, gold)
+                if i != 255
+                    code = words[thing[i].kind * 8]
+                end
+            end
+        end
+        if place == here()
+            code = "@"
+        end
+        put code, " "
+        place += 1
+    until place == 240
+    key place
+end
+
+proc main()
+    byte pressed
+    now = 0
+    ended = 0
+    trail = known
+    trail += level
+    heights = optics
+    heights += 4
+    put clear
+    turn(0)
+    clear_string(news)
+    repeat
+        draw()
+        key pressed
+        clear_string(news)
+        if pressed == 4
+            turn(15)
+        else if pressed == 6
+            turn(1)
+        else if pressed == 5
+            map()
+        else if pressed == 3
+            ended = later
+        else
+            turns += 1
+            if pressed == 8
+                step(heading)
+            else if pressed == 2
+                step(heading + 8)
+            else if pressed == 7
+                step(heading + 12)
+            else if pressed == 9
+                step(heading + 4)
+            else
+                if pressed == enter
+                    strike()
+                end
+                turns += turns and 1
+            end
+            if (turns and 1) == 0 and ended == 0
+                prowl()
+            end
+        end
+    until ended != 0
+    restart
+end
+
+segment
+byte kept[160]
+
+proc keep()
+    byte any
+    print "ПОСТАВЬТЕ ДРУГУЮ КАССЕТУ И НАЖМИТЕ ПУСК"
+    key any
+    for i = 0 to 47
+        kept[i] = thing[i].place
+        kept[i + 48] = thing[i].kind
+        kept[i + 96] = thing[i].hits
+    end
+    kept[144] = x
+    kept[145] = y
+    kept[146] = heading
+    kept[147] = level
+    kept[148] = life
+    kept[149] = power
+    kept[150] = riches
+    kept[152] = turns
+    kept[153] = turns shr 8
+    kept[154] = cave
+    kept[155] = cave shr 8
+    rewind
+    save "ИГРА", kept[0 : 160]
+    save "КАРТА", known[0 : 1536]
+    print "ИГРА ЗАПИСАНА. ВЕРНИТЕ КАССЕТУ С ПРОГРАММОЙ."
+end
+
+proc main(): byte
+    byte pressed
+    put clear, 7
+    if ended == won
+        print "КОРОНА ВАША!  ВЫ ВЫШЛИ НА СВЕТ."
+    else if ended == dead
+        print "ВЫ ПОГИБЛИ НА ЭТАЖЕ", level + 1 : 2
+    else
+        keep()
+    end
+    print
+    print "ЗОЛОТО    ", riches : 6
+    print "ХОДЫ      ", turns : 6
+    print "ПОДЗЕМЕЛЬЕ", cave : 6
+    print
+    put "ПУСК  ЕЩЕ РАЗ "
+    key pressed
+    if pressed == enter
+        rewind
+        restart
+    end
+    return ended
+end

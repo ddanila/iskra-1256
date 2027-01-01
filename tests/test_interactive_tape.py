@@ -24,7 +24,7 @@ from tools.interactive.rom.machine import after, contacts, session
 MACHINES = (typed, compiled, recompiled)
 SUM = "word x = 0\nfor i = 1 to 20\nx += i\nend\nprint x\n"
 STOP = bytes([codes.COMMANDS["<STOP>"]])
-# Two files, read back in part and by the next name.
+# Two files, one with a Russian name, read back in part and by the next name.
 DATA = """byte a[512]
 byte b[20]
 word i = 0
@@ -34,12 +34,12 @@ while i < 300
 end
 b[0] = "HELLO"
 save "FIRST", b[0 : 5]
-save "DATA", a[0 : 300]
+save "ДАННЫЕ", a[0 : 300]
 """
 BACK = """byte a[512]
 byte b[5]
 rewind
-load "DATA", a[0 : 512]
+load "ДАННЫЕ", a[0 : 512]
 print a[5], " ", a[299], " ", a[300]
 rewind
 load "", b[0 : 5]

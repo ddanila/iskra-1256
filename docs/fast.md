@@ -410,6 +410,7 @@ python3 -m tools.fast run examples/fast/projects/calculator.fast --asm examples/
 These contacts enter 7 × 9 and RUN. The display ends in 63. CLEAR
 resets both operands. SQR takes the integer square root of a word.
 
+The [dungeon](dungeon.md) uses arrays of records, `fixed` numbers, strings and segments in one game.
 The [chess program](chess.md#chess-in-machine-code) is the largest example. It
 fills the ROM and all 4 KiB of RAM.
 

@@ -18,6 +18,7 @@ from .grammar import (
     with_sign,
 )
 from .library import DECLARED, used
+from .syntax import character
 
 # The routine of an operator for fractions, and what fr_compare takes.
 FRACTION_OPS = {"+": "add", "-": "sub", "*": "mul", "/": "div", "^": "pow"}
@@ -625,7 +626,7 @@ class Native(Text):
         """The name goes letter by letter."""
         self.call("tape_name")
         for letter in name:
-            self.call("tape_letter", ord(letter))
+            self.call("tape_letter", character(letter))
         call = self.fill(source, A=self.name(symbol))
         self.add(f"{call}({', '.join(map(self.text, span))})")
 

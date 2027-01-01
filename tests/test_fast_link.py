@@ -37,7 +37,8 @@ class Link(unittest.TestCase):
     def test_examples(self):
         for i, spec in enumerate(lessons()):
             # These wait for a key.
-            if spec["entry"] in ("move.fast", "calculator.fast", "compiler.fast"):
+            waiting = "move.fast", "calculator.fast", "compiler.fast", "dungeon.fast"
+            if spec["entry"] in waiting:
                 continue
             image = build(spec)
             timing, result, ram, _ = run(image)
@@ -55,6 +56,7 @@ class Link(unittest.TestCase):
                     "mandelbrot.fast": 0,
                     "patch.asm": 0,
                     "segments.fast": 54,
+                    "balls.fast": 213,
                 }[spec["entry"]],
             )
             if i in (2, 5):

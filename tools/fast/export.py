@@ -27,6 +27,7 @@ def lessons():
     root = Path("examples/fast")
     card = dict(target="unharvard")
     itself = dict(card, opt="s", kib=64, data="gcd.fast", note=SELF)
+    # DAC links to a lesson by its place, so new ones come last.
     for title, entry, libs, args, *more in [
         ("First FAST program", "sum.fast", [], [20]),
         ("Checksum comparison", "projects/compare.fast", ["memory"], []),
@@ -43,6 +44,8 @@ def lessons():
         ("UnHarvard · Mandelbrot", "projects/mandelbrot.fast", [], [], card),
         ("UnHarvard · two segments", "projects/segments.fast", [], [], card),
         ("The Iskra compiles FAST", "self/compiler.fast", [], [], itself),
+        ("An array of records", "projects/balls.fast", [], []),
+        ("UnHarvard · a dungeon", "games/dungeon.fast", [], [], dict(card, kib=16)),
     ]:
         paths = [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]
         settings = dict(*more)

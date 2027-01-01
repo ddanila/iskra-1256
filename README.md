@@ -51,6 +51,7 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 **Programming and software**
 
 - [FAST native compiler and benchmarks](docs/fast.md)
+- [A first-person dungeon in FAST](docs/dungeon.md)
 - [Keyboard programming and interpreter benchmarks](docs/interactive.md)
 - [UnHarvard writable program memory and circuit simulation](docs/unharvard.md)
 - [Write your first program](docs/assembly.md), [instruction reference](docs/assembly-reference.md)

@@ -1,0 +1,104 @@
+# A dungeon on the UnHarvard card
+
+[Подземелье](../examples/fast/games/dungeon.fast) is a game in compiled [FAST](fast.md) for an
+Искра-1256 with the [UnHarvard card](unharvard.md) and 12 KiB of data RAM. Six random levels lie
+below each other. You see them from inside, and on the last one a dragon guards the crown.
+Nothing moves until you press a key.
+
+```text
+########=
+########====
+########=======   \\\\     //\    //\\     ///
+########==========\\###\\//###\\//####\//####/
+########==========\\###II##############II####/
+########============\\#\\##((*))((**))#//##//:::::::::::
+########============I=\##\\VVVVVVVVVVV/##//:::::::::::::......I-
+########============I==\\##II       II#//:::::::::::::::......I-
+########============//\####\\AAAAAAA//###//\\:::::::::::
+########==========//#########################
+########==========II##/####===========###\\##I
+########=======   II##I####===========###II##I
+########====          /#######====#######\\
+########=           ((VVVVVVV)    ((VVVVVVV))=
+ЭТАЖ 6 ЖИЗНЬ 52 СИЛА 4 ЗОЛОТО 39
+ДРАКОН УДАР 6 ДРАКОН БЬЕТ 3
+```
+
+| Key | Action |
+|---|---|
+| 8, 2 | Half a step ahead or back |
+| 7, 9 | Half a step to the left or right |
+| 4, 6 | Turn by a sixteenth of a circle |
+| ПУСК | Strike at what stands in the middle of the picture |
+| 5 | The map of what you have seen |
+| 0 | Wait |
+| 3 | Put the game off and keep it on a second cassette |
+
+Monsters move after every whole step, and after each strike or wait. They come closer when they
+are fewer than eight steps away, and each strikes when it is beside you. A potion gives 20 points of life, and
+a sword makes every blow stronger. The number that you type at the start decides the whole
+dungeon, so the same number and the same keys give the same game.
+
+## Play it
+
+```sh
+make fast-tools
+python3 -m tools.fast build examples/fast/games/dungeon.fast --target unharvard --kib 16 -o build/fast/dungeon
+```
+
+The cassette is in `build/fast/dungeon.tap`. The [compiler on the Iskra](unharvard.md#compile-fast-on-the-iskra)
+makes a cassette of its own from the same source in 72 s, without the time of the tape drive:
+`python3 -m tools.fast.dungeon -o build/fast/dungeon-iskra.tap`. Both versions show the same
+characters for the same keys, and each goes on with a game that the other one has put off.
+
+| Measured over a whole game | Python compiler | On the Iskra |
+|---|---:|---:|
+| One key with its picture, mean | 0.32 s | 0.47 s |
+| One key with its picture, longest | 0.45 s | 0.63 s |
+| Building the six levels | 5.8 s | 11.1 s |
+
+## The view
+
+One ray for each of the 64 columns looks for a wall. A ray crosses the plan from one line to the
+next, and the program keeps how far it goes between two lines of each kind. These lengths are
+ready for all columns and for 8 of the 16 directions. The others only change a sign. So a ray
+costs additions and comparisons, and its only products are two with a number below 17.
+
+A wall that runs north and south is `#`, and one that runs east and west is `=`. Farther away they
+become `:` and `-`, then `.`. `I` marks where another piece of wall begins.
+
+The ray leaves the number of the picture in every place that it crosses. That tells the program
+which monsters it has to draw, and the map what you have seen. A monster is a picture of 16 by 16
+characters that gets wider and higher as it comes closer. Each column remembers how far its wall
+is, so a monster can stand half behind a corner.
+
+## Three programs and an end
+
+The program is longer than the 8 KiB of the card, so it consists of four
+[segments](fast.md#segments): the title with the pictures, the builder, the game and the end. The
+tape only runs forward while you play. All levels are in data RAM from the beginning.
+
+The levels are passages dug at random, with some walls taken out and two rooms. The stairs are as
+far from the start of a level as they can be, and the next level begins below them. A game on a
+second cassette keeps what you have changed and the number of the dungeon. The builder makes the
+walls again from that number.
+
+## Can every dungeon be finished?
+
+A [test player](../tools/fast/dungeon.py) reads the level from the data RAM and presses keys as
+anyone else would. It takes what it finds, lets monsters come near and drinks when its life gets
+low. This command plays the first 300 dungeons:
+
+```sh
+python3 -m tools.fast.dungeon 0 300
+```
+
+It reached the crown in all of them, in 299 at the first attempt. An attempt that fails is
+followed by one that drinks and waits at other moments. This says nothing about the numbers that
+were not tried. Earlier versions showed why such a player is worth having. A wrong end of the
+digging left a wall at the start of some levels, and with stronger monsters the last level could
+not be won in some dungeons.
+
+The [tests](../tests/test_fast_dungeon.py) play whole games in both versions and compare the
+beginning of one with the circuit model. The game has not run on the Verilog model or on a real
+machine.
