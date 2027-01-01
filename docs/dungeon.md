@@ -36,8 +36,8 @@ Nothing moves until you press a key.
 
 Monsters move after every whole step, and after each strike or wait. They come closer when they
 are fewer than eight steps away, and each strikes when it is beside you. Looking up or down takes no time. What you have killed
-stays on the floor, and you can walk over it. Walk into a door to open it. Monsters cannot
-open doors, and nobody gets past a pillar or a barrel. A potion gives 20 points of life, and
+stays on the floor, and you can walk over it. Walk into a door to open it. Monsters open
+doors too, and you hear it. Nobody gets past a pillar or a barrel. A potion gives 20 points of life, and
 a sword makes every blow stronger. The number that you type at the start decides the whole
 dungeon, so the same number and the same keys give the same game.
 
@@ -49,16 +49,16 @@ python3 -m tools.fast build examples/fast/games/dungeon.fast --target unharvard 
 ```
 
 The cassette is in `build/fast/dungeon.tap`. The [compiler on the Iskra](unharvard.md#compile-fast-on-the-iskra)
-makes a cassette of its own from the same source in 89 s, without the time of the tape drive:
+makes a cassette of its own from the same source in 90 s, without the time of the tape drive:
 `python3 -m tools.fast.dungeon -o build/fast/dungeon-iskra.tap`. Both versions show the same
 characters for the same keys, and each goes on with a game that the other one has put off.
 
 | Measured over a whole game | Python compiler | On the Iskra |
 |---|---:|---:|
 | A step, a blow or a wait, mean | 0.24 s | 0.30 s |
-| A turn with its two pictures, mean | 0.40 s | 0.52 s |
-| The longest of all, a door that opens | 0.75 s | 0.89 s |
-| Building the six levels | 4.9 s | 9.9 s |
+| A turn with its two pictures, mean | 0.41 s | 0.51 s |
+| The longest of all, a door that opens | 0.71 s | 0.83 s |
+| Building the six levels | 5.0 s | 9.9 s |
 
 ### In the place of П7
 

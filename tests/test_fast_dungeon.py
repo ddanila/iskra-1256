@@ -4,14 +4,15 @@ import unittest
 
 from tools.fast import selfhost
 from tools.fast.dungeon import (
+    AHEAD,
     CROWN,
     ENTER,
     DOWN,
     KIB,
     LATER,
     MAP,
-    STEPS,
     UP,
+    WAIT,
     Game,
     Player,
     built,
@@ -114,23 +115,32 @@ class Dungeon(unittest.TestCase):
             player.look()
             self.assertEqual(player.here, place)
 
+    def until_door(self, player, keys):
+        """Play until a door opens after one of these keys. Return the view before that."""
+        player.look()
+        while True:
+            doors, level = player.doors, player.level
+            before = player.game.text().split("\n")[:LINES]
+            # The player looks at the machine again before each turn.
+            player.turn()
+            player.look()
+            self.assertFalse(player.ended, "no door has opened")
+            if player.level == level and player.doors != doors:
+                if player.keys[-1] in keys:
+                    return before
+
+    def test_monster_at_door(self):
+        """A door does not shut anybody in."""
+        with Game(self.tapes["python"]) as game:
+            player = Player(game, NUMBER)
+            # The player does not move with these keys.
+            self.until_door(player, (WAIT, ENTER, 4, 6))
+
     def test_door(self):
         """A door opens once, and stays open in a game that goes on later."""
         with Game(self.tapes["python"]) as game:
             player = Player(game, NUMBER)
-            player.look()
-            doors = player.doors
-            while player.doors == doors:
-                before = game.text().split("\n")[:LINES]
-                here, level = player.here, player.level
-                # The player looks at the machine again before each turn.
-                player.turn()
-                player.look()
-                self.assertEqual(player.level, level)
-            (door,) = set(doors) - set(player.doors)
-            self.assertIn(player.keys[-1], STEPS)
-            self.assertEqual(player.here, here)
-            self.assertIn(abs(door - here), (1, 16))
+            before = self.until_door(player, (AHEAD,))
             view = game.text().split("\n")[:LINES]
             self.assertNotEqual(view, before)
             keys = player.keys

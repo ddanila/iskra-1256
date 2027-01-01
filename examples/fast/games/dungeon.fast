@@ -101,7 +101,8 @@ proc enter_level(n: byte)
     floor += n
 end
 
-// How many steps each place is away from this one. 255 stands for walls.
+// How many steps each place is away from this one. A door can be opened, and 255 stands for
+// walls and what is in the way.
 proc flood(from: byte)
     for i = 0 to 255
         away[i] = 255
@@ -116,7 +117,8 @@ proc flood(from: byte)
         byte next = away[p] + 1
         for k = 0 to 3
             byte q = p + steps[k]
-            if (floor[q] and 3) == 0 and away[q] == 255
+            // Nothing is there, 0, or a door, 3.
+            if ((floor[q] + 1) and 2) == 0 and away[q] == 255
                 away[q] = next
                 queue[tail] = q
                 tail += 1
@@ -1337,7 +1339,20 @@ proc attack(kind: byte)
     jolt = 2
 end
 
-// Everything alive that is near comes closer by a place, or attacks.
+// Whether there was a door, which sinks into the floor
+proc opened(place: byte): bool
+    byte kind = floor[place]
+    if (kind and 3) != 3
+        return false
+    end
+    trail[(kind shr 4) + doors] = 1
+    floor[place] = 0
+    opening = opening or trail[place] == now
+    put 7
+    return true
+end
+
+// Everything alive that is near opens a door, comes closer by a place, or attacks.
 proc prowl()
     flood(here())
     byte i = first
@@ -1355,7 +1370,9 @@ proc prowl()
                     byte next = place + steps[k]
                     if away[next] < away_
                         if which(next, 1) == 255
-                            thing[i].place = next
+                            if not opened(next)
+                                thing[i].place = next
+                            end
                             k = 0
                         end
                     end
@@ -1429,15 +1446,7 @@ end
 // Whether the player can come so close to a place
 proc free(px: byte, py: byte): bool
     byte place = (py and 240) + (px shr 4)
-    byte kind = floor[place]
-    if (kind and 3) == 3
-        // A door sinks into the floor.
-        trail[(kind shr 4) + doors] = 1
-        floor[place] = 0
-        opening = true
-        put 7
-    end
-    if kind and 3
+    if opened(place) or floor[place] and 3
         return false
     end
     return which(place, 1) == 255
