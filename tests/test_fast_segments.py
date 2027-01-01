@@ -175,6 +175,31 @@ class Segments(unittest.TestCase):
                 )
         self.assertEqual(run(project(TEXTS, target="rom")), 17 * 4 + 2)
 
+    def test_same_end(self):
+        """Two procedures of one segment can end alike, and the ROM has that end once."""
+        part = """proc {0}(from: byte)
+    for i = 0 to 7
+        if data[i] == from
+            data[i] = {1}
+        end
+    end
+end
+"""
+        text = "byte data[16]\nsegment\nproc main()\n    restart\nend\nsegment\n"
+        text += part.format("one", 1) + part.format("two", 2)
+        text += """proc main(): byte
+    for i = 0 to 15
+        data[i] = i
+    end
+    one(5)
+    two(0)
+    return data[0] * 16 + data[5]
+end
+"""
+        for target in ("rom", "unharvard"):
+            with self.subTest(target):
+                self.assertEqual(run(project(text, target=target)), 2 * 16 + 1)
+
     def test_same_text(self):
         """Procedures of two segments that call different ones are different."""
         part = """segment

@@ -28,9 +28,12 @@ const lamp = 18
 
 // A page for each level, of 16 by 16 places. In WORLD 0 is free, 1 is a wall, 2 is something
 // that stands in the way and 3 is a door, with 16 times its number. HALL is added where the
-// ceiling is high. KNOWN has a number other than 0 where the player has looked. Its last row
+// ceiling is high, and RAISED or SUNKEN where the floor is a quarter of a wall higher or lower. KNOWN has a number other than 0 where the player has looked. Its last row
 // is never seen and tells which doors are open.
 const hall = 128
+const raised = 4
+const sunken = 8
+const storey = 140
 const doors = 240
 byte world[1536]
 byte known[1536]
@@ -39,20 +42,17 @@ byte looks[3328]
 // How far a ray goes while it crosses one place from west to east, in 1/256 of a place, for
 // 64 columns and 8 of the 16 directions. The highest bit tells that it goes to the west.
 // The low bytes take two pages and the high ones too. These pages follow:
-// 4      half of a wall's height in halves of a row, at each distance in 1/16 of a place
-// 5, 6   the character of a wall there, if it runs east and west or north and south
-// 7      four rows of the floor, from nothing to the densest
-// 8      by half the height of a picture: how many sixteenths of a point each row and column
-//        takes, and from FIRST_ on where the first row begins, which puts the last one on the
-//        floor. From ROWS_ on how many rows half a height in halves has, from FLOOR_ on the
-//        distance of each row of the floor, and from MIDDLE_ on half of what a column takes.
-//        From LOWER_ on where the row below the horizon begins.
-byte optics[2304]
-const first_ = 32
-const rows_ = 64
-const floor_ = 96
-const middle_ = 128
-const lower_ = 160
+// 4 to 9   how far something reaches from the horizon at each distance in 1/16 of a place, in
+//          halves of a row, if it is from 0 to 5 quarters of a wall above or below the eyes
+// 10, 11   the character of a wall there, if it runs east and west or north and south
+// 12       four rows of the floor, from nothing to the densest
+// 13       by half the height of a picture: how many sixteenths of a point each row and column
+//          takes, from FLOOR_ on the distance of each row of the floor, from MIDDLE_ on half of
+//          what a column takes, and from ROWS_ on how many rows so many halves of a row are
+byte optics[3584]
+const floor_ = 32
+const middle_ = 64
+const rows_ = 128
 // Eight things on each level
 record thing[48](place: byte, kind: byte, hits: byte)
 // Eight more that the builder puts there. They are the same in each game with this number.
@@ -128,112 +128,29 @@ proc flood(from: byte)
 end
 
 segment
-table rat_ = "                ",
-  "                ",
-  "                ",
-  "                ",
-  "                ",
-  "  ()        ()  ",
-  " (##)======(##) ",
-  "  \#¤¤¤¤¤¤¤¤#/  ",
-  "   I¤O¤¤¤¤O¤I   ",
-  "   \¤¤¤¤¤¤¤¤/   ",
-  "  --\¤¤()¤¤/--  ",
-  "  /##\¤VV¤/##\  ",
-  " (############)=",
-  "  MM  MMMM  MM  "
-table bones_ = "     ------     ",
-  "    /¤¤¤¤¤¤\    ",
-  "   I¤()¤¤()¤I   ",
-  "   I¤¤¤/\¤¤¤I   ",
-  "    \¤HHHH¤/    ",
-  "     \HHHH/     ",
-  "  0===¤II¤===0  ",
-  " //¤(==II==)¤\\ ",
-  " II (==II==) II ",
-  " II  (=II=)  II ",
-  " W    ¤II¤    W ",
-  "     0====0     ",
-  "     II¤¤II     ",
-  "    LLI  ILL    "
-table ghoul_ = "      /##\      ",
-  "     /####\     ",
-  "    /#¤¤¤¤#\    ",
-  "   I#(O)(O)#I   ",
-  "   I#¤¤¤¤¤¤#I   ",
-  "   I##¤WW¤##I   ",
-  "  /###¤MM¤###\  ",
-  " /############\ ",
-  "/##/########\##\",
-  "W#WI########IW#W",
-  "   I########I   ",
-  "   I########I   ",
-  "  /##########\  ",
-  "  ##/ #### \##  "
-table troll_ = "   /\/####\/\   ",
-  "  I##########I  ",
-  "  I#(@)##(@)#I  ",
-  "  I####/\####I  ",
-  "  I#V======V#I  ",
-  "  \##########/  ",
-  " /############\ ",
-  "I##############I",
-  "I###I######I###I",
-  "I###I######I###I",
-  "(@@@)######(@@@)",
-  "   I###  ###I   ",
-  "   I###  ###I   ",
-  "  (####)(####)  "
-table dragon_ = "\\   /\  /\   //",
-  "\##\/##\/##\/##/",
-  "\##I#O####O#I##/",
-  "\##I########I##/",
-  " \#\#(*)(*)#/#/ ",
-  "  \#\VVVVVV/#/  ",
-  "   \#I¤¤¤¤I#/   ",
-  " /\##\AAAA/##/\ ",
-  "/############## ",
-  "I#/##======##\#I",
-  "I#I##======##I#I",
-  "VVV##======##VVV",
-  "  /####==####\  ",
-  " (VVVV)  (VVVV)="
-table gold_ = " ------ ",
-  "/¤%%%%¤\",
-  "I======I",
-  "I##()##I",
-  "I######I"
-table potion_ = "   []   ",
-  "   II   ",
-  "  /¤¤\  ",
-  " /++++\ ",
-  " \++++/ "
-table sword_ = "   /\   ",
-  "   II   ",
-  "   II   ",
-  " --++-- ",
-  "   ()   "
-table stairs_ = "########",
-  "#¤¤¤¤¤¤#",
-  "#==¤¤¤¤#",
-  "#====¤¤#",
-  "#======#"
-table crown_ = " *  *  *",
-  " I\/\/\I",
-  " I*¤¤¤*I",
-  " I=====I",
-  " I#####I"
-table pillar_ = "   I########I   "
-table barrel_ = " /====\ ",
-  " I####I ",
-  " I====I ",
-  " I####I ",
-  " \====/ "
-table lamp_ = "   II   ",
-  "   II   ",
-  "  /==\  ",
-  "  \()/  ",
-  "   **   "
+// The left halves of all pictures, since the right ones are their mirror images. Each row has 8
+// characters, and everything alive has 14 rows. First come a rat and a skeleton, then a ghoul and
+// a troll, and the dragon at last.
+table weak = "        ", "        ", "        ", "        ", "        ", "  ()    ", " (##)===",
+  "  \#¤¤¤¤", "   I¤O¤¤", "   \¤¤¤¤", "  --\¤¤(", "  /##\¤V", " (######", "  MM  MM",
+  "     ---", "    /¤¤¤", "   I¤()¤", "   I¤¤¤/", "    \¤HH", "     \HH", "  0===¤I",
+  " //¤(==I", " II (==I", " II  (=I", " W    ¤I", "     0==", "     II¤", "    LLI "
+table strong_ = "      /#", "     /##", "    /#¤¤", "   I#(O)", "   I#¤¤¤", "   I##¤W", "  /###¤M",
+  " /######", "/##/####", "W#WI####", "   I####", "   I####", "  /#####", "  ##/ ##",
+  "   /\/##", "  I#####", "  I#(@)#", "  I####/", "  I#V===", "  \#####", " /######",
+  "I#######", "I###I###", "I###I###", "(@@@)###", "   I### ", "   I### ", "  (####)"
+table boss = "\\   /\ ", "\##\/##\", "\##I#O##", "\##I####", " \#\#(*)", "  \#\VVV", "   \#I¤¤",
+  " /\##\AA", "/#######", "I#/##===", "I#I##===", "VVV##===", "  /####=", " (VVVV) "
+// Things have 5 rows of 4 characters: gold, a potion, a sword, stairs, the crown, a barrel and a
+// lamp.
+table things = " ---", "/¤%%", "I===", "I##(", "I###",
+  "   (", "   I", "  /¤", " /++", " \++",
+  "   /", "   I", "   I", " --+", "   (",
+  "####", "#¤¤¤", "##¤¤", "###¤", "####",
+  "*  *", "I\/\", "I*¤¤", "I===", "I###",
+  " /==", " I##", " I==", " I##", " \==",
+  "   I", "   I", "  /=", "  \(", "   *"
+table pillar_ = "   I####"
 byte kept[160]
 page picture
 // This number tells that a game has just come from a cassette. Memory keeps it while the card
@@ -241,6 +158,7 @@ page picture
 const brought = 47802
 word sign
 
+// One character and its mirror image
 proc show(k: byte, code: byte)
     if code == "¤"
         code = " "
@@ -248,72 +166,89 @@ proc show(k: byte, code: byte)
         code = 0
     end
     picture[k] = code
+    if code == "/"
+        code = "\"
+    else if code == "\"
+        code = "/"
+    else if code == "("
+        code = ")"
+    else if code == ")"
+        code = "("
+    end
+    picture[k xor 15] = code
 end
 
-// Things are smaller and lie on the floor.
-proc lay(k: byte, code: byte)
-    show(180 + (k and 248) * 2 + (k and 7), code)
+// A dark rim around a picture keeps it apart from what is behind it.
+proc rim()
+    for i = 1 to 254
+        if picture[i] == 0
+            if picture[i - 1] > 1 or picture[i + 1] > 1
+                picture[i] = 1
+            end
+        end
+    end
+    for k = 1 to 254
+        if picture[k] == 1
+            picture[k] = " "
+        end
+    end
 end
 
 proc paint()
-    for i = 0 to 255
-        for k = 0 to 12
+    for a = 0 to 255
+        for b = 0 to 12
             picture = looks
-            picture += k
-            picture[i] = 0
+            picture += b
+            picture[a] = 0
         end
     end
     picture = looks
-    for a = 0 to 223
-        show(a + 32, rat_[a])
+    for i = 0 to 4
+        byte n = (i and 1) * 112
+        for k = 32 to 255
+            if (k and 8) == 0
+                byte code
+                if i < 2
+                    code = weak[n]
+                else if i < 4
+                    code = strong_[n]
+                else
+                    code = boss[n]
+                end
+                show(k, code)
+                n += 1
+            end
+        end
+        picture += 1
     end
-    picture += 1
-    for b = 0 to 223
-        show(b + 32, bones_[b])
+    byte m = 0
+    for kind = 0 to 6
+        // Things lie on the floor, and a lamp hangs from the ceiling.
+        byte place = 180
+        if kind == 5
+            // All rows of a pillar are the same.
+            for p = 0 to 127
+                show(p + (p and 120), pillar_[p and 7])
+            end
+            picture += 1
+        else if kind == 6
+            place = 4
+        end
+        for r = 0 to 4
+            for c = 0 to 3
+                show(place + c, things[m])
+                m += 1
+            end
+            place += 16
+        end
+        picture += 1
     end
-    picture += 1
-    for c = 0 to 223
-        show(c + 32, ghoul_[c])
-    end
-    picture += 1
-    for d = 0 to 223
-        show(d + 32, troll_[d])
-    end
-    picture += 1
-    for e = 0 to 223
-        show(e + 32, dragon_[e])
-    end
-    picture += 1
-    for f = 0 to 39
-        lay(f, gold_[f])
-    end
-    picture += 1
-    for g = 0 to 39
-        lay(g, potion_[g])
-    end
-    picture += 1
-    for h = 0 to 39
-        lay(h, sword_[h])
-    end
-    picture += 1
-    for m = 0 to 39
-        lay(m, stairs_[m])
-    end
-    picture += 1
-    for n = 0 to 39
-        lay(n, crown_[n])
-    end
-    picture += 1
-    for s = 0 to 255
-        show(s, pillar_[s and 15])
-    end
-    picture += 1
-    for t = 0 to 39
-        lay(t, barrel_[t])
-    end
-    picture += 1
-    for u = 0 to 39
-        show(4 + (u and 248) * 2 + (u and 7), lamp_[u])
+    // The tail of the rat
+    picture = looks
+    picture[239] = "="
+    for b = 0 to 12
+        rim()
+        picture += 1
     end
 end
 
@@ -392,8 +327,11 @@ end
 segment
 table sorts = 1, 1, 1, 1, 2, 2, 3, 3, 4
 table health = 0, 4, 8, 12, 16, 24
-table fades = "##%%::::...     ", "==+----...      "
-table tiles = ".       . . . . :.:.:.:."
+// Walls and the floor are dots and dashes, so anything denser is a thing or a monster. A wall has
+// one character for each place of its distance, if it runs north and south, and then the others.
+table fades = "::::::......    ", "------......    "
+// Two stripes of the far floor and two of the near one
+table tiles = ".       .   .   . . . . "
 fixed way[32]
 
 // Passages between all places with two odd numbers. Each passage that is being dug holds the
@@ -440,15 +378,17 @@ proc open()
     for i = 1 to 12
         floor[byte(chance(13) * 16 + chance(13) + 17)] = 0
     end
+    byte storey_ = hall + raised
     for k = first to first + 1
         byte corner = chance(6) * 32 + chance(6) * 2 + 17
         for a = 0 to 2
             for b = 0 to 2
-                floor[byte(corner + a * 16 + b)] = hall
+                floor[byte(corner + a * 16 + b)] = storey_
             end
         end
         corner += 17
-        floor[corner] = hall + 2
+        floor[corner] = storey_ + 2
+        storey_ += sunken - raised
         fixture[k].place = corner
         fixture[k].kind = pillar
     end
@@ -596,50 +536,44 @@ end
 
 // The other pages of OPTICS
 proc depths()
-    heights = optics
-    heights += 4
+    for d = 0 to 255
+        // A quarter of a wall, in 1/256 of half a row
+        word quarter = 3584
+        if d > 8
+            quarter = 28672 / d
+        end
+        word reach = 3
+        heights = optics
+        heights += 4
+        for n = 0 to 5
+            heights[d] = reach shr 8
+            reach += quarter
+            heights += 1
+        end
+    end
     page shades = heights
+    page dark = heights
+    dark += 1
     ground = heights
-    ground += 3
+    ground += 2
     sizes = heights
-    sizes += 4
+    sizes += 3
+    heights -= 4
     for i = 0 to 255
-        byte n = 28
-        if i > 8
-            n = 224 / i
-        end
-        heights[i] = n
-        shades = heights
-        shades += 1
-        n = i shr 4
-        shades[i] = fades[n + 16]
-        shades += 1
-        shades[i] = fades[n]
-        n = " "
+        byte far_ = i shr 4
+        shades[i] = fades[far_ + 16]
+        dark[i] = fades[far_]
+        ground[i] = " "
         if i > 63
-            n = tiles[(i shr 6) * 8 + (i and 7) - 8]
+            ground[i] = tiles[(i shr 6) * 8 + (i and 7) - 8]
         end
-        ground[i] = n
+        sizes[i] = max(1, i shr 1 and 63)
     end
     for k = 1 to 14
-        byte size = 64 / k
-        sizes[k] = size
-        byte sum = size
-        for m = 1 to k
-            sum -= size + size
-        end
-        sizes[k + lower_] = sum
-        for l = 1 to k
-            sum -= size + size
-        end
-        sizes[k + first_] = sum
+        sizes[k] = 64 / k
         sizes[k + floor_] = 112 / k
         sizes[k + middle_] = 32 / k
-        sizes[k * 2 + rows_] = k
-        sizes[k * 2 + rows_ + 1] = k
     end
-    sizes[rows_] = 1
-    sizes[rows_ + 1] = 1
 end
 
 // Each level has its own numbers, so a game that goes on gets the same ones without FILL.
@@ -693,15 +627,15 @@ segment
 const width = 64
 // The number of this picture, which a ray leaves in every place that it crosses
 byte now
-// What stands at the end of each ray, in two views of two pages each. The half of a wall's
-// height comes first, then its character from SHADE on and how far away it is in 1/16 of a
-// place from FAR on. The second page is for high halls: how high the wall above the height of
-// a passage reaches, its character from SHADE on, from FAR on where it begins, and from LID on
-// what the edge of a low ceiling leaves of everything behind it.
-const lid = 192
+// What stands at the end of each ray, in two views of three pages each. How far a wall reaches
+// above the horizon comes first, then its character from SHADE on, how far away it is in 1/16
+// of a place from FAR on, and how far it reaches below the horizon from LID on. The second page
+// is for the edges of ceilings and the third one for those of floors: where the edge ends and,
+// from FAR on, where it begins, its character from SHADE on, and its distance from LID on.
 const shade = 64
 const far = 128
-byte columns[1024]
+const lid = 192
+byte columns[1536]
 // The view that is new, and the one before it
 page view
 page before
@@ -716,7 +650,7 @@ byte from_y
 byte back_x
 byte back_y
 // What the player sees. ORDER tells which comes first, second and so on from far to near.
-record seen[16](far: byte, middle: byte, half: byte, low: byte, high: byte, kind: byte, line: byte, skip: byte, thing: byte, order: byte)
+record seen[16](far: byte, middle: byte, half: byte, low: byte, high: byte, kind: byte, line: byte, skip: byte, apart: byte, thing: byte, order: byte)
 byte count
 // How far the largest of them reaches below the horizon, and above it, in rows
 byte most
@@ -734,10 +668,19 @@ byte rim
 byte base
 // A blow that the player has taken shakes the picture.
 byte jolt
-// Whether this row is above the horizon, whether the view has a high hall, and whether a door
-// sinks into the floor
+// Whether this row is above the horizon, whether the view has floors or ceilings of several
+// heights, and whether a door sinks into the floor
 bool above
-bool vaults
+bool uneven
+// How high the player stands, and the pages for the ceiling and the floor of a place
+byte eyes
+page over
+page under
+page band
+byte plane
+// An edge between two heights: how far away it is and its character
+byte distance
+byte face
 bool opening
 page picture
 page trail
@@ -859,11 +802,59 @@ end
 
 proc shaded(away_: byte, side: bool): byte
     page shades = heights
-    shades += 1
+    shades += 4
     if side
         shades += 1
     end
     return shades[away_]
+end
+
+proc storeys(kind: byte)
+    over = heights
+    under = heights
+    if kind and hall
+        over += 2
+    end
+    if kind and raised
+        under -= 1
+    end
+    if kind and sunken
+        under += 1
+    end
+    if eyes and raised
+        over -= 1
+        under += 1
+    end
+    if eyes and sunken
+        over += 1
+        under -= 1
+    end
+end
+
+// There is no edge anywhere in this view yet. Nobody looks at these pages before the first one.
+proc clear_edges(edges: page)
+    edges += 1
+    page more = edges
+    more += 1
+    for c = 0 to 255
+        edges[c] = 255
+        more[c] = 255
+    end
+end
+
+// A ceiling or a floor changes its height, and no farther than LIMIT can be seen. An edge that
+// comes towards the horizon shows its face, and the first one of these is kept. Another edge only
+// hides something, and is kept until then. The result is the new limit.
+proc brink(edges: page, c: byte, limit: byte, old: byte, new: byte): byte
+    limit = min(limit, old)
+    new = min(limit, new)
+    if edges[c] == edges[c + far]
+        edges[c] = limit
+        edges[c + far] = new
+        edges[c + shade] = face
+        edges[c + lid] = distance
+    end
+    return new
 end
 
 proc cast(c: byte)
@@ -887,16 +878,19 @@ proc cast(c: byte)
     end
     word sy = part(dy, left)
     bool side
+    word length
     byte away_
     page high = view
     high += 1
-    byte low = 255
-    high[c] = 0
-    byte ceiling = floor[place] and hall
+    page deep = high
+    deep += 1
+    byte limit_up = 255
+    byte limit_down = 255
+    byte storey_ = eyes
     byte kind
     repeat
         side = sx < sy
-        word length = sy
+        length = sy
         if side
             length = sx
             sx += dx
@@ -907,27 +901,31 @@ proc cast(c: byte)
         end
         trail[place] = now
         kind = floor[place]
-        if (kind and hall) != ceiling
-            // The ceiling has an edge here.
-            away_ = nearby(length)
-            byte edge_ = heights[away_]
-            if ceiling != 0 and high[c] == 0
-                vaults = true
-                high[c] = min(low, edge_ + edge_)
-                high[c + far] = edge_
-                high[c + shade] = shaded(away_, side)
-            end
-            low = edge_
-            ceiling = kind and hall
-        end
         if kind and 1
             break
         end
+        if (kind and storey) != storey_
+            if not uneven
+                clear_edges(view)
+                uneven = true
+            end
+            storey_ = kind and storey
+            distance = nearby(length)
+            byte old = over[distance]
+            byte low = under[distance]
+            face = shaded(distance, side)
+            storeys(storey_)
+            limit_up = brink(high, c, limit_up, old, over[distance])
+            limit_down = brink(deep, c, limit_down, low, under[distance])
+        end
     until false
-    high[c + lid] = low
     away_ = nearby(length)
     view[c + far] = away_
-    view[c] = heights[away_]
+    view[c] = min(limit_up, over[away_])
+    view[c + lid] = min(limit_down, under[away_])
+    if storey_ != eyes
+        storeys(eyes)
+    end
     byte look = shaded(away_, side)
     if kind and 2
         look = "Ш"
@@ -943,7 +941,7 @@ end
 
 // Put a thing into the list. It is so far AHEAD, and ASIDE is from 0 on the left to twice
 // as much on the right, both in 1/512 of a place.
-proc show(i: byte, kind: byte, ahead: word, aside: word)
+proc show(i: byte, place: byte, kind: byte, ahead: word, aside: word)
     byte k = count
     // 48 columns are as wide as they are far away.
     ahead += ahead
@@ -964,18 +962,29 @@ proc show(i: byte, kind: byte, ahead: word, aside: word)
     seen[k].middle = column - 16
     seen[k].half = half
     // What it covers below the horizon, and above it
-    byte low = half
-    byte high = half
-    byte line = sizes[half + first_]
+    byte storey_ = floor[place] and storey
+    seen[k].apart = storey_ != eyes
+    storeys(storey_)
+    byte rows = half + half
+    byte low = min(rows, sizes[under[away_] + rows_])
+    byte high = rows - low
+    byte ceiling = sizes[over[away_] + rows_]
     if kind == pillar
         // It is as high as its hall.
-        high += half
+        high = ceiling
     else if kind == lamp
+        high = ceiling
         low = 0
+        if high < half
+            low = half - high
+        end
     else if kind >= gold
         // It lies on the floor.
         high = 0
-        line = sizes[half + lower_]
+        if low < half
+            high = half - low
+        end
+        rows = low + high
     end
     seen[k].low = low
     seen[k].high = high
@@ -983,6 +992,12 @@ proc show(i: byte, kind: byte, ahead: word, aside: word)
     most_up = max(most_up, high)
     byte skip = sizes[half]
     seen[k].skip = skip
+    // The last row of the picture ends on the floor.
+    byte line = skip
+    repeat
+        line -= skip + skip
+        rows -= 1
+    until rows == 0
     // The rows above the picture
     high += top
     while high > 13
@@ -1024,7 +1039,7 @@ proc glimpse(i: byte, place: byte, kind: byte, direction: byte, last: byte)
         integer side = turned(dx, dy, (direction + 8) and 31) + ahead
         if ahead > 128 and side > 0
             if side < ahead + ahead
-                show(i, kind, ahead, side)
+                show(i, place, kind, ahead, side)
             end
         end
     end
@@ -1055,9 +1070,7 @@ proc paint(i: byte, walls: page)
     wide = wide * 4
     picture = looks
     byte kind = seen[i].kind
-    page high = walls
-    high += 1
-    bool tall = above and kind == pillar
+    byte apart = seen[i].apart
     if kind >= pillar
         kind -= 5
     else if kind > crown
@@ -1082,8 +1095,16 @@ proc paint(i: byte, walls: page)
         if c < width
             if away_ < walls[c + far]
                 byte code = picture[v + (u shr 4)]
-                if tall
-                    if high[c + lid] < full
+                if uneven
+                    // What an edge in front of it hides
+                    byte reach = 255
+                    if apart
+                        reach = band[c]
+                    end
+                    if band[c + lid] < away_
+                        reach = band[c + far]
+                    end
+                    if reach < full
                         code = 0
                     end
                 end
@@ -1115,11 +1136,9 @@ end
 
 // A row with things goes together in RAM first.
 proc crowded(walls: page, off: byte)
-    page high = walls
-    high += 1
     byte c = 0
     repeat
-        byte code = walls[c]
+        byte code = walls[c + plane]
         if code >= full
             code = walls[c + shade]
         else
@@ -1128,9 +1147,9 @@ proc crowded(walls: page, off: byte)
             else
                 code = ground[c + base]
             end
-            if above and vaults
-                if high[c] >= full and high[c + far] < full
-                    code = high[c + shade]
+            if uneven
+                if band[c] >= full and band[c + far] < full
+                    code = band[c + shade]
                 end
             end
         end
@@ -1168,26 +1187,6 @@ proc bare(walls: page)
     until c == width
 end
 
-// A row above the horizon, if there is a high hall
-proc arched(walls: page)
-    page high = walls
-    high += 1
-    byte c = 0
-    repeat
-        byte code = walls[c]
-        if code >= full
-            put walls[c + shade]
-        else if high[c] >= full and high[c + far] < full
-            put high[c + shade]
-        else if code == part_
-            put rim
-        else
-            put " "
-        end
-        c += 1
-    until c == width
-end
-
 // Draw what stands in a view.
 proc scene(walls: page)
     put 1
@@ -1198,9 +1197,14 @@ proc scene(walls: page)
         rim = "."
         base = 0
         above = line < 13
+        band = walls
+        band += 1
+        plane = 0
         byte reach = most_up
         if not above
             reach = most
+            band += 1
+            plane = lid
             off = line - 12
             rim = 34
             base = 64
@@ -1213,10 +1217,8 @@ proc scene(walls: page)
         end
         full = off + off
         part_ = full - 1
-        if reach >= off
+        if uneven or reach >= off
             crowded(walls, off)
-        else if above and vaults
-            arched(walls)
         else
             bare(walls)
         end
@@ -1232,8 +1234,10 @@ end
 // half into the view before.
 proc slide(rays: page, left: bool)
     page into = before
-    bool more = vaults
-    bool again
+    byte more = 1
+    if uneven
+        more = 3
+    end
     repeat
         byte i = 0
         repeat
@@ -1254,9 +1258,8 @@ proc slide(rays: page, left: bool)
         until i == 32
         into += 1
         rays += 1
-        again = more
-        more = false
-    until not again
+        more -= 1
+    until more == 0
 end
 
 // Show the view and what stands in it, which needs no new rays.
@@ -1289,17 +1292,33 @@ proc draw(by: byte)
     page other = before
     before = view
     view = other
-    vaults = false
+    eyes = floor[here()] and storey
+    storeys(eyes)
+    bool was = uneven
+    uneven = eyes != 0
+    if uneven
+        clear_edges(view)
+    end
     byte c = 0
     repeat
         cast(c)
         c += 1
     until c == width
+    bool is = uneven
     if by != 0
+        // If one of the two views has edges, both need the pages for them.
+        if is and not was
+            clear_edges(before)
+        end
+        if was and not is
+            clear_edges(view)
+            uneven = true
+        end
         slide(before, by == 1)
         slide(view, by != 1)
         find((heading * 2 - by) and 31, 2)
         scene(before)
+        uneven = is
     end
     if jolt != 0
         top += jolt
@@ -1508,7 +1527,7 @@ proc main()
     trail += level
     view = columns
     before = view
-    before += 2
+    before += 3
     put clear
     turn(0)
     clear_string(news)

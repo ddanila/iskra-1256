@@ -6,21 +6,22 @@ ROM of П7, for a machine without the card. Six random levels lie below each oth
 Nothing moves until you press a key.
 
 ```text
-#########.                                            .#########
-############..                                    ..############
-###############.         //           \         .###############
-################I###%%%II  (()    (()) II       I###############
-################I###%%%II     //\\     II       I###############
-################I###%%I%%\\  HHHHHHH  /---------I###############
-################I###%%I%%I:\\HHHHHHH//--##-..I##I###############
-################I###%%0====== IIII  =====00""I##I###############
-################I###///  ((===IIII====)  \\\\I##I###############
-################I###III .((===IIII====) .IIII . I###############
-################I##"WW. . . . IIII  . . . .WW . I###############
-###############". . . . . .00=======00. . . . . "###############
-############"". . . . . . .III    IIII. . . . . . ""############
-#########". . . . . . . .LLLLI. . IILLL . . . . . . . "#########
-ЭТАЖ 5 ЖИЗНЬ 60 СИЛА 4 ЗОЛОТО 21
+---------.                                            .---------
+------------..                                    ..------------
+---------------.                                .---------------
+----------------I--.                        .---I---------------
+----------------I-----.                   I-----I---------------
+----------------I-----I--I:::::::::::::I::I-----I---------------
+----------------I---  ())  ::::::::::: (())  ---I---------------
+----------------I-  ((###))===========(####)) --I---------------
+----------------I---  \##              ##//  ---I---------------
+----------------I----- II  OO       OO II  -----I---------------
+----------------I--"  ---\\   (())    /----  ---I---------------
+---------------".     /####\\ VVVV  //###\\     "---------------
+------------""  .   ((#####################))=  . ""------------
+---------"  .   .     MMM    MMMMMMM   MMMM     .   . "---------
+ЭТАЖ 2 ЖИЗНЬ 56 СИЛА 2 ЗОЛОТО 2
+КРЫСА УДАР 3 КРЫСА БЬЕТ 2
 ```
 
 | Key | Action |
@@ -55,10 +56,10 @@ characters for the same keys, and each goes on with a game that the other one ha
 
 | Measured over a whole game | Python compiler | On the Iskra |
 |---|---:|---:|
-| A step, a blow or a wait, mean | 0.24 s | 0.30 s |
-| A turn with its two pictures, mean | 0.41 s | 0.51 s |
-| The longest of all, a door that opens | 0.71 s | 0.83 s |
-| Building the six levels | 5.0 s | 9.9 s |
+| A step, a blow or a wait, mean | 0.26 s | 0.34 s |
+| A turn with its two pictures, mean | 0.46 s | 0.56 s |
+| The longest of all, a door that opens | 0.80 s | 0.94 s |
+| Building the six levels | 5.4 s | 10.5 s |
 
 ### In the place of П7
 
@@ -80,27 +81,36 @@ next, and the program keeps how far it goes between two lines of each kind. Thes
 ready for all columns and for 8 of the 16 directions. The others only change a sign. So a ray
 costs additions and comparisons, and its only products are two with a number below 17.
 
-A wall that runs north and south is `#`, and one that runs east and west is `=`. Farther away they
-become `%` and `:` or `+` and `-`, then `.`. `I` marks where another piece of wall begins, and `Ш`
-is a door. The height of a wall goes by half a row: `.` is such a half at its top
-and `"` one at its foot. The rows of the floor get denser towards the player, and every second
-stripe of it is lighter. Each row of the display shows the floor at a fixed distance, so walking
-only changes which stripe it shows. The picture also goes up and down by a row with every half a
-step, and a blow shakes it.
+All characters have the same brightness, so what something is has to show in its density. Walls
+and the floor are only dots and dashes. A wall that runs north and south is `:`, one that runs
+east and west is `-`, and both become `.` farther away. Everything denser is a monster or a
+thing, and a dark rim of one character on each side keeps it apart from the wall behind it. `I`
+marks where another piece of wall begins, and `Ш` is a door. The height of a wall goes by half a
+row: `.` is such a half at its top and `"` one at its foot. The floor has stripes with more and
+with fewer dots. Each row of the display shows the floor at a fixed distance, so walking only
+changes which stripe it shows. The picture also goes up and down by a row with every half a step,
+and a blow shakes it.
 
 A turn first shows the view from halfway. That needs no more rays. The left half of this picture
 has those of the direction on the left, about ten columns farther right there, and the right half
 those of the direction on the right. So walls and monsters move half as far at a time, for the
 price of one more picture.
 
-Most rows of characters have only walls and go straight to the display. Only a row with a
-monster or a thing is put together in RAM first, which takes longer. Gold, barrels
-and stairs lie on the floor and lamps hang from the ceiling, so each of them costs only its half
-of the picture.
+Most rows of characters have only walls and go straight to the display. Only a row with a monster
+or a thing is put together in RAM first, which takes longer. If the view has a hall, all rows
+are. Gold, barrels and stairs lie on the floor and lamps hang from the ceiling, so each of them
+costs only its half of the picture.
 
-The ceiling of a hall is twice as high. A ray that crosses the edge of such a ceiling notes how
-high the wall above the edge begins and ends. An edge in front hides what is higher behind it.
-Only the rows above the horizon need this, and only if the view has a hall.
+The ceiling of a hall is twice as high, and its floor is a quarter of a wall higher or lower than
+that of a passage. You walk up and down by yourself, and the eyes stay at the same height above
+the floor. So each place has one floor and one ceiling, and nothing can be above anything else.
+How many rows a wall takes up or down goes by how far its end is from the eyes, from nothing to
+five quarters of a wall. The builder makes a table of the rows for each of these at every distance.
+
+A ray that crosses the edge of a floor or a ceiling notes where the edge begins and ends, how far
+away it is, and what it hides. One procedure does this for both, since a floor is a ceiling
+upside down. Of several edges in one column only the first is drawn. The ones behind it still
+hide what is higher or lower.
 
 A door sinks into the floor. That is the new picture, drawn from top to bottom as always, with a
 pause after each row.
@@ -120,12 +130,15 @@ The program is longer than the 8 KiB of the card, so it consists of four
 [segments](fast.md#segments): the title with the pictures, the builder, the game and the end. The
 tape only runs forward while you play. All levels are in data RAM from the beginning.
 
-The levels are passages dug at random, with some walls taken out and two high halls
-with a pillar. Barrels stand where a passage ends, doors where it goes straight on, and lamps hang
-where passages meet. The stairs are as
-far from the start of a level as they can be, and the next level begins below them. A game on a
-second cassette keeps what you have changed and the number of the dungeon. The builder makes the
-walls again from that number. Which doors are open is kept in a row of the map that nobody sees.
+The levels are passages dug at random, with some walls taken out and two high halls with a
+pillar, one with a raised floor and one with a sunken one. Barrels stand where a passage ends,
+doors where it goes straight on, and lamps hang where passages meet. The stairs are as far from
+the start of a level as they can be, and the next level begins below them. A game on a second
+cassette keeps what you have changed and the number of the dungeon. The builder makes the walls
+again from that number. Which doors are open is kept in a row of the map that nobody sees.
+
+In the ROM all pictures of monsters and things are halves. The beginning of the program makes the
+other halves as mirror images, with `/` for `\` and `(` for `)`. Only the rat has a tail on one side.
 
 ## Can every dungeon be finished?
 

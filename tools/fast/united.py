@@ -1,8 +1,8 @@
 """Put all segments of a program into one ROM, where `restart` jumps to the next one.
 
 Each segment is compiled by itself, as for the card, so what they share has the same cells in
-all of them and their own variables lie in the same RAM. A procedure or a table that comes out
-the same in several segments stands in the ROM once.
+all of them and their own variables lie in the same RAM. A procedure, a table or another piece
+of code that comes out the same several times stands in the ROM once.
 """
 
 import re
@@ -72,8 +72,8 @@ class United:
         for k, c in enumerate(parts):
             names = self.named(k)
             self.names.append(names)
-            for piece, (home, _) in zip(self.pieces[k], self.homes[k]):
-                if home == k:
+            for i, piece in enumerate(self.pieces[k]):
+                if self.homes[k][i] == (k, i):
                     self.groups += [moved(g, k, names) for g in piece.groups]
                     for label in piece.labels:
                         if (
