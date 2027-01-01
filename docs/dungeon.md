@@ -29,13 +29,15 @@ Nothing moves until you press a key.
 | 8, 2 | Half a step ahead or back |
 | 7, 9 | Half a step to the left or right |
 | 4, 6 | Turn by a sixteenth of a circle, with a picture from halfway |
+| +, − | Look up or down by two rows, three times at most |
 | ПУСК | Strike at what stands in the middle of the picture |
 | 5 | The map of what you have seen |
 | 0 | Wait |
 | 3 | Put the game off and keep it on a second cassette |
 
 Monsters move after every whole step, and after each strike or wait. They come closer when they
-are fewer than eight steps away, and each strikes when it is beside you. A potion gives 20 points of life, and
+are fewer than eight steps away, and each strikes when it is beside you. Looking up or down takes no time. What you have killed
+stays on the floor, and you can walk over it. A potion gives 20 points of life, and
 a sword makes every blow stronger. The number that you type at the start decides the whole
 dungeon, so the same number and the same keys give the same game.
 
@@ -47,16 +49,16 @@ python3 -m tools.fast build examples/fast/games/dungeon.fast --target unharvard 
 ```
 
 The cassette is in `build/fast/dungeon.tap`. The [compiler on the Iskra](unharvard.md#compile-fast-on-the-iskra)
-makes a cassette of its own from the same source in 72 s, without the time of the tape drive:
+makes a cassette of its own from the same source in 76 s, without the time of the tape drive:
 `python3 -m tools.fast.dungeon -o build/fast/dungeon-iskra.tap`. Both versions show the same
 characters for the same keys, and each goes on with a game that the other one has put off.
 
 | Measured over a whole game | Python compiler | On the Iskra |
 |---|---:|---:|
-| A step, a blow or a wait, mean | 0.20 s | 0.28 s |
-| A turn with its two pictures, mean | 0.32 s | 0.44 s |
-| The longest of all | 0.46 s | 0.65 s |
-| Building the six levels | 5.5 s | 10.9 s |
+| A step, a blow or a wait, mean | 0.21 s | 0.29 s |
+| A turn with its two pictures, mean | 0.33 s | 0.45 s |
+| The longest of all | 0.48 s | 0.66 s |
+| Building the six levels | 5.6 s | 10.9 s |
 
 ### In the place of П7
 
@@ -89,6 +91,10 @@ price of one more picture.
 Most rows of characters have only walls and go straight to the display. Only a row with a
 monster or a thing is put together in RAM first. Doing that with all rows took more than half of
 a turn, and a turn is two fifths shorter without it.
+
+A look up or down needs no rays either. The program keeps 26 rows in mind and shows 14 of them,
+so the horizon moves. What is very near is higher than the display, and only a look down shows
+its feet. The same pictures serve for what is dead, upside down and half as high.
 
 The ray leaves the number of the picture in every place that it crosses. That tells the program
 which monsters it has to draw, and the map what you have seen. A monster is a picture of 16 by 16

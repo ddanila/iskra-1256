@@ -4,10 +4,13 @@ import unittest
 
 from tools.fast import selfhost
 from tools.fast.dungeon import (
+    CROWN,
     ENTER,
+    DOWN,
     KIB,
     LATER,
     MAP,
+    UP,
     Game,
     Player,
     built,
@@ -64,6 +67,51 @@ class Dungeon(unittest.TestCase):
             # Back on the same way, so the pictures from halfway are the same.
             self.assertEqual(places[0][: 14 * 64], places[6][: 14 * 64])
             self.assertEqual(places[2][: 14 * 64], places[4][: 14 * 64])
+
+    def test_look(self):
+        """A look up or down moves the picture by two rows and takes no time in the game."""
+        with Game(self.tapes["python"]) as game:
+            player = Player(game, NUMBER)
+
+            def rows():
+                return game.text().split("\n")[:LINES]
+
+            # Until something dead lies in front of the player
+            player.look()
+            while not any(k > CROWN for _, k in player.things):
+                player.turn()
+                player.look()
+            view, things = rows(), player.things
+            shifts = []
+            for key, count in ((DOWN, 4), (UP, 7), (DOWN, 3)):
+                for _ in range(count):
+                    game.press(key)
+                    shifts.append(rows())
+            self.assertEqual(shifts[0][: LINES - 2], view[2:])
+            self.assertEqual(shifts[2][: LINES - 6], view[6:])
+            self.assertEqual(shifts[3], shifts[2])
+            self.assertEqual(shifts[9][6:], view[: LINES - 6])
+            self.assertEqual(shifts[10], shifts[9])
+            self.assertEqual(shifts[13], view)
+            player.look()
+            self.assertEqual(player.things, things)
+
+    def test_remains(self):
+        """What is dead lies on the floor, and the player walks over it."""
+        with Game(self.tapes["python"]) as game:
+            player = Player(game, NUMBER)
+            player.look()
+            while not any(k > CROWN for _, k in player.things):
+                player.turn()
+                player.look()
+            place = next(p for p, k in player.things if k > CROWN)
+            view = game.text().split("\n")[:LINES]
+            self.assertTrue(any("/" in row for row in view[7:]))
+            self.assertFalse(any("/" in row for row in view[:7]))
+            for _ in range(2):
+                game.press(8)
+            player.look()
+            self.assertEqual(player.here, place)
 
     def test_power_on(self):
         """What the RAM holds at power-on makes no difference."""
@@ -122,7 +170,7 @@ class Dungeon(unittest.TestCase):
 
     def test_circuit(self):
         """The circuit model agrees with the functional one on the first pictures."""
-        keys = *START, 6, 8, MAP
+        keys = *START, 6, 8, DOWN, MAP
         with Game(self.tapes["python"]) as game:
             game.press(*keys)
             steps = game.machine("run")[0].instructions

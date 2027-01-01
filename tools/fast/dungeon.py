@@ -23,8 +23,8 @@ from .selfhost import HERE, Machine, compile_and_run
 
 SOURCE = HERE / "games/dungeon.fast"
 KIB = 32
-ENTER, MAP, LATER, WAIT = 81, 5, 3, 0
-GOLD, POTION, STAIRS = 6, 7, 9
+ENTER, MAP, LATER, WAIT, UP, DOWN = 81, 5, 3, 0, 12, 11
+GOLD, POTION, STAIRS, CROWN = 6, 7, 9, 10
 # The keys for a step ahead, to the right, back and to the left
 STEPS = 8, 9, 2, 7
 SIDES = (1, 0), (0, 1), (-1, 0), (0, -1)
@@ -201,7 +201,7 @@ class Player:
         self.press(STEPS[aside // 4 % 4])
 
     def exit(self):
-        return next(p for p, k in self.things if k >= STAIRS)
+        return next(p for p, k in self.things if STAIRS <= k <= CROWN)
 
     def play(self, most=3000):
         """Go on until the end. Return what the program keeps: 1 for a death, 2 for the crown."""

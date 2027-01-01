@@ -6,6 +6,8 @@
 const levels = 6
 const clear = 3
 const enter = 81
+const up = 12
+const down = 11
 // What the game ends with
 const dead = 1
 const won = 2
@@ -17,6 +19,8 @@ const potion = 7
 const sword = 8
 const stairs = 9
 const crown = 10
+// What is dead keeps its kind and this number more.
+const remains = 10
 
 // A page for each level, of 16 by 16 places. In WORLD 1 is a wall. KNOWN has a number
 // other than 0 where the player has looked.
@@ -482,9 +486,9 @@ proc rays()
             across += 0.020625
         end
     end
-    optics[1024] = 7
+    optics[1024] = 14
     for i = 1 to 255
-        optics[1024 + i] = min(7, 112 / i)
+        optics[1024 + i] = min(14, 112 / i)
     end
 end
 
@@ -553,6 +557,9 @@ byte back_y
 // What the player sees. ORDER tells which comes first, second and so on from far to near.
 record seen[8](far: byte, middle: byte, half: byte, kind: byte, line: byte, skip: byte, thing: byte, order: byte)
 byte count
+// From 0 for a look up to 12 for one down, in rows
+const level_view = 6
+byte tilt
 page heights
 page picture
 page trail
@@ -721,7 +728,14 @@ proc show(i: byte, ahead: word, aside: word)
     seen[k].half = half
     half = 64 / half
     seen[k].skip = half
-    seen[k].line = half
+    // The last row ends on the floor.
+    seen[k].line = half - seen[k].half * half * 4
+    // The rows above the picture
+    byte hidden = seen[k].half + tilt
+    while hidden > 13
+        seen[k].line += half + half
+        hidden -= 1
+    end
     seen[k].kind = thing[i].kind
     seen[k].thing = i
     while k != 0
@@ -773,7 +787,16 @@ proc paint(i: byte, walls: page)
     byte c = seen[i].middle - wide - wide
     wide = wide * 4
     picture = looks
-    picture += seen[i].kind - 1
+    byte kind = seen[i].kind
+    if kind > crown
+        // On its back and half as high, with the feet in the air
+        if v < 128
+            return
+        end
+        v = (255 - v - v) and 240
+        kind -= remains
+    end
+    picture += kind - 1
     repeat
         if c < width
             if away_ < walls[c + far]
@@ -854,22 +877,21 @@ end
 // Draw what stands in a view.
 proc scene(walls: page)
     put 1
-    byte off = 7
-    byte rows = 14
+    byte line = tilt
+    byte last = tilt + 14
     repeat
+        // The horizon lies between 12 and 13.
+        byte off = 13 - line
+        if line > 12
+            off = line - 12
+        end
         if reached(off)
             crowded(walls, off)
         else
             bare(walls, off)
         end
-        // From 7 down to 1, and back to 7
-        rows -= 1
-        if rows > 7
-            off -= 1
-        else if rows != 7
-            off += 1
-        end
-    until rows == 0
+        line += 1
+    until line == last
 end
 
 // Halfway between two directions, the left half of a picture has the rays of the left one,
@@ -894,6 +916,22 @@ proc slide(rays: page, left: bool)
     until i == 32
 end
 
+// Show the view and what stands in it, which needs no new rays.
+proc look()
+    find(heading * 2, 1)
+    scene(view)
+    tell(15)
+    say(on_floor)
+    say_number(level + 1)
+    say(lives)
+    say_number(life)
+    say(strong)
+    say_number(power)
+    say(gold)
+    say_number(riches)
+    tell(14)
+end
+
 // BY is 1 after a turn to the right and 255 after one to the left. A picture from halfway
 // comes first then.
 proc draw(by: byte)
@@ -916,18 +954,7 @@ proc draw(by: byte)
         find((heading * 2 - by) and 31, 2)
         scene(before)
     end
-    find(heading * 2, 1)
-    scene(view)
-    tell(15)
-    say(on_floor)
-    say_number(level + 1)
-    say(lives)
-    say_number(life)
-    say(strong)
-    say_number(power)
-    say(gold)
-    say_number(riches)
-    tell(14)
+    look()
 end
 
 // Which thing stands there, or 255. With KIND 1 it is alive, and with GOLD it is not.
@@ -990,7 +1017,7 @@ proc hurt(k: byte, harm: byte)
     say(thing[k].kind)
     if harm >= thing[k].hits
         say(killed)
-        thing[k].kind = 0
+        thing[k].kind += remains
     else
         thing[k].hits -= harm
         say(hit)
@@ -1118,8 +1145,9 @@ proc main()
     put clear
     turn(0)
     clear_string(news)
+    tilt = level_view
+    draw(0)
     repeat
-        draw(by)
         key pressed
         clear_string(news)
         by = 0
@@ -1133,6 +1161,10 @@ proc main()
             map()
         else if pressed == 3
             ended = later
+        else if pressed == up
+            tilt = max(2, tilt) - 2
+        else if pressed == down
+            tilt = min(12, tilt + 2)
         else
             turns += 1
             if pressed == 8
@@ -1152,6 +1184,11 @@ proc main()
             if (turns and 1) == 0 and ended == 0
                 prowl()
             end
+        end
+        if pressed == up or pressed == down
+            look()
+        else if ended == 0
+            draw(by)
         end
     until ended != 0
     restart
