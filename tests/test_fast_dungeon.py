@@ -1,8 +1,6 @@
 """«Подземелье» from both compilers, played to the end with the same keys."""
 
-import re
 import unittest
-from collections import Counter
 
 from tools.fast import selfhost
 from tools.fast.dungeon import (
@@ -182,7 +180,7 @@ class Dungeon(unittest.TestCase):
             self.assertEqual(seen[False], 0)
 
     def test_step(self):
-        """The floor of a hall is higher or lower, so a step has a face below the horizon."""
+        """The floor of a hall is higher or lower, so an edge runs below the horizon."""
         with Game(self.tapes["python"]) as game:
             player = Player(game, 1)
             seen = {True: 0, False: 0}
@@ -190,13 +188,8 @@ class Dungeon(unittest.TestCase):
                 player.turn()
                 player.look()
                 rows = [row.ljust(64) for row in game.text().split("\n")[7:LINES]]
-                # A wall goes on above the horizon, and nothing that stands around is so wide.
-                faces = Counter(
-                    face.start()
-                    for column in zip(*rows)
-                    for face in re.finditer(r'[ ."][:-]+[ .]', "".join(column))
-                )
-                wide = max(faces.values(), default=0) >= 24
+                # Nothing that stands around is so wide.
+                wide = any("=" * 24 in row for row in rows)
                 x, y = player.here % 16, player.here // 16
                 near = any(
                     max(abs(p % 16 - x), abs(p // 16 - y)) < 4 for p in player.halls

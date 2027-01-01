@@ -56,10 +56,10 @@ characters for the same keys, and each goes on with a game that the other one ha
 
 | Measured over a whole game | Python compiler | On the Iskra |
 |---|---:|---:|
-| A step, a blow or a wait, mean | 0.22 s | 0.31 s |
-| A turn with its two pictures, mean | 0.36 s | 0.49 s |
-| The longest of all, a door that opens | 0.73 s | 0.88 s |
-| Building the six levels | 5.3 s | 10.5 s |
+| A step, a blow or a wait, mean | 0.23 s | 0.32 s |
+| A turn with its two pictures, mean | 0.36 s | 0.50 s |
+| The longest of all, a door that opens | 0.74 s | 0.93 s |
+| Building the six levels | 5.4 s | 10.5 s |
 
 ### In the place of П7
 
@@ -101,15 +101,16 @@ the row is displayed. So nothing is drawn twice. If the view has a hall, each co
 also looks for an edge, which takes longer. Gold, barrels and stairs lie on the floor and lamps hang from the ceiling, so each of them
 costs only its half of the picture.
 
-The ceiling of a hall is twice as high, and its floor is a quarter of a wall higher or lower than
-that of a passage. You walk up and down by yourself, and the eyes stay at the same height above
+The ceiling of a hall is high, and its floor is half a wall higher or lower than that of a
+passage. You walk up and down by yourself, and the eyes stay at the same height above
 the floor. So each place has one floor and one ceiling, and nothing can be above anything else.
 How many rows a wall takes up or down goes by how far its end is from the eyes, from nothing to
 five quarters of a wall. The builder makes a table of the rows for each of these at every distance.
 
 A ray that crosses the edge of a floor or a ceiling notes where the edge begins and ends, how far
 away it is, and what it hides. One procedure does this for both, since a floor is a ceiling
-upside down. Of several edges in one column only the first is drawn. The ones behind it still
+upside down. The face of a step is `=`. Where the floor drops, its edge is one row of the same character, and
+the lower floor behind it is dark. Of several edges in one column only the first is drawn. The ones behind it still
 hide what is higher or lower.
 
 A door sinks into the floor. That is the new picture, drawn from top to bottom as always, with a

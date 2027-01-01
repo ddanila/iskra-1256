@@ -28,8 +28,9 @@ const lamp = 18
 
 // A page for each level, of 16 by 16 places. In WORLD 0 is free, 1 is a wall, 2 is something
 // that stands in the way and 3 is a door, with 16 times its number. HALL is added where the
-// ceiling is high, and RAISED or SUNKEN where the floor is a quarter of a wall higher or lower. KNOWN has a number other than 0 where the player has looked. Its last row
-// is never seen and tells which doors are open.
+// ceiling is high, and RAISED or SUNKEN where the floor is half a wall higher or lower. KNOWN has
+// a number other than 0 where the player has looked. Its last row is never seen and tells which
+// doors are open.
 const hall = 128
 const raised = 4
 const sunken = 8
@@ -809,23 +810,26 @@ end
 proc storeys(kind: byte)
     over = heights
     under = heights
-    if kind and hall
-        over += 2
-    end
     if kind and raised
-        under -= 1
+        over += 2
+        under -= 2
     end
     if kind and sunken
-        under += 1
+        over += 1
+        under += 2
     end
     if eyes and raised
-        over -= 1
-        under += 1
+        over -= 2
+        under += 2
     end
     if eyes and sunken
-        over += 1
-        under -= 1
+        over += 2
+        under -= 2
     end
+    // From one hall into another the difference is larger than the tables.
+    page last = heights + 3
+    over = min(over, last)
+    under = max(min(under, last), heights - 2)
 end
 
 // There is no edge anywhere in this view yet. Nobody looks at these pages before the first one.
@@ -913,7 +917,13 @@ proc cast(c: byte)
             face = shaded(distance, side)
             storeys(storey_)
             limit_up = brink(high, c, limit_up, old, over[distance])
-            limit_down = brink(deep, c, limit_down, low, under[distance])
+            // A lower floor begins behind an edge of one row.
+            old = under[distance]
+            if old > low and low > 2
+                old = low - 2
+            end
+            face = "="
+            limit_down = brink(deep, c, limit_down, low, old)
         end
     until false
     away_ = nearby(length)
@@ -1165,7 +1175,12 @@ proc crowded(walls: page)
                     code = ground[c + base]
                 end
                 if uneven
-                    if band[c] >= full and band[c + far] < full
+                    if band[c + far] >= full
+                        if band[c + lid] != 255
+                            // The floor behind an edge is lower, and dark.
+                            code = " "
+                        end
+                    else if band[c] >= full
                         code = band[c + shade]
                     end
                 end
