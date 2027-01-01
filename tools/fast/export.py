@@ -77,7 +77,8 @@ def compiler_files():
         if path not in package:
             text = package[path] = Path(path).read_text()
             # An import inside a function belongs to a command that DAC never calls.
-            waiting += re.findall(r"(?m)^from \.(?: import )?(\w+)", text)
+            for module, names in re.findall(r"(?m)^from \.(\w*) import (.+)", text):
+                waiting += [module] if module else names.split(", ")
     return dict(sorted(package.items()))
 
 

@@ -3,7 +3,7 @@
 import re
 from dataclasses import replace
 from functools import lru_cache
-from . import flow, kernels
+from . import flow, kernels, temporaries
 from .meaning import Meaning
 from .numeric import Numeric
 from .aggregate import Aggregates
@@ -163,6 +163,8 @@ class Compiler(
             live = set(self.frames)
             for name in self.procs:
                 self.compile_proc(name)
+            if self.hides:
+                temporaries.tidy(self)
             self.groups = start
             self.page = None
             self.emit("JMP fn_main")

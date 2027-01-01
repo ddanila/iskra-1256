@@ -632,7 +632,7 @@ end
 proc ray(table_: page, k: byte, back: byte): word
     word length = table_[k]
     table_ += 2
-    return (word(table_[k] xor back) shl 8) + length
+    return (word(byte(table_[k] + back)) shl 8) + length
 end
 
 proc cast(c: byte)
@@ -799,40 +799,72 @@ proc tell(line: byte)
     clear_string(news)
 end
 
+// Whether a thing reaches this far from the middle of the picture
+proc reached(off: byte): bool
+    byte i = count
+    while i != 0
+        i -= 1
+        if seen[i].half >= off
+            return true
+        end
+    end
+    return false
+end
+
+// A row with things goes together in RAM first.
+proc crowded(walls: page, off: byte)
+    byte c = 0
+    repeat
+        if walls[c] < off
+            row[c] = " "
+        else
+            row[c] = walls[c + shade]
+        end
+        c += 1
+    until c == width
+    byte m = 0
+    while m < count
+        byte i = seen[m].order
+        if seen[i].half >= off
+            paint(i, walls)
+        end
+        m += 1
+    end
+    put row[0 : 64]
+end
+
+// Most rows have only walls and go straight to the display.
+proc bare(walls: page, off: byte)
+    byte c = 0
+    repeat
+        if walls[c] < off
+            put " "
+        else
+            put walls[c + shade]
+        end
+        c += 1
+    until c == width
+end
+
 // Draw what stands in a view.
 proc scene(walls: page)
     put 1
-    byte off = 8
-    bool lower = false
+    byte off = 7
+    byte rows = 14
     repeat
-        if lower
-            off += 1
+        if reached(off)
+            crowded(walls, off)
         else
+            bare(walls, off)
+        end
+        // From 7 down to 1, and back to 7
+        rows -= 1
+        if rows > 7
             off -= 1
+        else if rows != 7
+            off += 1
         end
-        byte c = 0
-        repeat
-            byte code = " "
-            if walls[c] >= off
-                code = walls[c + shade]
-            end
-            row[c] = code
-            c += 1
-        until c == width
-        byte m = 0
-        while m < count
-            byte i = seen[m].order
-            if seen[i].half >= off
-                paint(i, walls)
-            end
-            m += 1
-        end
-        put row[0 : 64]
-        if off == 1 and not lower
-            lower = true
-            off = 0
-        end
-    until lower and off == 7
+    until rows == 0
 end
 
 // Halfway between two directions, the left half of a picture has the rays of the left one,

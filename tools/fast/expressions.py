@@ -385,7 +385,7 @@ class Expressions:
                 ready = (
                     self.hides
                     and not direct
-                    and dt in ("byte", "word")
+                    and dt in ("byte", "word", "page", "bool")
                     and self.hint(a) == dt
                     and not any(x and x[0] == "call" for b in args[i:] for x in walk(b))
                 )

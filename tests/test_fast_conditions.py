@@ -92,6 +92,41 @@ class Conditions(unittest.TestCase):
                         got = run(c, [a])[0]["result"]
                         self.assertEqual(got, int(f(a, k)), (opt, a, op, k))
 
+    def test_word_order(self):
+        """Registers, page zero and constants, next to every place where a byte ends."""
+        edges = (0, 1, 255, 256, 257, 4095, 4096, 32767, 32768, 65280, 65535)
+        # Enough busy variables leave no register for the two.
+        busy = [f"v{i}" for i in range(24)]
+        fields = "".join(f"word {v} = {i}\n" for i, v in enumerate(busy))
+        use = "".join(f"{v} += {v} + {v}\n" for v in busy)
+        forms = [(k, "a", str(k)) for k in edges] + [(k, str(k), "a") for k in edges]
+        forms += [(None, "a", "b"), (None, "b", "a")]
+
+        def check(form):
+            known, x, y = form
+            tests = "".join(
+                f"if {x} {op} {y}\nr += {1 << i}\nend\n" for i, op in enumerate(COMPARE)
+            )
+            for extra, used in (("", ""), (fields, use)):
+                src = (
+                    "proc main(a0: word, b0: word): byte\nbyte r = 0\n"
+                    f"{extra}word a = a0\nword b = b0\n{used}{tests}return r\nend"
+                )
+                for opt in (1, 2):
+                    c = Compiler(src, opt)
+                    for a in edges:
+                        for b in edges if known is None else (0,):
+                            env = {"a": a, "b": b, str(known): known}
+                            want = sum(
+                                f(env[x], env[y]) << i
+                                for i, f in enumerate(COMPARE.values())
+                            )
+                            got = run(c, [a, b])[0]["result"]
+                            self.assertEqual(got, want, (opt, x, y, a, b, bool(extra)))
+
+        with ThreadPoolExecutor(6) as pool:
+            list(pool.map(check, forms))
+
     def test_side_effects_remain(self):
         # Logic evaluates both sides whenever a program could notice.
         src = """byte count

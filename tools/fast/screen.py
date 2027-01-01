@@ -33,6 +33,12 @@ while left != 0
     at += 1
     left -= 1
 end"""
+# The same for a part of an array that a byte can count
+SHORT_SECTION = """byte at = FIRST
+repeat
+    PUT(TARGET[at])
+    at += 1
+until at == END"""
 COPY = """word first = FIRST
 for i = 0 to LAST
     TARGET[first + i] = TEXT[i]
@@ -143,7 +149,13 @@ class Screen:
                 rows.append(self.call(self.put, item[0]))
             else:
                 target, first, count = item
-                rows += self.fill(SECTION, TARGET=target, FIRST=first, COUNT=count)
+                parts = dict(TARGET=target, FIRST=first)
+                known = isinstance(first, int) and isinstance(count, int)
+                if known and count and first + count <= 256:
+                    end = first + count & 255
+                    rows += self.fill(SHORT_SECTION, **parts, END=end)
+                else:
+                    rows += self.fill(SECTION, **parts, COUNT=count)
         return rows
 
     def do_at(self, row, column):

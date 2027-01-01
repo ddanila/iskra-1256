@@ -126,7 +126,10 @@ class Backend(Arithmetic):
             )
 
         if w == 1 or isinstance(b[0], int) and not b[0]:
-            self.emit(*part(0), "ST " + d[0])
+            if self.opt == 2 and b[0] == 0:
+                self.move(d[:1], a[:1])
+            else:
+                self.emit(*part(0), "ST " + d[0])
             if w == 2:
                 self.emit(*part(1), "ST " + d[1])
             return
@@ -153,6 +156,8 @@ class Backend(Arithmetic):
         if op in (">", "<="):
             a, b = b, a
             op = ">=" if op == "<=" else "<"
+        if self.opt == 2 and op in ("<", ">=") and self.order(op, a, b, target):
+            return
         end = self.label()
         for i in reversed(range(w)):
             x, y = a[i], b[i]
@@ -185,6 +190,55 @@ class Backend(Arithmetic):
             if i:
                 self.mark(equal)
         self.mark(end)
+
+    def order(self, op, a, b, target):
+        """Compare the order of short numbers. Return False for a long one."""
+        if all(isinstance(x, int) for x in a):
+            # N < b means b >= N + 1, and N >= b means b < N + 1.
+            n = int.from_bytes(bytes(a), "little") + 1
+            if n >> 8 * len(a):
+                if op == ">=":
+                    self.emit("JMP " + target)
+                return True
+            a, b = b, literal(n, len(a))
+            op = "<" if op == ">=" else ">="
+        # Equal bytes at either end decide nothing.
+        while len(a) > 1 and a[-1] == b[-1]:
+            a, b = a[:-1], b[:-1]
+        while len(a) > 1 and b[0] == 0:
+            a, b = a[1:], b[1:]
+        if len(a) > 2:
+            return False
+        end = self.label()
+        less, other = (target, end) if op == "<" else (end, target)
+        if len(a) == 2:
+            # The low bytes tell whether equal high ones mean less.
+            above = self.label()
+            self.at_least(a[0], b[0], above, None)
+            self.at_least(b[1], a[1], less, other)
+            self.mark(above)
+            a, b = a[1:], b[1:]
+        self.at_least(a[0], b[0], other, less, end)
+        self.mark(end)
+        return True
+
+    def at_least(self, x, y, yes, no, following=None):
+        """Go to YES if x >= y and else to NO, where None is the next group."""
+        if y == 0:
+            self.emit("JMP " + yes)
+            return
+        if isinstance(y, int) and not y & (y - 1) and yes == following:
+            # Only bits above it make a number as large as a power of two.
+            self.emit(*self.load(x), f"ANDI {256 - y}", "BW1 " + no)
+            return
+        spilled = isinstance(y, str) and y.startswith("[$")
+        if spilled and yes == following:
+            # The complement of x and y have a carry if y is larger.
+            self.emit(*self.load(x), "XORI 255", "ADD " + y, "BW2 " + no)
+            return
+        self.emit(*self.difference(x, y), "BW2 " + yes)
+        if no not in (None, following):
+            self.emit("JMP " + no)
 
     def boolean(self, d, condition):
         yes, end = self.label(), self.label()

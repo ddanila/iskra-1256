@@ -666,7 +666,8 @@ wide operations can share a procedure-local helper with a disjoint
 33-byte workspace. Variable bit operations can be expensive.
 
 O2 can reuse a local result cell, transfer arguments directly unless a call follows in the
-same list, end a procedure at each `return` without a jump, and
+same list, end a procedure at each `return` without a jump, leave out
+[temporary cells](../tools/fast/temporaries.py) that nothing reads again, and
 rotate a pair of byte registers across two iterations of a countdown loop.
 A shift by a constant copies whole bytes and half-bytes where it can. A shift
 by a variable loops.
@@ -751,7 +752,7 @@ gap is the four microseconds spent copying the initial index for sum(5).
 `make fast-bench` fails if any original case slows down relative to the baseline
 at `2b02b96` or if the geometric mean exceeds 1.03. The separate `extended` results cover edge values,
 sorting distributions, spills, page changes, shifts and calls. These
-additional workloads have their own mean of 1.049 against a limit of 1.10.
+additional workloads have their own mean of 1.007 against a limit of 1.10.
 The signed and fixed group has a limit of 1.20. Each decimal case must
 also stay within 1.20 times assembly time. The Mandelbrot limit is 1.25.
 
@@ -770,12 +771,12 @@ on the same 4 KiB model with core `c1cc0c05`.
 | x × y | 943.2 | 998.8 | 3738.4 |
 | x² | 1011.0 | 1047.8 | 3738.4 |
 | x / y | 4275.8 | 4337.0 | 4432.8 |
-| x × y + 0.125 | 950.6 | 1055.6 | 4597.0 |
-| (x + yi)² + c | 3228.9 | 3323.3 | 15840.9 |
+| x × y + 0.125 | 950.6 | 1049.0 | 4597.0 |
+| (x + yi)² + c | 3228.9 | 3316.7 | 15840.9 |
 
 The complex step checks both outputs, 0.4375 and 1. The geometric
 mean of FAST O2 time divided by assembly time across these five cases
-and signed addition and subtraction is 1.035. For packed decimal add
+and signed addition and subtraction is 1.034. For packed decimal add
 and subtract, FAST takes 181.4 µs each versus 188.6 µs for assembly.
 FAST retains six result bytes in registers. Assembly stores all eight.
 П7 takes 2620.9 and 2877.2 µs respectively.
@@ -785,8 +786,8 @@ FAST retains six result bytes in registers. Assembly stores all eight.
 Run `make fast-mandelbrot` for a 32 × 16 grid with a 32-iteration limit.
 The [FAST program](../examples/fast/projects/mandelbrot.fast) stores
 escape counts in RAM pages 1 and 2. Zero means no escape within the
-limit. On the 4 KiB model FAST O2 takes 24.221 simulated seconds and
-1559 program bytes. Hand assembly takes 24.336 seconds and 469 bytes.
+limit. On the 4 KiB model FAST O2 takes 23.857 simulated seconds and
+1511 program bytes. Hand assembly takes 24.336 seconds and 469 bytes.
 Both match the [integer reference](../tools/fast/mandelbrot.py) at
 every point. П7 takes 225.593 seconds summed over individual points,
 excluding input and output. It agrees with the 70-digit decimal

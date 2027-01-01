@@ -23,6 +23,22 @@ class Optimizer(unittest.TestCase):
                 values.append((stats["result"], ram[256:], display))
             self.assertTrue(all(v == values[0] for v in values), args)
 
+    def test_temporary_cells(self):
+        """A value that goes straight into a comparison needs no cell of its own."""
+        source = """byte v[256]
+proc main(a: byte, b: byte): byte
+    byte i = a
+    page p = v
+    p[i] = b
+    if p[i] < a
+        return byte(word(p[i]) * 5 shr 2)
+    end
+    return p[i]
+end"""
+        made = Compiler(source)
+        self.assertTrue(any("temporary cells" in d for d in made.decisions))
+        self.compare(source, [[0, 0], [9, 3], [3, 9], [255, 254], [200, 200]])
+
     def test_loops(self):
         rng = random.Random(1256)
         for name, inputs in [

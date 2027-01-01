@@ -53,10 +53,10 @@ characters for the same keys, and each goes on with a game that the other one ha
 
 | Measured over a whole game | Python compiler | On the Iskra |
 |---|---:|---:|
-| A step, a blow or a wait, mean | 0.30 s | 0.47 s |
-| A turn with its two pictures, mean | 0.47 s | 0.66 s |
-| The longest of all | 0.63 s | 0.86 s |
-| Building the six levels | 5.8 s | 11.1 s |
+| A step, a blow or a wait, mean | 0.20 s | 0.28 s |
+| A turn with its two pictures, mean | 0.32 s | 0.44 s |
+| The longest of all | 0.46 s | 0.65 s |
+| Building the six levels | 5.5 s | 10.9 s |
 
 ## The view
 
@@ -70,8 +70,12 @@ become `:` and `-`, then `.`. `I` marks where another piece of wall begins.
 
 A turn first shows the view from halfway. That needs no more rays. The left half of this picture
 has those of the direction on the left, about ten columns farther right there, and the right half
-those of the direction on the right. So walls and monsters move half as far at a time, and a turn
-takes 0.15 s more.
+those of the direction on the right. So walls and monsters move half as far at a time, for the
+price of one more picture.
+
+Most rows of characters have only walls and go straight to the display. Only a row with a
+monster or a thing is put together in RAM first. Doing that with all rows took more than half of
+a turn, and a turn is two fifths shorter without it.
 
 The ray leaves the number of the picture in every place that it crosses. That tells the program
 which monsters it has to draw, and the map what you have seen. A monster is a picture of 16 by 16

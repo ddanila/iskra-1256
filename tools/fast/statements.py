@@ -107,6 +107,8 @@ class Statements:
             return False
         elif op == ">=":
             self.emit(*self.accumulate(e), *self.sub(n), "BW2 " + label)
+        elif not n & (n - 1):
+            self.emit(*self.accumulate(e), f"ANDI {256 - n}", "BW1 " + label)
         else:
             end = self.label()
             self.emit(*self.accumulate(e), *self.sub(n), "BW2 " + end, "JMP " + label)
