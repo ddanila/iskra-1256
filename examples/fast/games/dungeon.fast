@@ -1264,8 +1264,7 @@ end
 
 // Show the view and what stands in it, which needs no new rays.
 proc look()
-    // The head goes up and down with every half a step.
-    top = tilt + byte(turns and 1)
+    top = tilt
     find(heading * 2, 1)
     scene(view)
     tell(15)
@@ -1287,7 +1286,7 @@ proc draw(by: byte)
     if now == 0
         now = 1
     end
-    top = tilt + byte(turns and 1)
+    top = tilt
     trail[here()] = now
     page other = before
     before = view

@@ -88,8 +88,7 @@ thing, and a dark rim of one character on each side keeps it apart from the wall
 marks where another piece of wall begins, and `Ш` is a door. The height of a wall goes by half a
 row: `.` is such a half at its top and `"` one at its foot. The floor has stripes with more and
 with fewer dots. Each row of the display shows the floor at a fixed distance, so walking only
-changes which stripe it shows. The picture also goes up and down by a row with every half a step,
-and a blow shakes it.
+changes which stripe it shows. A blow shakes the whole picture.
 
 A turn first shows the view from halfway. That needs no more rays. The left half of this picture
 has those of the direction on the left, about ten columns farther right there, and the right half
