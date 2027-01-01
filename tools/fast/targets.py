@@ -37,7 +37,7 @@ class Target:
 
 
 RAM = 4, 8, 16, 32, 48, 64
-ROM = Target("rom", "Stock ROM", 0, 16384, RAM)
+ROM = Target("rom", "Program ROM in the place of П7", 0, 16384, RAM)
 CARD = Target("unharvard", "UnHarvard · 8 KiB program SRAM", 8192, 8192, RAM, True)
 TARGETS = {t.name: t for t in (ROM, CARD)}
 
