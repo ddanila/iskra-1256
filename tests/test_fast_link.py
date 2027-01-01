@@ -1,7 +1,12 @@
 """Shared ABI, relocation, and real-device command checks."""
 
+import subprocess
+import sys
+import tempfile
 import unittest
-from tools.fast.export import lessons
+from pathlib import Path
+
+from tools.fast.export import compiler_files, lessons
 from tools.fast.runtime import execute, read
 from tools.fast.projects import build
 from tools.circuit_library import window
@@ -66,6 +71,29 @@ class Link(unittest.TestCase):
                 self.assertTrue(
                     any(r[0] == b"w" and r[2:4] == [b"0022", b"3f"] for r in rows)
                 )
+
+    def test_package(self):
+        """DAC has only the exported files of the compiler."""
+        program = """
+import sys
+sys.path.insert(0, "tools")
+from fast import linker, monitor, native
+from fast.compiler import Compiler
+Compiler("proc main(x: fixed): fixed\\n    return x * x / 3\\nend", generate=False)
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in compiler_files().items():
+                path = Path(folder, name)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            done = subprocess.run(
+                [sys.executable, "-I", "-c", program],
+                cwd=folder,
+                capture_output=True,
+                check=False,
+                text=True,
+            )
+        self.assertFalse(done.returncode, done.stderr)
 
     def test_fixed(self):
         src = ".org 0\nCALL foo\ndone: JMP done\n.org 5\n.fill 8187,0"

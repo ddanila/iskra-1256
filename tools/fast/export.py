@@ -7,6 +7,7 @@ import subprocess
 from dataclasses import asdict
 from pathlib import Path
 
+from . import kernels
 from .projects import build, libraries, read_files
 from .selfhost import source
 from .targets import TARGETS
@@ -64,12 +65,17 @@ def lessons():
 
 
 def compiler_files():
-    """The modules that DAC calls, and all that these import."""
-    package, waiting = {}, ["__init__", "native", "linker", "monitor"]
+    """The modules that DAC calls, all that these import and what they read.
+
+    Each has its path in this repository, so the compiler finds the same tree in DAC.
+    """
+    routines = kernels.FILE.relative_to(Path.cwd())
+    package = {str(routines): routines.read_text()}
+    waiting = ["__init__", "native", "linker", "monitor"]
     while waiting:
-        name = waiting.pop()
-        if name not in package:
-            text = package[name] = (Path("tools/fast") / f"{name}.py").read_text()
+        path = f"tools/fast/{waiting.pop()}.py"
+        if path not in package:
+            text = package[path] = Path(path).read_text()
             # An import inside a function belongs to a command that DAC never calls.
             waiting += re.findall(r"(?m)^from \.(?: import )?(\w+)", text)
     return dict(sorted(package.items()))
