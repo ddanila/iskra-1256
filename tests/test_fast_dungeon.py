@@ -10,6 +10,7 @@ from tools.fast.dungeon import (
     KIB,
     LATER,
     MAP,
+    STEPS,
     UP,
     Game,
     Player,
@@ -112,6 +113,61 @@ class Dungeon(unittest.TestCase):
                 game.press(8)
             player.look()
             self.assertEqual(player.here, place)
+
+    def test_door(self):
+        """A door opens once, and stays open in a game that goes on later."""
+        with Game(self.tapes["python"]) as game:
+            player = Player(game, NUMBER)
+            player.look()
+            doors = player.doors
+            while player.doors == doors:
+                before = game.text().split("\n")[:LINES]
+                here, level = player.here, player.level
+                # The player looks at the machine again before each turn.
+                player.turn()
+                player.look()
+                self.assertEqual(player.level, level)
+            (door,) = set(doors) - set(player.doors)
+            self.assertIn(player.keys[-1], STEPS)
+            self.assertEqual(player.here, here)
+            self.assertIn(abs(door - here), (1, 16))
+            view = game.text().split("\n")[:LINES]
+            self.assertNotEqual(view, before)
+            keys = player.keys
+        with Game(rom=rom()) as game:
+            game.press(*keys)
+            # It sinks slowly enough to see it, and nobody waits for long.
+            self.assertGreater(game.seconds, 0.4)
+            self.assertLess(game.seconds, 1.0)
+            game.press(LATER, ENTER, ENTER, LATER, ENTER)
+            self.assertEqual(game.text().split("\n")[:LINES], view)
+
+    def test_hall(self):
+        """The walls of a hall go on above the height of a passage."""
+        with Game(self.tapes["python"]) as game:
+            player = Player(game, NUMBER)
+
+            def high():
+                """The columns with a wall 6 rows above the horizon, but not 6 rows below."""
+                rows = game.text().split("\n")
+                return [
+                    c
+                    for c, (top, bottom) in enumerate(zip(rows[0], rows[11].ljust(64)))
+                    if top in "#=%+-" and bottom in ' .:"'
+                ]
+
+            def near(place):
+                """Whether the player could look into a hall from so close that it matters."""
+                x, y = place % 16 - player.here % 16, place // 16 - player.here // 16
+                return max(abs(x), abs(y)) < 3
+
+            seen = {True: 0, False: 0}
+            for _ in range(200):
+                player.turn()
+                player.look()
+                seen[any(map(near, player.halls))] += bool(high())
+            self.assertGreater(seen[True], 0)
+            self.assertEqual(seen[False], 0)
 
     def test_power_on(self):
         """What the RAM holds at power-on makes no difference."""

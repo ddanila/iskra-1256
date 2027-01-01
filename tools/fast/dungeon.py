@@ -26,7 +26,8 @@ KIB = 32
 ENTER, MAP, LATER, WAIT, UP, DOWN = 81, 5, 3, 0, 12, 11
 GOLD, POTION, STAIRS, CROWN = 6, 7, 9, 10
 # The keys for a step ahead, to the right, back and to the left
-STEPS = 8, 9, 2, 7
+AHEAD = 8
+STEPS = AHEAD, 9, 2, 7
 SIDES = (1, 0), (0, 1), (-1, 0), (0, -1)
 
 
@@ -141,7 +142,12 @@ class Player:
 
         for name in ("x", "y", "heading", "level", "life", "ended"):
             setattr(self, name, read(ram, names[name][1]))
-        self.floor = ram[page("world") + 256 * self.level :][:256]
+        world = ram[page("world") + 256 * self.level :][:256]
+        # 1 is a wall and 2 stands in the way. Whoever walks into a door, 3, opens it. The
+        # ceiling of a hall is high.
+        self.doors = [p for p, n in enumerate(world) if n & 3 == 3]
+        self.halls = [p for p, n in enumerate(world) if n & 128]
+        self.floor = [n & 3 in (1, 2) for n in world]
         at = page("thing") + 8 * self.level
         places, kinds = ram[at : at + 8], ram[at + 48 : at + 56]
         self.things = [(p, k) for p, k in zip(places, kinds) if k]
