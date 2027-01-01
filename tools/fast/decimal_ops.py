@@ -183,22 +183,3 @@ class DecimalOps:
             self.emit(*self.load(d[i // 8]), f"ORI {1 << (i % 8)}", "ST " + d[i // 8])
             self.mark(end)
         return t, d
-
-    def decimal_array(self, e, src=None):
-        page, n = self.lookup(e[1])[1]
-        typ, idx = self.value(e[2])
-        if typ not in ("bool", "byte"):
-            raise ValueError("expected byte index")
-        self.range_trap = True
-        self.compare(">=", idx, (n,), "range_trap")
-        self.resize_bits(("A6",), idx, 3)
-        self.select(page)
-        data = src or self.scratch(8)
-        for i, x in enumerate(data):
-            if i:
-                self.emit("ADD A6", "ADDK.ST 1")
-            if src:
-                self.move(("[A6]",), (x,))
-            else:
-                self.move((x,), ("[A6]",))
-        return data

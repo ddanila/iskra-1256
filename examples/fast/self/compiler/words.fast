@@ -8,6 +8,11 @@ table known = 2, "IF", 3, 4, "ELSE", 4, 3, "END", 5, 5, "WHILE", 6, 3, "FOR", 7,
 table known_too = 3, "SLT", 31, 2, "OR", 32, 3, "XOR", 33, 3, "AND", 34, 4, "NORM", 41, 3, "SHL", 42, 3, "SHR", 43, 4, "QMUL", 46, 3, "MOD", 49, 3, "NOT", 59, 6, "APPEND", 22, 12, "CLEAR", 127, "STRING", 21, 6, "LENGTH", 60, 2, "IO", 61, 4, "XCHG", 62, 4, "POLL", 63, 3, "ASM", 29, 12, 6, "IMPORT", 29, 13, 6, "EXPORT", 29, 14, 6, "EXTERN", 30, 0
 table known_last = 5, "PRINT", 29, 0, 5, "WRITE", 29, 1, 3, "PUT", 29, 2, 2, "AT", 29, 3, 4, "WAIT", 29, 4, 5, "INPUT", 29, 5, 3, "KEY", 29, 6, 6, "NUMBER", 25, 4, "SAVE", 29, 8, 4, "LOAD", 29, 9, 6, "REWIND", 29, 10, 6, "OUTPUT", 29, 11, 6, "RECORD", 2, 4, "LONG", 0, 33, 5, "FIXED", 0, 34, 7, "DECIMAL", 0, 36, 0
 
+// Signs, each with its token alone and before =.
+table signs = 94, 50, 0, 43, 44, 0, 45, 45, 0, 42, 47, 0, 47, 48, 0, 61, 0, 35, 33, 0, 36, 62, 39, 37, 60, 38, 40, 0
+// How many bytes a value has, from the type BYTE to INTEGER
+table widths = 1, 2, 0, 0, 0, 0, 4, 4, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2
+
 // These show that the variables without a first value have one from the last round.
 const sign_1 = 21071
 const sign_2 = 20033
@@ -108,6 +113,12 @@ proc main()
         end
         ram_end += 1
     until ram_end == 0
+    for i = 0 to 27
+        stack[i + row_signs] = signs[i]
+    end
+    for i = 0 to 28
+        stack[i + row_widths] = widths[i]
+    end
     np = ram_end - 1
     bound = np
     learn_known()

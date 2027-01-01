@@ -110,6 +110,83 @@
     RET
 .endproc
 
+; An element of an array waits. Its bytes stand so many places from each other.
+.proc w_load
+.param at, byte, B0
+.param step, byte, B1
+.param count, byte, B2
+.param data, page, B3
+    ADD [$70]
+    ST A1
+.loop:
+    ADD B0
+    ST A6
+    ADD B3
+    PAGE
+    ADD [A6]
+    ST B4
+    ADDK 1
+    PAGE
+    ADD B4
+    ST [A1]
+    ADD A1
+    ADDK.ST 1
+.full:
+    ADD A1
+    XORI 0
+    BW1 .full
+    ADD B0
+    ADD B1
+    ST B0
+    ADD B2
+    ADDI 255
+    ST B2
+    ADD B2
+    XORI 0
+    BNW1 .loop
+    PAGE
+    ADD A1
+    ST [$70]
+    RET
+.endproc
+
+; The last value that waits goes to an element.
+.proc w_store
+.param at, byte, B0
+.param step, byte, B1
+.param count, byte, B2
+.param data, page, B3
+    ADD [$70]
+    SUB B2
+    ST A1
+    ADD A1
+    ST [$70]
+.loop:
+    ADDK 1
+    PAGE
+    ADD [A1]
+    ST B4
+    ADD B0
+    ST A6
+    ADD B3
+    PAGE
+    ADD B4
+    ST [A6]
+    ADD A1
+    ADDK.ST 1
+    ADD B0
+    ADD B1
+    ST B0
+    ADD B2
+    ADDI 255
+    ST B2
+    ADD B2
+    XORI 0
+    BNW1 .loop
+    PAGE
+    RET
+.endproc
+
 ; Add $08 to $00 or take it away. The result is 1 if a sum has more than sixteen digits or a
 ; difference is not below 0.
 .proc d_sum

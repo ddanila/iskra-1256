@@ -105,6 +105,64 @@ end""",
             [3],
         )
 
+    def test_bytes_apart(self):
+        """An element of several bytes has each of them in a part of the page of its own."""
+        ram = self.check(
+            """long a[64]
+proc main(i: byte): long
+    a[2] = 305419896
+    a[i] = a[2] + 1
+    a[i] -= 2
+    return a[63]
+end""",
+            305419895,
+            [63],
+        )
+        page = ram.index(bytes([0x77]), 256) // 256 * 256
+        self.assertEqual(
+            [ram[page + 64 * k + 63] for k in range(4)], [0x77, 0x56, 0x34, 0x12]
+        )
+
+    def test_records(self):
+        """All fields of the records in an array share one page."""
+        self.check(
+            """record m[3](x: byte, speed: integer, place: fixed, on: bool)
+proc next(i: byte): byte
+    return i + 1
+end
+proc main(i: byte): word
+    for k = 0 to 2
+        m[k].x = k * 3
+        m[k].speed = -5
+        m[k].place = 0.25
+        m[k].on = false
+    end
+    m[next(i)].speed -= m[i].x
+    m[next(i)].place += fixed(m[2].speed)
+    m[2].on = m[2].place < -7.5
+    if m[2].on and not m[1].on
+        return m[2].speed + m[0].speed
+    end
+    return 0
+end""",
+            (-8 - 5) % 65536,
+            [1],
+        )
+
+    def test_record_errors(self):
+        for body, message in [
+            ("m[4].x = 1", "out of range"),
+            ("m.x = 1", ""),
+            ("m[1] = 1", ""),
+            ("m[1].z = 1", ""),
+            ("m[1].on = 1", "bool"),
+        ]:
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, message):
+                Compiler(f"record m[4](x: byte, on: bool)\nproc main()\n{body}\nend")
+        for size in "1", "86", "0":
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                Compiler(f"record m[{size}](x: byte, y: word)\nproc main()\nend")
+
     def test_errors(self):
         for body, message in [
             ("word a[129]", "word array of 1..128"),

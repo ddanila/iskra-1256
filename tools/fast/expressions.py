@@ -2,7 +2,7 @@
 
 import operator
 from .numeric import SIGNED, CASTS, BUILTINS, encode
-from .backend import PAIRS, TABLES, extend, literal
+from .backend import ELEMENTS, TABLES, extend, literal, width
 from .layout import Group, size
 
 from .syntax import walk
@@ -32,12 +32,17 @@ class Expressions:
                 raise ValueError("incorrect number of indices")
             if t == "string":
                 return self.string_address(e)
-            if t not in ("array", "page"):
+            if t not in ("array", "page", "byte_plane"):
                 raise ValueError("expected array or page")
             if t == "array" and v[1] > 256:
                 return self.paged_address(v, e[2], reg)
             base = self.temp
-            idx = self.bounded(e[2], v[1] if t == "array" else 256)
+            if t == "byte_plane" and v[2]:
+                # A field that is not the first one of its record
+                idx = self.scratch()
+                self.addsub(idx, self.bounded(e[2], v[1]), v[2:])
+                return self.indirect(v[0], idx, reg, base)
+            idx = self.bounded(e[2], 256 if t == "page" else v[1])
             p = v[0]
         else:
             _, addr = self.value(e)
@@ -100,11 +105,10 @@ class Expressions:
             t, d = self.lookup(lhs)
             if t in (
                 "record",
+                "records",
                 "matrix",
-                *TABLES,
-                *PAIRS,
+                *ELEMENTS,
                 "string",
-                "decimal_array",
                 "array",
             ) or isinstance(d[0], int):
                 raise ValueError("read-only " + lhs)
@@ -112,18 +116,12 @@ class Expressions:
         else:
             if isinstance(lhs, int) or lhs[0] != "index":
                 raise ValueError("invalid destination")
-            if self.lookup(lhs[1])[0] == "decimal_array":
-                if len(lhs) != 3:
-                    raise ValueError("incorrect number of indices")
-                self.decimal_array(lhs, self.preserve(self.decimal_operand(rhs), lhs))
-                return
-            if kind := PAIRS.get(self.lookup(lhs[1])[0]):
-                if len(lhs) != 3:
-                    raise ValueError("incorrect number of indices")
-                v = self.pair_operand(rhs, kind)
-                self.pair_array(lhs, self.preserve(v, lhs))
-                return
             if self.update(lhs, rhs):
+                return
+            name = self.lookup(lhs[1])[0]
+            if name in ELEMENTS and name not in TABLES:
+                v = self.typed_operand(rhs, ELEMENTS[name])
+                self.element(lhs, self.preserve(v, lhs))
                 return
             typ, v = self.value(rhs)
             if typ in SIGNED:
@@ -140,7 +138,7 @@ class Expressions:
             or not isinstance(rhs, tuple)
             or rhs[0] not in ("+", "-")
             or rhs[1] != lhs
-            or self.lookup(lhs[1])[0] not in ("array", "page")
+            or self.lookup(lhs[1])[0] not in ("array", "page", "byte_plane")
             or any(x and x[0] == "call" for x in walk(lhs))
         ):
             return False
@@ -159,13 +157,13 @@ class Expressions:
         self.emit("ADD " + at, *ops, "ST " + at)
         return True
 
-    def pair_operand(self, e, kind):
+    def typed_operand(self, e, kind):
         """Evaluate with the rules of an assignment to a variable of this type."""
-        if isinstance(e, int):
-            return literal(encode(kind, e), 2)
+        if isinstance(e, int) and kind != "bool":
+            return literal(encode(kind, e), width(kind))
         if isinstance(e, str) and self.lookup(e)[0] == kind:
             return self.lookup(e)[1]
-        d = self.scratch(2)
+        d = self.scratch(width(kind))
         self.value(e, (kind, d))
         return d
 
@@ -238,9 +236,9 @@ class Expressions:
             return finish("byte" if size == 1 else "word", v)
         if isinstance(e, str):
             t, v = self.lookup(e)
-            if t in ("decimal_array", "record", "matrix", "string", *TABLES, *PAIRS):
+            if t in ("record", "matrix", "string", *ELEMENTS):
                 raise ValueError("aggregate requires field or index")
-            if t == "array":
+            if t in ("array", "records"):
                 return finish("page", v[:1])
             return finish(t, v)
         op = e[0]
@@ -251,11 +249,9 @@ class Expressions:
                 raise ValueError("incorrect number of indices")
             if kind := TABLES.get(self.lookup(e[1])[0]):
                 return finish(kind, self.table_read(e))
-            if self.lookup(e[1])[0] == "decimal_array":
-                return finish("decimal", self.decimal_array(e))
-            if kind := PAIRS.get(self.lookup(e[1])[0]):
+            if kind := ELEMENTS.get(self.lookup(e[1])[0]):
                 same = dest and dest[0] == kind
-                return finish(*self.pair_array(e, dest=dest[1] if same else None))
+                return finish(*self.element(e, dest=dest[1] if same else None))
             if context in SIGNED:
                 raise ValueError("explicit conversion required from byte")
             src = self.address(e)

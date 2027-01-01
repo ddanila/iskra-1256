@@ -336,31 +336,8 @@ proc d_digit(n: byte): byte
     return both and 15
 end
 
-// Elements of an array. A wrong index stops here.
-proc d_load(i: word, size: byte, data: page)
-    while i >= size
-    end
-    byte from_ = i * 8
-    for k = 1 to 4
-        w_push(data[from_] + (data[byte(from_ + 1)] shl 8))
-        from_ += 2
-    end
-end
-
-// The same for an element that changes, with its place for D_STORE
-proc d_fetch(i: word, size: byte, data: page): word
-    d_load(i, size, data)
-    return i
-end
-
-proc d_store(i: word, size: byte, data: page)
-    page zero = 0
-    while i >= size
-    end
-    byte to_ = i * 8
-    w_take(7)
-    for k = 0 to 7
-        data[to_] = zero[k]
-        to_ += 1
-    end
+// The value of an element that changes waits, and its place stays known for W_STORE.
+proc w_fetch(at_: byte, step: byte, count: byte, data: page): byte
+    w_load(at_, step, count, data)
+    return at_
 end

@@ -99,7 +99,8 @@ class Program:
     An expression is a tree first. Its nodes are ("number", n) with its text behind it if
     that is not n, ("variable", name, key, kind), ("text", FAST, Python, kind) for what is
     ready, ("cast", kind, x), ("not", x), ("-", x), ("isqrt", x) and (operator, x, y), where
-    MIN and MAX count as operators. A kind is the place of the type in TYPES. A comparison
+    MIN and MAX count as operators. ("alone", x) is the value behind += and the like, which
+    gets no sign from the left side. A kind is the place of the type in TYPES. A comparison
     is a BOOL, and the last two have a sign.
     Types mix freely, since every operation has 16 bits.
     """
@@ -171,9 +172,6 @@ class Program:
             # The index comes first, and what it calls may turn the page.
             return space["M"][space["V"][page]][index]
 
-        def store(index, page, new):
-            space["M"][space["V"][page]][index] = new
-
         def at(pages, page, index):
             return pages[page + index // 256][index % 256]
 
@@ -192,7 +190,7 @@ class Program:
 
         space = dict(V={}, M=[[0] * 256 for _ in range(32)], step=step)
         space.update(W={}, S={}, at=at, put=put, wrap=wrap, div=div, rem=rem)
-        space.update(read=read, store=store, isqrt=isqrt)
+        space.update(read=read, isqrt=isqrt)
         exec("\n".join(self.python), space)
         for start in self.starts[:-1]:
             space[start]()
@@ -279,6 +277,10 @@ class Program:
                 name, size = self.name(), self.random.choice((32, 100, 128))
                 self.write(0, f"{self.TYPES[kind]} {name}[{size}]")
                 self.lists[name] = self.fresh_lists[name] = prefix + name, size, kind
+        # A program has 12 arrays at most.
+        names = {name.split("#")[0] for name in [*self.lists, *self.strings]}
+        if self.chance(0.4) and len(self.arrays) + len(names) < 9:
+            self.record_array(prefix)
         if self.chance(0.3):
             name, size = self.name(), self.random.randint(1, 9)
             self.write(0, f"string {name}[{size}]")
@@ -306,6 +308,25 @@ class Program:
             whole = f"{name}.{field}", f"{prefix}{name}.{field}"
             self.variables[kind].append(whole)
             self.fields.append((*whole, kind))
+
+    def record_array(self, prefix):
+        """An array of records. Each field is like an array of its own."""
+        name, size = self.name(), self.random.choice((32, 33, 51, 64))
+        kinds, fields = [self.random.randrange(5) for _ in range(5)], []
+        while sum(1 + (kind in (2, 4)) for kind in kinds) * size > 256:
+            kinds.pop()
+        for i, kind in enumerate(kinds):
+            fields.append(f"{self.random.choice(self.WORDS)}{i}: {self.TYPES[kind]}")
+            field = f"{name}#{fields[-1].split(':')[0]}"
+            self.lists[field] = self.fresh_lists[field] = prefix + field, size, kind
+        self.write(0, f"record {name}[{size}]({self.comma().join(fields)})")
+        self.records.add(name)
+
+    @staticmethod
+    def part(name, index):
+        """An element of an array, or one of its fields"""
+        array, _, field = name.partition("#")
+        return f"{array}[{index}]" + (field and f".{field}")
 
     def whole(self):
         """The arrays that any index suits."""
@@ -410,6 +431,8 @@ class Program:
         share, again = self.random.random(), depth + 1
         if share < 0.1:
             return self.call(0, depth, calls) or self.leaf(0)
+        if share < 0.25 and any(own == 0 for _, _, own in self.lists.values()):
+            return self.element(0, again, calls)
         if share < 0.8:
             return self.comparison(calls, again)
         left, right = (self.truth(calls, again) for _ in "ab")
@@ -484,6 +507,8 @@ class Program:
             return self.fit(self.fit(self.model(tree[2]), tree[1]), whole)
         if name == "isqrt":
             return f"isqrt({self.model(tree[1])})"
+        if name == "alone":
+            return self.fit(self.model(tree[1]), whole)
         if name in ("min", "max"):
             # Each operand settles its own sign. If one has it, both are compared with it.
             own = 4 if self.signed(tree) else 2
@@ -518,7 +543,7 @@ class Program:
         return self.fit(value, kind) if kind else value
 
     def element(self, kind, depth, calls):
-        share = self.random.random()
+        share = self.random.random() if kind else 1
         if self.tables and kind < 3 and share < 0.2:
             name = self.random.choice(list(self.tables))
             fast, python = self.masked(depth, calls)
@@ -528,12 +553,12 @@ class Program:
             name = self.random.choice(list(self.strings))
             return "text", f"length({name})", f"len(S['{self.strings[name][0]}'])", 1
         lists = [name for name, (_, _, own) in self.lists.items() if own == kind]
-        if lists and (kind > 2 or share < 0.7):
+        if lists and (kind > 2 or share < 0.7 or not kind):
             name = self.random.choice(lists)
             fast, python = self.masked(depth, calls, 31)
             return (
                 "text",
-                f"{name}[{fast}]",
+                self.part(name, fast),
                 f"W['{self.lists[name][0]}'][{python}]",
                 kind,
             )
@@ -660,34 +685,42 @@ class Program:
         gap = self.random.choice(("", " "))
         fast = f"{name}{gap}{sign}={gap}{self.show(tree)}"
         if sign:
-            tree = sign, ("variable", name, key, kind), tree
+            tree = sign, ("variable", name, key, kind), ("alone", tree)
         self.write(depth, fast, f"V['{key}'] = {self.given(tree, kind)}")
 
     def assign_element(self, depth):
         # An index stands twice for += and the like.
         sign = self.random.choice("+-*") if self.chance(0.3) else ""
-        calls, kind = 0 if sign else 99, 1
+        calls, kind, page = 0 if sign else 99, 1, None
         if self.lists and self.chance(0.4):
             name = self.random.choice(list(self.lists))
             kind = self.lists[name][2]
+            sign = sign if kind else ""
             fast, python = self.masked(1, calls, 31)
-            old = f"W['{self.lists[name][0]}'][{python}]"
+            old = f"W['{self.lists[name][0]}'][place]"
             put = f"{old} = new"
         elif self.pages and self.chance(0.3):
             name, key = self.random.choice(self.pages)
             fast, python = self.place(256, 1, calls)
-            old, put = f"read({python}, '{key}')", f"store({python}, '{key}', new)"
+            # The value may also turn the page.
+            page = f"place = place, V['{key}']"
+            old, put = "at(M, place[1], place[0])", "put(M, place[1], place[0], new)"
         else:
             name = self.random.choice(list(self.arrays))
             at, size = self.arrays[name]
             fast, python = self.place(size, 1, calls)
-            old, put = f"at(M, {at}, {python})", f"put(M, {at}, {python}, new)"
+            old, put = f"at(M, {at}, place)", f"put(M, {at}, place, new)"
         tree = self.tree(kind, 1 if sign else 0)
         value = self.show(tree)
         if sign:
-            tree = sign, ("text", "", old, kind), tree
+            tree = sign, ("text", "", old, kind), ("alone", tree)
         new = self.given(tree, kind)
-        self.write(depth, f"{name}[{fast}] {sign}= {value}", f"new = {new}")
+        # The value may change what the index depends on.
+        self.python.append("    " * depth + f"place = {python}")
+        if page:
+            self.python.append("    " * depth + page)
+        place = self.part(name, fast)
+        self.write(depth, f"{place} {sign}= {value}", f"new = {new}")
         self.python.append("    " * depth + put)
 
     def text(self, depth):
@@ -936,9 +969,13 @@ class Program:
                     self.fast.append(f"{array}[{name}] = {name}")
                 self.python.append(f"        M[{at + page}][i] = i")
         for array, (other, size, kind) in self.fresh_lists.items():
-            first = f"integer({name})" if kind > 2 else name
-            self.fast += [f"if {name} < {size}", f"{array}[{name}] = {first}", "end"]
-            self.python.append(f"        W.setdefault('{other}', [0] * 256)[i] = i")
+            first = {0: f"{name} < 7", 3: f"sbyte({name})", 4: f"integer({name})"}
+            place = f"{self.part(array, name)} = {first.get(kind, name)}"
+            self.fast += [f"if {name} < {size}", place, "end"]
+            value = "i" if kind else "i < 7"
+            self.python.append(
+                f"        W.setdefault('{other}', [0] * 256)[i] = {value}"
+            )
         self.fast += [f"{name} += 1", f"if {name} == 0", "break", "end", "end"]
         self.block(1, self.random.randint(2, 8))
         total, key = self.declare(1)
@@ -1108,8 +1145,18 @@ class Wide:
         self.others = random.Random(-seed)
         self.lines, self.count, self.procs, self.scope = [], 0, [], []
         pick = self.random.choice
-        self.arrays = ["decimal rows[10]"] * (self.random.random() < 0.4)
-        self.lines += self.arrays
+        # Places in arrays by the types that they have
+        self.arrays = {}
+        for kind in self.TYPES[:3]:
+            if self.random.random() < 0.3:
+                self.lines.append(f"{kind} {kind[0]}_rows[10]" + pick(("", " = 0")))
+                self.arrays[f"{kind[0]}_rows[{{}}]"] = kind
+        if self.random.random() < 0.5:
+            kinds = self.random.sample(self.TYPES, self.random.randint(1, 6))
+            row = ", ".join(f"{kind[0]}{i}: {kind}" for i, kind in enumerate(kinds))
+            self.lines.append(f"record cells[10]({row})")
+            for i, kind in enumerate(kinds):
+                self.arrays[f"cells[{{}}].{kind[0]}{i}"] = kind
         for kind in self.TYPES:
             self.declare(self.number, kind)
         self.shared = list(self.scope)
@@ -1127,7 +1174,12 @@ class Wide:
         self.scope = list(self.shared)
         self.lines.append("proc main(): byte")
         if self.arrays:
-            self.lines += ["for k = 0 to 9", "rows[k] = decimal(k) * 98765", "end"]
+            self.lines.append("for k = 0 to 9")
+            for place, kind in self.arrays.items():
+                more = {"long": " * 98765", "fixed": " * 1.5", "decimal": " * 98765"}
+                value = f"{kind}(k){more.get(kind, '')}"
+                self.lines.append(f"{place.format('k')} = {value}")
+            self.lines.append("end")
         self.block(self.random.randint(2, 5))
         self.lines.append("word sum = 0")
         for name, kind in self.scope:
@@ -1162,6 +1214,9 @@ class Wide:
         pick, share = self.random.choice, self.random.random()
         if depth > 1 or share < 0.25:
             return pick([x for x, own in self.scope if own == kind])
+        places = [x for x, own in self.arrays.items() if own == kind]
+        if places and self.random.random() < 0.2:
+            return self.place(pick(places))
         a = self.value(kind, depth + 1)
         b = self.number(kind) if pick((0, 1)) else self.value(kind, depth + 1)
         if share < 0.35:
@@ -1174,8 +1229,6 @@ class Wide:
         if share < 0.6:
             return f"{pick(('min', 'max'))}({a}, {b})"
         if kind == "decimal":
-            if self.arrays and share < 0.7:
-                return f"rows[{self.random.randrange(10)}]"
             if share < 0.8:
                 return f"({a}) {pick(('/', 'mod'))} {pick((3, 10, 7777, 10**12))}"
             return f"({a} {pick('+-*')} {b})"
@@ -1183,7 +1236,9 @@ class Wide:
             if share < 0.7:
                 return f"({a}) / {pick(('0.5', '-3.25', '7.0'))}"
             if share < 0.8:
-                return pick((f"abs({a})", f"-({a})", f"({a}) mod {pick(('0.3', '9.0'))}"))
+                return pick(
+                    (f"abs({a})", f"-({a})", f"({a}) mod {pick(('0.3', '9.0'))}")
+                )
             return f"({a} {pick('+-*')} {b})"
         if share < 0.7:
             return f"({a}) {pick(('/', 'mod'))} {pick((3, 10, 100, 127))}"
@@ -1192,6 +1247,12 @@ class Wide:
         if share < 0.87:
             return f"(({a}) {pick(('shl', 'shr'))} {self.random.randrange(12)})"
         return f"({a} {pick(('+', '-', '*', 'and', 'or', 'xor'))} {b})"
+
+    def place(self, pattern):
+        """An element of an array, or a field of one"""
+        index = self.random.choice([x for x, own in self.scope if own == "byte"])
+        index = f"{index} and 7" if self.random.random() < 0.5 else ""
+        return pattern.format(index or self.random.randrange(10))
 
     def converted(self, kind, depth):
         others = {
@@ -1249,9 +1310,10 @@ class Wide:
             elif share < 0.45 and depth == 0:
                 self.declare(self.value)
             elif share < 0.55 and self.arrays:
-                at = self.random.randrange(10)
-                sign = self.random.choice(("=", "+=", "*="))
-                self.lines.append(f"rows[{at}] {sign} {self.value('decimal')}")
+                pattern, kind = self.random.choice(list(self.arrays.items()))
+                sign = self.random.choice(("=", "+=", "-=", "*="))
+                place = self.place(pattern)
+                self.lines.append(f"{place} {sign} {self.value(kind)}")
             elif self.scope:
                 name, kind = self.random.choice(self.scope)
                 sign = self.random.choice(("=", "=", "+=", "-=", "*="))
@@ -1290,8 +1352,9 @@ class Compiler(unittest.TestCase):
                 try:
                     made = selfhost.compile_and_run(program.text, seed, by=by)
                 except selfhost.Error as error:
-                    # The code of one statement does not fit a page.
-                    self.assertEqual(error.code, 2, program.text)
+                    # The code of one statement does not fit a page, or there are too
+                    # many variables.
+                    self.assertIn(error.code, (2, 13), program.text)
                     return False
                 self.assertEqual(made["result"], result, program.text)
             if seed % 4 == 1:
@@ -1308,7 +1371,7 @@ class Compiler(unittest.TestCase):
         selfhost.generation(2)
         with ThreadPoolExecutor(6) as pool:
             done = list(pool.map(check, programs(range(300))))
-        self.assertGreater(sum(done), 280)
+        self.assertGreater(sum(done), 270)
 
     def test_circuit(self):
         """From power-on to the result with one cassette, and a recording from Reset."""
@@ -1915,6 +1978,7 @@ class Compiler(unittest.TestCase):
         for name, result, files, shown in (
             ("assembly", 1464, {}, ""),
             ("records", 7, {}, ""),
+            ("balls", 213, {}, ""),
             ("imports", 4, library, "1125899906842624"),
         ):
             with self.subTest(name):
@@ -1997,6 +2061,126 @@ class Compiler(unittest.TestCase):
             with self.subTest(body):
                 with self.assertRaisesRegex(ValueError, "the program stopped"):
                     selfhost.compile_and_run(f"{head}{body}\nend\n")
+
+    def test_record_arrays(self):
+        """Arrays of records, and of LONG, FIXED and DECIMAL, in both compilers"""
+        monsters = """record m[16](x: fixed, y: fixed, hits: byte, total: long, next: byte)
+long far[10] = 0
+decimal much[32]
+byte count = 0
+proc turn(): byte
+count += 1
+return count
+end
+proc main(): word
+byte i = 15
+m[i].x = -3.5
+m[i].y = m[i].x * 2.0
+m[i].hits = 7
+m[i].hits += i
+m[i].total = 100000
+m[i].total -= m[i].hits
+m[2].next = i
+m[1].hits = 1
+m[turn()].hits += turn()
+much[31] = 12345678901
+much[i] = much[31] * 2
+far[3] += m[m[2].next].total
+if m[i].y < m[i].x and much[i] > much[31]
+return word(far[3] - 99000) + word(-m[i].y) + m[1].hits + count
+end
+return 0
+end
+"""
+        small = """record a[255](x: byte)
+record b[2](on: bool, z: sbyte, p: page, w: word, n: integer)
+string s[4]
+byte row[3]
+proc change(k: byte): word
+b[k].w += k
+b[k].n -= 2
+return b[k].w
+end
+proc main(): word
+byte i = 1
+word old = a[254].x
+a[254].x = 25
+a[0].x = 1
+b[1].on = a[254].x > 3
+b[0].on = not b[i].on
+b[i].z = -5
+b[i].z += 2
+b[i].p = row
+page q = b[1].p
+q[2] = 9
+b[i].w = 1000
+b[i].n = -7
+clear_string(s)
+append(s, 1)
+s[0] = a[254].x
+if b[i].on and not b[0].on and b[i].z < 0 and b[i].n < -6
+return change(i) + change(1) + row[2] + s[0] + word(-b[1].n)
+end
+return 0
+end
+"""
+        for text, wanted in ((monsters, 990), (small, 2048)):
+            with self.subTest(text[:12]):
+                self.assertEqual(on_host(text), wanted)
+                made = selfhost.compile_and_run(text)
+                self.assertEqual(made["result"], wanted & 255)
+        head = "record m[16](x: fixed, hits: byte, on: bool, w: word)\nbyte a[8]\nlong l[4]\n"
+        places = {
+            "m[i].q = 1": 7,
+            "m[i] = 1": 1,
+            "i = m[i]": 1,
+            "m = 1": 7,
+            "a[i].x = 1": 1,
+            "m[16].hits = 1": 7,
+            "i = m[16].hits": 7,
+            "m[300].w = 1": 7,
+            "m[-1].w = 1": 7,
+            "m[16].x = 1.0": 7,
+            "fixed f = m[16].x": 7,
+            "l[4] = 1": 7,
+            "long n = l[4]": 7,
+            "m[i].on = 1": 23,
+            "m[i].x = i": 23,
+            "i = m[i].x": 23,
+            "m[i].on += 1": 23,
+            "m[i:2].hits = 1": 1,
+            "i = length(m)": 7,
+        }
+        cases = [
+            (f"{head}{START}byte i = 3\n{body}\nreturn 1\nend\n", code, 6)
+            for body, code in places.items()
+        ]
+        rows = {
+            "record m[1](x: byte)": 3,
+            "record m[256](x: byte)": 3,
+            "record m[64](x: fixed, y: byte)": 3,
+            "record m[4]()": 1,
+            "record m[4](x: string)": 1,
+            "record m[4](x: byte, x: byte)": 12,
+            "record m[4](x: byte) = 0": 1,
+            "long l[4] = 1": 3,
+            "long l[65]": 3,
+            "fixed f[65]": 3,
+            "decimal d[33]": 3,
+        }
+        cases += [(f"{x}\n{START}return 1\nend\n", n, 1) for x, n in rows.items()]
+
+        def check(case):
+            text, *wanted = case
+            with self.assertRaises(ValueError, msg=text):
+                on_host(text)
+            with self.assertRaises(selfhost.Error, msg=text) as caught:
+                selfhost.compile_and_run(text, execute=False)
+            error = caught.exception
+            self.assertEqual([error.code, error.line], wanted, text)
+
+        with ThreadPoolExecutor(6) as pool:
+            list(pool.map(check, cases))
 
     def test_shared_counter(self):
         """A loop counts in a global variable, and a procedure can read it."""
@@ -2150,7 +2334,6 @@ class Compiler(unittest.TestCase):
             "bool d[4]": 1,
             "sbyte d[4]": 1,
             "long l = 5000000000": 3,
-            "long l[4]": 1,
             "fixed x = 32768.5": 3,
             "fixed x = a": 23,
             "decimal d = 12345678901234567": 3,
@@ -2225,7 +2408,8 @@ class Compiler(unittest.TestCase):
             (SEGMENTS.replace("restart\nend\n", "restart\n"), 5, 14, True),
             ("table a = 1" + 224 * ", 1" + "\n" + whole, 4, 1, False),
         ]
-        many = selfhost.SHARED - selfhost.VARIABLES + 1
+        # One number below those of the library stands for 0 and != together.
+        many = selfhost.SHARED - selfhost.VARIABLES
         names = "".join(f"byte a{i} = {i}\n" for i in range(many))
         cases.append((names + whole, 13, many, False))
         # The processor remembers 16 calls, wherever the procedures stand.

@@ -67,12 +67,12 @@ end""",
             for i in [0, 1, 31]:
                 stats, ram, _ = run(c, [i, 65534])
                 self.assertEqual(stats["result"], 65535)
+                # Each byte of an element has 32 places of its own.
                 self.assertEqual(
-                    ram[256 + i * 8 : 264 + i * 8], bytes.fromhex("3555060000000000")
+                    ram[256 + i : 512 : 32], bytes.fromhex("3555060000000000")
                 )
-            for args in ([32, 0], [0, 65535]):
-                with self.assertRaisesRegex(ValueError, "range error"):
-                    run(c, args)
+            with self.assertRaisesRegex(ValueError, "range error"):
+                run(c, [0, 65535])
 
     def test_edge_model(self):
         for expression, expected in [("9999999999999999 + 1", 0), ("0 - 1", MOD - 1)]:

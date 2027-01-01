@@ -237,8 +237,10 @@ machine code. Each shows the same screens as the program that was typed.
   `table steps: sbyte = -1, 1`. A `const` is one number. All elements of an array may begin with one number, as in `byte data[256] = 32`.
 * `record point(x: byte, y: word)` declares two variables, `point.x` and `point.y`. The name
   of a field has up to 14 letters, as in [this example](../examples/fast/projects/records.fast).
+  `record ball[8](...)` is an [array of records](../examples/fast/projects/balls.fast) on one page.
 * [`long`, `fixed` and `decimal`](fast.md#signed-and-fixed-point-arithmetic) with
-  `digit`, `add_carry` and `sub_borrow`, and `decimal data[32]`. A program has either these types or fractions.
+  `digit`, `add_carry` and `sub_borrow`, and arrays of them such as `long data[64]` and
+  `decimal data[32]`. A program has either these types or fractions.
 * A `string` with `append`, `length` and `clear_string`. `text[0]` is one of its characters.
 * Procedures take and return any of these types, but return no page. A parameter without a
   type is a word. One that gives a result, or takes a `long`, `fixed` or `decimal`, has to
@@ -307,7 +309,7 @@ which keeps their order.
 | `a shr 3` as `integer` | 0.3 ms | 238 bytes |
 
 Indent with spaces if you want to. Names have up to 15 letters, digits and `_`, and capital
-letters count as small ones. The global variables and those of one procedure may be 152
+letters count as small ones. The global variables and those of one procedure may be 151
 together, where a word counts twice. A segment has room for 151 procedures, 12 arrays and 19
 tables, and a program for 83 fractions outside arrays. A name takes its length and 5 bytes
 more at the end of RAM. Blocks may be 16 deep, where a `for` counts twice and each `else if`
@@ -479,7 +481,7 @@ A zero byte ends the source on tape, and more zeros fill the zone.
 While the source is read, tokens fill RAM from one end and names from the other. An argument,
 the end of its call and the end of the line often follow each other, and most lines begin
 with one of five tokens. So such neighbours share a byte until the next segment. When the
-compiler reads itself in 64 KiB, there is room for about 150 more short statements. If its
+compiler reads itself in 64 KiB, there is room for about 25 more short statements. If its
 source grows beyond that, it takes [two rounds](#a-program-that-needs-more-ram) and about
 twice as long. Its own tables for the library are packed in the same way.
 
@@ -500,19 +502,24 @@ once for all its callers. In `f(a, g(b))`
 the call of `g` comes between the arguments of `f`. If `g` may lead to `f` again, which
 `calls` knows, `a` waits in a cell of the caller until `g` is done.
 
+An element of four or eight bytes, and a record in an array, has each of its bytes in [a part
+of the page of its own](fast.md#packed-decimal-and-application-data). `reader` writes where
+the bytes of a field begin and how many records there are beside the index. `typer` adds the
+first number to the index, so `calls` and `writer` see elements of ordinary arrays.
+
 | | The compiler compiles itself |
 |---|---:|
-| Source | 348.3 KB |
-| Segments by the Python compiler | 1,461, 8,073, 7,834, 7,696, 7,761, 3,420, 7,782, 4,126, 4,622, 4,443 and 7,891 bytes |
-| Segments by the Iskra | 1,883, 7,792, 7,719, 7,341, 7,825, 3,674, 7,683, 4,767, 5,030, 4,894 and 7,800 bytes |
-| Data RAM written | 65,083 bytes |
+| Source | 358.6 KB |
+| Segments by the Python compiler | 1,616, 7,823, 7,346, 7,116, 7,264, 3,407, 7,314, 5,313, 4,624, 4,481 and 7,560 bytes |
+| Segments by the Iskra | 2,072, 7,882, 7,651, 7,367, 7,850, 3,674, 7,872, 6,002, 5,023, 4,894 and 7,800 bytes |
+| Data RAM written | 65,085 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 304 s of processor time |
-| Zones read and recorded | 1,915 and 277 |
+| From power-on to `OK` | 330 s of processor time |
+| Zones read and recorded | 1,943 and 282 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
-47 minutes.
+48 minutes.
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
 language, with two generations of the compiler and with the Python compiler. They check
@@ -520,7 +527,7 @@ segments, rounds, the errors, the limits, incomplete tapes, the tokens of the li
 one cassette and with a source on another one. RAM holds random bytes at power-on.
 
 `make fast-self` also lets the compiler compile itself in 32 KiB, which takes three rounds
-to check and three to record, 719 s in all, and expects the same cassette. The [circuit model](circuit-boot.md) repeats the way
+to check and three to record, 765 s in all, and expects the same cassette. The [circuit model](circuit-boot.md) repeats the way
 with one cassette for GCD, from
 power-on to its result. It reads, compiles, takes the key, records, rewinds and starts the
 program, and agrees with the functional processor at every instruction and in the RAM and

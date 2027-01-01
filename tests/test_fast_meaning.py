@@ -48,6 +48,10 @@ RESULTS = [
     ("return n qmul 8192", 2000),
     ("return i slt n", 1),
     ("return 3 ^ 5", 243),
+    # TRUE is the number 1 beside a number below zero.
+    ("return 10 + word(true) - -100", 111),
+    ("return true - -100", 101),
+    ("bool x = true\nbool y = not min(x, 3)\nreturn y + 2", 2),
 ]
 HEAD = """byte v[4]
 proc twice(x: word): word

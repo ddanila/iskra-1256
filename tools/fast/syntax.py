@@ -92,6 +92,9 @@ def expr(text):
                     pop()
                     x += (read(),)
                 pop("]")
+                if tokens and tokens[-1] == ".":
+                    pop()
+                    x = "index", f"{x[1]}.{pop()}", *x[2:]
         else:
             raise ValueError(f"unexpected {op}")
         while tokens and PREC.get(tokens[-1], -1) >= low:
@@ -286,14 +289,16 @@ def parse(source):
             if s in ("end", "else") or s.startswith(("until ", "else if ")):
                 return out, s
             line = n
-            if m := re.fullmatch(r"record (\w+)\((.+)\)", s):
+            if m := re.fullmatch(rf"record (\w+)(?:\[({WHOLE})\])?\((.+)\)", s):
                 fields = []
-                for part in m[2].split(","):
+                for part in m[3].split(","):
                     field, kind = map(str.strip, part.split(":"))
                     if not re.fullmatch(NAME, field) or kind not in TYPES:
                         raise ValueError("invalid record field")
                     fields.append((field, kind))
                 item = ("decl", m[1], "record", tuple(fields), None)
+                if m[2]:
+                    item = ("decl", m[1], "records", (whole(m[2]), *fields), None)
             elif m := re.fullmatch(
                 r"table (\w+)(?:\s*:\s*(byte|sbyte))?\s*=\s*(.+)", s
             ):
@@ -347,7 +352,7 @@ def parse(source):
             elif s == "return" or s.startswith("return "):
                 item = ("return", expr(s[7:]) if s != "return" else None)
             elif m := re.fullmatch(
-                r"(\w+(?:\.\w+)?(?:\[.+?\])?)\s*([+\-*/]?)=(?!=)\s*(.+)", s
+                r"(\w+(?:\.\w+)?(?:\[.+?\](?:\.\w+)?)?)\s*([+\-*/]?)=(?!=)\s*(.+)", s
             ):
                 lhs, op, rhs = m.groups()
                 lhs = expr(lhs)

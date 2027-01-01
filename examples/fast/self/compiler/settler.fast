@@ -815,6 +815,10 @@ proc operate(op: byte)
         if simpler(op) != 0
             return
         end
+        if op == t_not_equal and ops[right] == t_number and names[right] == 0
+            out(t_not_zero)
+            return
+        end
         write_number(ops[right], names[right], kinds_[right])
     end
     if op == t_power

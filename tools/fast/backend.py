@@ -3,11 +3,19 @@
 from .layout import Group
 from .arithmetic import Arithmetic
 from .rules import PRODUCTS, IMMEDIATES
+from .syntax import TYPES
 
+# The types of more than 16 bits
+WIDE = ("long", "fixed", "decimal")
 # Table kinds and the type that a read returns.
 TABLES = {"table": "byte", "signed_table": "sbyte"}
 # Arrays of two-byte elements, low byte first.
 PAIRS = {"word_array": "word", "integer_array": "integer"}
+# Fields of an array of records, and arrays of longer elements. All bytes of a place K stand
+# next to each other: element I has them at FIRST + K * N + I.
+PLANES = {kind + "_plane": kind for kind in TYPES}
+# The type of an element. That of other arrays is a byte.
+ELEMENTS = {**TABLES, **PAIRS, **PLANES}
 
 
 def cell(n):

@@ -1,58 +1,60 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 // This segment goes over the tokens and records the program.
 
-table questions = "NEW TAPE Y/N", 0, 13, 10, "COMPILER TAPE", 0, 13, 10, "PROGRAM TAPE", 0
+table magic = "FAST", 1, 0, 32, 0, 32
 // Where each of them begins
 const q_new = 0
 const q_compiler = 13
 const q_program = 29
 // The contact of N
 const key_no = 177
-table magic = "FAST", 1, 0, 32, 0, 32
+table questions = "NEW TAPE Y/N", 0, 13, 10, "COMPILER TAPE", 0, 13, 10, "PROGRAM TAPE", 0
 
+// BEGIN and others give most of these variables a value before anything needs it. Only the rest
+// have a first one.
 // The current token and the place of the next one.
 byte t = 0
 // The next operand of an expression, and one more than the operand that is in ACC.
-byte top = 0
-byte held = 0
+byte top
+byte held
 // An operand is a number if fixed is 1, and otherwise a cell.
-byte value = 0
-byte fixed = 0
+byte value
+byte fixed
 // The address of the next byte of code, and the checksum.
-byte pl = 0
-byte sum = 0
-byte ph = 0
+byte pl
+byte sum
+byte ph
 // How many blocks are open.
-byte depth = 0
+byte depth
 // Where the last operation of a statement may leave its result: the cells or 0.
-byte target = 0
-byte target_2 = 0
+byte target
+byte target_2
 // The cells and the kind that a new word gets.
-byte low_cell = 0
-byte high_cell = 0
-byte new_kind = 0
+byte low_cell
+byte high_cell
+byte new_kind
 
 // A procedure is repeated until its labels stay where they are, and the passes over all
 // of them until no other address changes. Then one more pass records the program.
-byte changed = 0
+byte changed
 byte recording = 0
 // Which segment of this round it is
 byte which = 0
 // 1 while a statement leaves nothing
 byte quiet = 0
 // In the first pass new pages are cleared.
-byte clearing = 1
-page last_page = 0
+byte clearing
+page last_page
 byte over = 0
-byte turn_at = 0
+byte turn_at
 byte turning = 0
 // Procedures and tables, at their numbers. For an array the high byte is its page. The
 // first two are the places where the code before the procedures goes on.
-page proc_low = 0
-page proc_high = 0
+page proc_low
+page proc_high
 // The cells of a procedure begin at its base, counted from the first one behind the
 // global variables. In front of the bases there are other facts about the segment.
-page bases = 0
+page bases
 // Behind them there is a byte for each page, from 32 to 63: 1 more than the place where the
 // statement begins that ran over its end, and so goes to the next page.
 const turns = 192
@@ -66,49 +68,49 @@ page tops = kinds
 // The labels of this procedure: the low bytes of the addresses, and their pages. With 64
 // more it is the page of a jump to the label. With 128 more the jumps are long, as one has
 // come from another page than that of the label.
-page lows = 0
-page highs = 0
-byte label = 0
+page lows
+page highs
+byte label
 // So many labels may have been used where a procedure begins, and it may have more than that.
 const most_labels = 127
-byte chain = 0
+byte chain
 // The variables of the common part keep their values.
-byte kept = 0
+byte kept
 // 1 before the library, 0 in it, where no lines are counted, and 2 behind it
-byte counting = 0
+byte counting
 // The comparison at the end of a condition
 byte conditional = 0
-byte relation = 0
-byte loop = 0
+byte relation
+byte loop
 byte returned = 0
 // 0 before the procedures, 1 between them, 2 in one and 3 in main.
-byte place = 0
-byte result = 0
+byte place
+byte result
 // The procedure that is being compiled, its first variable, its base, its first cell
 // behind the variables, the most cells it takes there and the highest top of what it
 // calls.
-byte current = 0
-byte local = 0
-byte base_ = 0
-byte free = 0
-byte temps = 0
+byte current
+byte local
+byte base_
+byte free
+byte temps
 byte most = 0
-byte need = 0
+byte need
 // So many global variables come before the cells of the procedures. The others take the
 // last cells.
 const most_early = 13
 // The last cell that the library leaves to a program
 const top_cell = 247
-byte early = 0
-byte tables = 0
+byte early
+byte tables
 // Whether the address of a procedure is still open, as it may go to the next page
-byte landing = 0
+byte landing
 // Where the procedure begins, for the next try. It is repeated until its labels stay.
 byte moved = 0
-byte first_label = 0
-byte first_sum = 0
-byte first_line = 0
-byte first_hundreds = 0
+byte first_label
+byte first_sum
+byte first_line
+byte first_hundreds
 
 // Facts about each open block
 page facts = sizes
@@ -448,6 +450,16 @@ proc add_half(i: byte, row: byte)
     add()
 end
 
+proc add_upper(i: byte)
+    half(i, upper)
+    add()
+end
+
+proc add_lower(i: byte)
+    half(i, lower)
+    add()
+end
+
 // The temporary cells of operand i are free again, if they are the last ones.
 proc drop(i: byte)
     byte kind = nest[i] and 254
@@ -492,7 +504,7 @@ proc bring(i: byte)
         return
     end
     spill()
-    add_half(i, lower)
+    add_lower(i)
     drop(i)
     nest[i] = k_acc
     // It is not in the cell of a variable any more.
@@ -576,12 +588,12 @@ proc sum_words(op: byte, i: byte, j: byte)
     half(j, upper)
     if fixed == 0 or value != 0 or old != high_cell
         // It is not there already.
-        add_half(i, upper)
+        add_upper(i)
         half(j, upper)
         plus_or_minus(op)
         store_high()
     end
-    add_half(i, lower)
+    add_lower(i)
     half(j, lower)
     byte exact = 0
     if fixed != 0 and value == 0
@@ -591,20 +603,14 @@ proc sum_words(op: byte, i: byte, j: byte)
     store_low()
     if exact == 0
         // The next instruction takes one or two bytes.
-        byte extent = 4
-        if high_cell >= 48
-            extent = 5
-        end
+        byte code = 88
         if op == t_plus
             ahead(46, 4)
-            ahead(47, extent)
-            get(high_cell)
-            emit(92)
-        else
-            ahead(46, extent)
-            get(high_cell)
-            emit(88)
+            code = 92
         end
+        ahead(46 + (op == t_plus), 4 + (high_cell >= 48))
+        get(high_cell)
+        emit(code)
     end
     replace(i)
 end
@@ -628,7 +634,7 @@ proc sum_bytes(op: byte, i: byte, j: byte)
         if op == t_minus
             emit(247)
         end
-        add_half(i, lower)
+        add_lower(i)
         if op == t_minus
             emit(119)
         end
@@ -687,12 +693,12 @@ end
 proc pass(i: byte, slot: byte)
     if held != byte(i + 1)
         spill()
-        add_half(i, lower)
+        add_lower(i)
     end
     // ACC is 0 after that, as is the upper byte of what was there.
     held = 0
     store_slot(slot)
-    add_half(i, upper)
+    add_upper(i)
     store_slot(slot + 1)
 end
 
@@ -710,11 +716,12 @@ proc help(name: byte, what: byte)
     byte i = j - 1
     byte wide = width()
     byte slot = early + bases[name]
-    if held == byte(j + 1)
+    byte last_ = held == byte(j + 1)
+    if last_ != 0
         pass(j, slot + 2)
-        pass(i, slot)
-    else
-        pass(i, slot)
+    end
+    pass(i, slot)
+    if last_ == 0
         pass(j, slot + 2)
     end
     drop_two()
@@ -746,10 +753,10 @@ proc mask(op: byte, i: byte, j: byte, wide: byte)
     if wide != 0
         spill()
         choose(first)
-        add_half(i, upper)
+        add_upper(i)
         emit2(code, nest[j + upper])
         store_high()
-        add_half(i, lower)
+        add_lower(i)
         emit2(code, nest[j + lower])
         store_low()
         replace(first)
@@ -779,7 +786,7 @@ proc shift_half(op: byte, i: byte, wide: byte)
     if wide != 0
         // First the byte with halves of both
         choose(i)
-        add_half(i, lower)
+        add_lower(i)
         emit2(247, 167)
         half(i, upper)
         if value != 0
@@ -819,7 +826,7 @@ proc shift(op: byte, i: byte, wide: byte)
         choose(i)
         if held != byte(i + 1)
             spill()
-            add_half(i, lower)
+            add_lower(i)
         end
         held = 0
         store_high()
@@ -833,7 +840,7 @@ proc shift(op: byte, i: byte, wide: byte)
     end
     spill()
     if op == t_shr
-        add_half(i, upper)
+        add_upper(i)
     end
     drop(i)
     push_acc_at(i)
@@ -993,26 +1000,39 @@ proc address(name: byte, wide: byte)
     if is_wide(i) != 0
         spill()
         // A wrong page stops at 2004.
-        add_half(i, upper)
+        add_upper(i)
         emit2(35, 0 - proc_low[name])
         ahead(46, 4)
         ahead(47, 5)
         go(32, 4)
-        add_half(i, lower)
+        add_lower(i)
         emit(246)
-        add_half(i, upper)
+        add_upper(i)
         drop(i)
     else
         bring(i)
         held = 0
         emit(246)
-        if wide != 0
+        if wide != 0 and proc_low[name] == 1
             emit2(182, 182)
             emit(246)
         end
     end
     top = i
     select(name)
+end
+
+// A6 goes on to the other half of an element, which is the next byte or, in an array of
+// records, one element further for each of them.
+proc other_half(name: byte)
+    byte step = proc_low[name]
+    emit(182)
+    if step == 1
+        emit(92)
+    else
+        emit2(35, step)
+        emit(246)
+    end
 end
 
 proc element(name: byte, wide: byte)
@@ -1026,7 +1046,7 @@ proc element(name: byte, wide: byte)
         choose(top)
         emit(190)
         store_low()
-        emit2(182, 92)
+        other_half(name)
         emit(190)
         store_high()
         replace(top)
@@ -1047,10 +1067,10 @@ proc open_call(name: byte)
         byte i = 0
         while i != top
             if (nest[i] and 254) == k_global
-                add_half(i, lower)
+                add_lower(i)
                 keep_half(i, lower)
                 if nest[i + upper] != 0
-                    add_half(i, upper)
+                    add_upper(i)
                     keep_half(i, upper)
                 end
                 nest[i] += k_temp - k_global
@@ -1068,7 +1088,7 @@ proc give(i: byte, j: byte, wide: byte, more: byte)
     byte slot = nest[i + upper]
     if wide != 0
         spill()
-        add_half(j, upper)
+        add_upper(j)
         store_slot(slot + 1)
     end
     bring(j)
@@ -1095,11 +1115,10 @@ proc end_call(returns: byte)
         i -= 1
     until nest[i] == k_call
     // These arguments have waited.
-    byte j = i + 1
-    while j != top
+    byte j = i
+    while byte(j + 1) != top
         j += 1
-        byte wide = is_wide(j - 1)
-        give(i, j - 1, wide, j != top)
+        give(i, j, is_wide(j), byte(j + 1) != top)
     end
     top = i
     call(nest[top + lower])
@@ -1213,6 +1232,10 @@ proc expression()
         else if op == t_copy
             copy()
         else if op >= t_or
+            if op == t_not_zero
+                push(k_number, 0, 0)
+                op = t_not_equal
+            end
             relation = op - t_equal
             if relation < 6 and conditional != 0 and name < t_byte
                 return
@@ -1258,7 +1281,6 @@ proc condition(n: byte): byte
 end
 
 proc open(type_: byte)
-    next()
     byte n = new_label()
     facts[depth] = type_
     facts[depth + outers] = returned
@@ -1370,7 +1392,6 @@ proc enter()
 end
 
 proc close()
-    next()
     if depth == 0
         if returned == 0
             if result != 0
@@ -1403,7 +1424,6 @@ proc close()
 end
 
 proc until_()
-    next()
     depth -= 1
     land(facts[depth + nexts])
     byte n = condition(new_label())
@@ -1416,12 +1436,11 @@ end
 // Return. ACC takes the result, and B0 the upper byte of a word. That of MAIN goes to B0
 // and B1.
 proc finish()
-    next()
     if t >= t_byte
         expression()
         if result == 2
             spill()
-            add_half(0, upper)
+            add_upper(0)
             store(30 + place)
         end
         bring(0)
@@ -1442,7 +1461,6 @@ end
 
 // An element gets its value first. Then the index is worked out.
 proc store_element(wide: byte)
-    next()
     byte name = t
     next()
     byte extent = t
@@ -1473,11 +1491,11 @@ proc store_element(wide: byte)
     expression()
     jump_to(end_t, end_from, end_fi)
     address(name, wide)
-    add_half(0, lower)
+    add_lower(0)
     emit(254)
     if wide != 0
-        emit2(182, 92)
-        add_half(0, upper)
+        other_half(name)
+        add_upper(0)
         emit(254)
     end
 end
@@ -1492,7 +1510,6 @@ proc settle(row: byte, cell: byte)
 end
 
 proc assign(wide: byte)
-    next()
     target = cell_at(t)
     if wide != 0
         target_2 = cell_at(t + 1)
@@ -1520,7 +1537,6 @@ proc code()
         land_name(current)
         landing = 0
     end
-    next()
     while t != 0
         byte op = t
         next()
@@ -1556,12 +1572,16 @@ proc code()
 end
 
 proc body()
-    if byte(t - t_set) < 2
-        assign(t - t_set)
-    else if byte(t - t_store) < 2
-        store_element(t - t_store)
-    else if t == t_do
-        t = t_open
+    byte op = t
+    next()
+    if byte(op - t_set) < 2
+        assign(op - t_set)
+    else if byte(op - t_store) < 2
+        store_element(op - t_store)
+    else if op == t_do
+        byte name = t
+        next()
+        open_call(name)
         expression()
         if nest[0] == k_call
             end_call(2)
@@ -1569,35 +1589,31 @@ proc body()
         if held != 0
             emit2(33, 0)
         end
-    else if t == t_if or t == t_while or t == t_repeat
-        open(t)
-    else if t == t_end
+    else if op == t_if or op == t_while or op == t_repeat
+        open(op)
+    else if op == t_end
         close()
-    else if t == t_text
-        next()
+    else if op == t_text
         say()
-    else if t == t_until
+    else if op == t_until
         until_()
-    else if t == t_return
+    else if op == t_return
         finish()
-    else if byte(t - t_break) < 2
+    else if byte(op - t_break) < 2
         if loop == 0
             fail(6)
         end
         byte row = nexts - 1
-        if t == t_break
+        if op == t_break
             row = labels - 1
         end
         go_label(facts[loop + row])
-        next()
-    else if t == t_restart
-        next()
+    else if op == t_restart
         go(1, 0)
-    else if t == t_code
+    else if op == t_code
         code()
-    else if t == t_array
-        next()
-        byte name = t
+    else if op == t_array
+        name = t
         next()
         proc_high[name] = t
         next()

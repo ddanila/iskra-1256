@@ -1,7 +1,7 @@
 """Static aggregate storage and bounded element operations."""
 
 from math import prod
-from .backend import PAIRS, TABLES, cell, extend, literal, width
+from .backend import ELEMENTS, TABLES, cell, extend, literal, width
 from .syntax import walk
 
 
@@ -12,13 +12,24 @@ SHORT, CHUNK, LONG = 224, 248, 31 * 256
 
 class Aggregates:
     def aggregate(self, name, t, params):
-        if t == "record":
-            size = sum(width(kind) for field, kind in params)
-            if len(dict(params)) < len(params):
+        if t in ("record", "records"):
+            n, *fields = params if t == "records" else (1, *params)
+            size = n * sum(width(kind) for field, kind in fields)
+            if len(dict(fields)) < len(fields):
                 raise ValueError("duplicate field in " + name)
             # A global record of the same name is hidden with all its fields.
             for key in [k for k in self.env if k.startswith(name + ".")]:
                 del self.env[key]
+        if t == "records":
+            if not 2 <= n <= 255 or size > 256:
+                raise ValueError("expected 2..255 records in 256 bytes")
+            page, first = self.reserve(), 0
+            self.env[name] = t, (page, n)
+            for field, kind in fields:
+                self.env[f"{name}.{field}"] = kind + "_plane", (page, n, first)
+                first += n * width(kind)
+            return
+        if t == "record":
             for base in range(48, 257 - size):
                 cells = tuple(map(cell, range(base, base + size)))
                 if not all(c in self.free for c in cells):
@@ -40,17 +51,21 @@ class Aggregates:
                 self.table_high = (self.free.pop(),)
             self.env[name] = t, params
             return
-        if self.array >= 4 * self.kib:
-            raise ValueError("RAM exhausted")
         if t == "string":
             if not isinstance(params, int) or not 1 <= params <= 255:
                 raise ValueError("expected string capacity in 1..255")
-            self.env[name] = t, (self.array, params)
+            self.env[name] = t, (self.reserve(), params)
         elif t == "byte" and min(params) > 0 and prod(params) <= 256:
-            self.env[name] = "matrix", (self.array, *params)
+            self.env[name] = "matrix", (self.reserve(), *params)
         else:
             raise ValueError("expected byte matrix of up to 256 elements")
-        self.array += 1
+
+    def reserve(self, pages=1):
+        """The first of the next pages of RAM."""
+        if self.array + pages > 4 * self.kib:
+            raise ValueError("RAM exhausted")
+        self.array += pages
+        return self.array - pages
 
     def bounded(self, e, size):
         """The byte of an index. One that is marked is compared with the size first."""
@@ -123,21 +138,25 @@ class Aggregates:
         self.table_calls = True
         return d
 
-    def pair_array(self, e, src=None, dest=None):
-        """Read or write a two-byte element at twice its index in the page."""
-        kind, (page, n) = self.lookup(e[1])
+    def element(self, e, src=None, dest=None):
+        """Read or write an element with a type of its own."""
+        name, (page, n, *first) = self.lookup(e[1])
+        kind = ELEMENTS[name]
+        # The bytes of a word or an integer follow each other at twice the index.
+        scale, first, step = (1, *first, n) if first else (2, 0, 1)
         idx = self.bounded(e[2], n)
         if isinstance(idx[0], int):
-            self.move(("A6",), (2 * idx[0],))
+            self.move(("A6",), (scale * idx[0] + first,))
         else:
-            self.emit("ADD " + idx[0], "ADD " + idx[0], "ST A6")
+            self.emit(*["ADD " + idx[0]] * scale, *self.load(first), "ST A6")
         self.select(page)
-        data = src or dest or self.scratch(2)
+        data = src or dest or self.scratch(width(kind))
+        on = [f"ADDK.ST {step}"] if step < 5 else [f"ADDI {step}", "ST A6"]
         for i, x in enumerate(data):
             if i:
-                self.emit("ADD A6", "ADDK.ST 1")
+                self.emit("ADD A6", *on)
             self.move(*((("[A6]",), (x,)) if src else ((x,), ("[A6]",))))
-        return PAIRS[kind], data
+        return kind, data
 
     def shared_table(self, name, values):
         """Return the label of one lookup routine if copies would cost more.

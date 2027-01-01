@@ -16,12 +16,10 @@ const t_to = 8
 // These may begin a line that shares a token with the end of the one before. The last two
 // need no token for that end.
 table begins = 53, 23, 5, 8, 25, 3, 2
-// Signs, each with its token alone and before =.
-table signs = 94, 50, 0, 43, 44, 0, 45, 45, 0, 42, 47, 0, 47, 48, 0, 61, 0, 35, 33, 0, 36, 62, 39, 37, 60, 38, 40, 0
-// The characters of a word from 0 to z, with capital letters for small ones
-table of_words = "0123456789", 0, 0, 0, 0, 0, 0, 0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", 0, 0, 0, 0, 127, 0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 // How strongly the operators from SLT to MOD bind.
 table ranks = 5, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 7, 7, 8, 8, 8, 8, 9
+// Where the first digits of a fraction stand in the stack, two in a byte
+table digit_places = 156, 156, 155, 155, 154, 154, 153, 153, 160, 160, 159, 159, 158, 158, 157, 157
 
 // The first variables get the registers, so those with the most uses come first.
 // The character that is read, and the one behind it.
@@ -45,6 +43,8 @@ byte gi = 0
 byte low = 0
 byte high = 0
 byte negative = 0
+// 1 if the first word of an expression has been read already
+byte known_ = 0
 // 1 if the last line ends with a value
 byte valued = 0
 // 1 if T_LINE for that is the last token
@@ -56,8 +56,8 @@ byte skipped = 0
 byte behind = 0
 byte inside = 0
 byte ended = 0
-// The last token of an expression, if it is a call or a part of an array, or T_END. The word
-// behind it.
+// The last token of an expression, if it is a call, a part of an array or 0, or T_END. The
+// word behind it.
 byte last = 0
 byte ender = 0
 // 1 in an imported file
@@ -82,7 +82,7 @@ byte tables = t_tables
 byte wides = 0
 byte records = 127
 byte local_wide = 0
-// 1 if the last number had a point or an exponent, and 2 if it is whole but no word
+// S_REAL if the last number had a point or an exponent, and S_LARGE if it is whole but no word
 byte real = 0
 // What all segments share ends here. 0 pages are before the first segment.
 page common_np = 0
@@ -110,6 +110,8 @@ const row_i = 96
 // The digits of a number before its point, and the nine bytes of a fraction
 const row_digits = 128
 const row_value = 152
+// For the index of a record the number of these records
+const row_record = 192
 
 table questions = "SOURCE TAPE", 13, 10, 0, "COMPILER TAPE", 13, 10, 0
 // Where each of them begins
@@ -165,6 +167,11 @@ proc next_zone()
     seen += 1
 end
 
+// This is no sentence of the language.
+proc wrong()
+    fail(1)
+end
+
 // Go to the next character.
 proc advance()
     c = ahead
@@ -212,12 +219,21 @@ proc comma()
     end
 end
 
-proc wanted(sign: byte)
+// Is this sign the next one? If it is, go on behind it.
+proc sees(sign: byte): byte
     skip()
     if c != sign
-        fail(1)
+        return 0
     end
     advance()
+    skip()
+    return 1
+end
+
+proc wanted(sign: byte)
+    if sees(sign) == 0
+        wrong()
+    end
     if sign == 44
         comma()
     end
@@ -235,10 +251,7 @@ end
 // A digit of a fraction. The first ones are the upper halves of their bytes.
 proc keep_digit(n: byte, d: byte)
     if n < 16
-        byte at_ = row_value + 4 - (n shr 1)
-        if n >= 8
-            at_ += 8
-        end
+        byte at_ = digit_places[n]
         if (n and 1) == 0
             d = d shl 4
         end
@@ -253,12 +266,12 @@ proc pointed(count: byte)
     byte digits = 0
     byte i = 0
     byte behind = 0
-    real = 1
+    real = s_real
     for n = row_value to row_value + 8
         stack[n] = 0
     end
     if count == 0 and byte(ahead - 48) > 9
-        fail(1)
+        wrong()
     end
     while true
         byte d = 10
@@ -280,7 +293,9 @@ proc pointed(count: byte)
         else
             exponent += 1 - behind
             keep_digit(digits, d)
-            digits += digits < 16
+            if digits != 16
+                digits += 1
+            end
         end
     end
     if (c or 32) == 101
@@ -290,7 +305,7 @@ proc pointed(count: byte)
             advance()
         end
         if digit() == 0
-            fail(1)
+            wrong()
         end
         byte power = 0
         while digit() != 0
@@ -313,59 +328,23 @@ proc pointed(count: byte)
     end
 end
 
-// A number behind 0X or 0B. An underscore may stand between its digits.
-proc based(base: byte)
-    byte many = 0
-    advance()
-    while true
-        advance()
-        byte d = c - 48
-        if d > 9
-            d = (c or 32) - 87
-            if d < 10
-                d = base
-            end
-        end
-        if d < base
-            many = 1
-            if base == 2
-                if high >= 128
-                    fail(3)
-                end
-                high += high + (low >= 128)
-                low += low
-            else
-                if high >= 16
-                    fail(3)
-                end
-                high = (high shl 4) + (low shr 4)
-                low = low shl 4
-            end
-            low += d
-        else if c != 95 or many == 0
-            break
-        end
-    end
-    if many == 0
-        fail(1)
-    end
-end
-
 // Read a number into high and low, or a fraction.
 proc number_()
     low = 0
     high = 0
     negative = 0
     real = 0
+    byte base = 10
     if c == 48
         byte mark = ahead or 32
         if mark == 120
-            based(16)
-            return
+            base = 16
+        else if mark == 98
+            base = 2
         end
-        if mark == 98
-            based(2)
-            return
+        if base != 10
+            advance()
+            advance()
         end
     end
     byte many = 0
@@ -374,33 +353,52 @@ proc number_()
     while true
         byte d = c - 48
         if d > 9
-            if c == 95 and count != 0
-                advance()
-                continue
+            // A to F are digits from 10 to 15.
+            d = (c or 32) - 87
+            if d < 10
+                d = base
             end
+        end
+        if d < base
+            if count == 24
+                fail(3)
+            end
+            stack[row_digits + count] = d
+            count += 1
+            // BASE times as much, and this digit
+            word one = n
+            n = d
+            if one != 0
+                for i = 1 to base
+                    n += one
+                    if n < one
+                        many = 1
+                    end
+                end
+            end
+        else if c != 95 or count == 0
             break
         end
-        if count == 24
-            fail(3)
-        end
-        stack[row_digits + count] = d
-        count += 1
-        if n > 6553 or n == 6553 and d > 5
-            many = 1
-        end
-        n = n * 10 + d
         advance()
     end
     low = n
     high = n shr 8
-    if c == 46 or count != 0 and (c or 32) == 101
-        pointed(count)
-        all_fractional = all_fractional or 1
-    else if count == 0
-        fail(1)
+    if base == 10
+        if c == 46 or count != 0 and (c or 32) == 101
+            pointed(count)
+            all_fractional = all_fractional or 1
+            return
+        end
     else if many != 0
+        // It has to be a word.
+        fail(3)
+    end
+    if count == 0
+        wrong()
+    end
+    if many != 0
         pointed(count)
-        real = 2
+        real = s_large
         wide = wide or 1
         if stack[row_value] > 15
             fail(3)
@@ -411,7 +409,10 @@ end
 // It has to be a word.
 proc small_number()
     if real != 0
-        fail(real + real - 1)
+        if real == s_large
+            fail(3)
+        end
+        wrong()
     end
 end
 
@@ -429,12 +430,7 @@ end
 
 // Read a number that may have a minus.
 proc signed_number()
-    skip()
-    byte minus = 0
-    if c == 45
-        skip_on()
-        minus = 1
-    end
+    byte minus = sees(45)
     number_()
     if minus != 0
         negative = low != 0
@@ -525,7 +521,7 @@ end
 // field begins with the number of its record.
 proc read_name(record_: byte)
     if letter() == 0
-        fail(1)
+        wrong()
     end
     size = 0
     row = 0
@@ -535,12 +531,8 @@ proc read_name(record_: byte)
     while true
         byte small = c
         if byte(c - 97) > 25
-            small = c - 48
-            if small > 74
-                break
-            end
-            small = of_words[small]
-            if small == 0
+            // A digit stays what it is, and an underscore gets a number of its own.
+            if letter() == 0 and digit() == 0 and c != 95
                 break
             end
             small = small or 32
@@ -558,15 +550,20 @@ proc read_name(record_: byte)
     end
 end
 
+// The name behind a point, of a field in this record
+proc read_field(record_: byte)
+    advance()
+    read_name(record_)
+    if fresh != 0
+        fail(7)
+    end
+end
+
 proc read_word()
     read_name(0)
     if found == t_wide_constant and c == 46
         if words[kind + 2] == 5
-            advance()
-            read_name(words[kind])
-            if fresh != 0
-                fail(7)
-            end
+            read_field(words[kind])
         end
     end
 end
@@ -675,7 +672,12 @@ proc settle(rank: byte)
             return
         end
         on -= 1
-        out(stack[on])
+        byte op = stack[on]
+        if op == t_not_equal and last == t_digits
+            step_back()
+            op = s_not_zero
+        end
+        out(op)
         last = 0
     end
 end
@@ -687,7 +689,7 @@ proc operator(): byte
     if letter() != 0
         read_word()
         if fresh != 0
-            fail(1)
+            wrong()
         end
         if found >= t_slt and found <= t_power
             return found
@@ -700,10 +702,10 @@ proc operator(): byte
         return 0
     end
     byte i = 0
-    while signs[i] != 0
-        if signs[i] == c
-            byte op = signs[byte(i + 1)]
-            byte longer = signs[byte(i + 2)]
+    while stack[i + row_signs] != 0
+        if stack[i + row_signs] == c
+            byte op = stack[i + row_signs + 1]
+            byte longer = stack[i + row_signs + 2]
             if ahead == 61
                 if longer != 0
                     op = longer
@@ -744,7 +746,7 @@ proc letters(last_c: byte): byte
     advance()
     while c != last_c
         if c < 32
-            fail(1)
+            wrong()
         end
         out(c)
         count += 1
@@ -765,14 +767,12 @@ proc type_word(): byte
     if found == t_exact and fresh == 0
         if kind == s_long
             wide = wide or 1
-        else if kind == s_fixed
-            wide = wide or 2
         else
-            wide = wide or 4
+            wide = wide or 2
         end
         return kind
     end
-    if found >= t_byte and found <= t_word or found >= t_page and found <= t_integer
+    if byte(found - t_byte) < 2 or byte(found - t_page) < 5
         return found
     end
     return 0
@@ -788,9 +788,9 @@ proc out_words(i: byte, count: byte)
 end
 
 // A name with facts in WORDS: a number that is no byte with 0 or 1 behind it, the place
-// and the page of a fraction with 2, the same of an array with 3 and its size, a constant
-// fraction, whose other bytes follow 4, the number of a record with 5, or a whole number that
-// is no word with 6.
+// and the page of a fraction with 2, the same of an array with 3 and its size, or the
+// number of a record with 5. A number with a point and a whole one that is no word have their
+// tokens there, and the other bytes follow.
 proc wide_name(): byte
     byte type_ = words[kind + 2]
     if type_ < 2
@@ -800,12 +800,8 @@ proc wide_name(): byte
         literal()
         return 1
     end
-    if type_ == 4 or type_ == 6
-        byte token = s_real
-        if type_ == 6
-            token = s_large
-        end
-        out(token)
+    if type_ > 5
+        out(type_)
         out_words(kind, 2)
         out_words(kind + 3, 7)
         return 1
@@ -845,12 +841,21 @@ proc name_(): byte
             // Only the page of a variable can change.
             does = name < local
         else if name < local or c == 91
-            does += does == 0
+            if does == 0
+                does = 1
+            end
         end
         if c == 91
             advance()
+            byte op = s_index
+            if kind != 0
+                // The type and the place of the field stand between both, and are not known yet.
+                op = s_field
+                out2(op, 0)
+                stack[on + row_record] = kind
+            end
             out2(s_index, name)
-            push_operator(s_index, 0)
+            push_operator(op, 0)
             return 0
         end
         out(name)
@@ -865,7 +870,7 @@ proc name_(): byte
     end
     if name == t_function
         if kind == 0
-            fail(1)
+            wrong()
         end
         all_fractional = 3
         open_bracket(kind)
@@ -879,7 +884,9 @@ proc name_(): byte
         wanted(40)
         next_word()
         wanted(41)
-        does += does == 0
+        if does == 0
+            does = 1
+        end
         out2(s_length, found)
         return 1
     end
@@ -912,7 +919,7 @@ proc name_(): byte
             fail(6)
         end
     else if name < t_io
-        fail(1)
+        wrong()
     else
         name -= t_io - p_io
     end
@@ -924,9 +931,7 @@ proc name_(): byte
     wanted(40)
     out2(opening, name)
     opening = t_open
-    skip()
-    if c == 41
-        advance()
+    if sees(41) != 0
         out(t_call)
         last = t_call
         return 1
@@ -935,29 +940,43 @@ proc name_(): byte
     return 0
 end
 
+// This belongs so many bytes before the bracket that waits behind the others.
+proc put_back(token: byte, before: byte)
+    page p = stack[on + row_p]
+    byte i = stack[on + row_i]
+    if i < before
+        p -= 1
+    end
+    i -= before
+    p[i] = token
+end
+
 // A bracket or a comma ends something. The result is 0 if another operand follows.
 proc close(): byte
     byte end_ = c
     advance()
     on -= 1
     byte op = stack[on]
-    if op == s_index or op == s_fractions or op == s_part_end
+    if op == s_index or op == s_field or op == s_fractions or op == s_part_end
         if end_ == 58 and op == s_index
             // These are several elements. Their number follows.
-            page p = stack[on + row_p]
-            byte i = stack[on + row_i] - 2
-            if i >= 254
-                p -= 1
-            end
-            p[i] = s_part
+            put_back(s_part, 2)
             out(s_colon)
             push_operator(s_part_end, 0)
             return 0
         end
         if end_ != 93
-            fail(1)
+            wrong()
         end
         last = 0
+        if op == s_field
+            if c != 46
+                wrong()
+            end
+            read_field(stack[on + row_record])
+            put_back(found, 3)
+            put_back(kind, 2)
+        end
         if op == s_part_end
             last = op
         else
@@ -967,7 +986,7 @@ proc close(): byte
         return 1
     end
     if op == s_number and last != s_part_end
-        fail(1)
+        wrong()
     end
     if op == t_call
         if end_ == 44
@@ -980,7 +999,7 @@ proc close(): byte
         last = t_call
     end
     if end_ != 41
-        fail(1)
+        wrong()
     end
     if op == s_convert
         out(s_convert_end)
@@ -994,9 +1013,8 @@ proc close(): byte
     return 1
 end
 
-// Read an expression up to anything that does not belong to it. With 1 its first word
-// has been read.
-proc expression(known_: byte)
+// Read an expression up to anything that does not belong to it.
+proc expression()
     on = 0
     byte compared = 0
     while true
@@ -1036,11 +1054,7 @@ proc expression(known_: byte)
         else
             number_()
             if real != 0
-                if real == 1
-                    out(s_real)
-                else
-                    out(s_large)
-                end
+                out(real)
                 for i = row_value to row_value + 8
                     out(stack[i])
                 end
@@ -1048,6 +1062,9 @@ proc expression(known_: byte)
                 literal()
             end
             last = 0
+            if real == 0 and low == 0 and high == 0
+                last = t_digits
+            end
         end
         while complete != 0
             byte op = operator()
@@ -1081,7 +1098,7 @@ proc expression(known_: byte)
                     return
                 end
                 if ender != 0
-                    fail(1)
+                    wrong()
                 end
                 complete = close()
             end
@@ -1095,7 +1112,7 @@ end
 proc ending()
     skip()
     if c != 0 and c != 10 or ender != 0
-        fail(1)
+        wrong()
     end
 end
 
@@ -1110,7 +1127,7 @@ end
 
 proc condition()
     conditional = 1
-    expression(0)
+    expression()
     conditional = 0
 end
 
@@ -1121,20 +1138,20 @@ proc assignment(): byte
     skip()
     if c != 61
         if ahead != 61
-            fail(1)
+            wrong()
         end
         updating = 1
         op = operator()
         updating = 0
         if op < t_plus or c != 61
-            fail(1)
+            wrong()
         end
     end
     advance()
     if op != 0
         out(op)
     end
-    expression(0)
+    expression()
     return op
 end
 
@@ -1144,7 +1161,8 @@ end
 proc set_element()
     out(first(4))
     placing = 1
-    expression(1)
+    known_ = 1
+    expression()
     byte before = does
     page line_p = tp
     byte line_i = ti
@@ -1167,30 +1185,33 @@ end
 proc declare()
     keep(variable_, 0)
     variable_ += 1
-    if variable_ > v_library
+    if variable_ > s_not_zero
         fail(13)
     end
+end
+
+// The last word is a new array of so many elements as its brackets tell.
+proc new_array(type_: byte, record_: byte)
+    extent_()
+    out2(t_array, type_)
+    out2(low, high)
+    if arrays == t_tables
+        fail(4)
+    end
+    keep(arrays, record_)
+    arrays += 1
 end
 
 proc new_variable(type_: byte)
     new_name()
     if c == 91
         // Arrays have elements of the other types only.
-        if type_ == t_page or byte(type_ - t_bool) < 2 or byte(type_ - s_long) < 2
-            fail(1)
+        if type_ == t_page or byte(type_ - t_bool) < 2
+            wrong()
         end
-        extent_()
-        out2(t_array, type_)
-        out2(low, high)
-        if arrays == t_tables
-            fail(4)
-        end
-        keep(arrays, 0)
-        arrays += 1
-        skip()
-        if c == 61
+        new_array(type_, 0)
+        if sees(61) != 0
             // The library fills it with a word.
-            advance()
             signed_number()
             small_number()
             literal()
@@ -1198,14 +1219,12 @@ proc new_variable(type_: byte)
         return
     end
     if type_ == t_string
-        fail(1)
+        wrong()
     end
     declare()
     out2(first(3), type_)
-    skip()
-    if c == 61
-        advance()
-        expression(0)
+    if sees(61) != 0
+        expression()
     end
 end
 
@@ -1226,7 +1245,7 @@ proc constant()
     wanted(61)
     signed_number()
     if real != 0
-        keep_wide(stack[row_value], stack[row_value + 1], 2 + real + real)
+        keep_wide(stack[row_value], stack[row_value + 1], real)
         for i = row_value + 2 to row_value + 8
             words[wides] = stack[i]
             wides += 1
@@ -1238,16 +1257,18 @@ proc constant()
     end
 end
 
-proc type_name()
+proc type_name(): byte
     next_word()
     byte type_ = type_word()
     if type_ == 0 or type_ == t_string
-        fail(1)
+        wrong()
     end
-    out(type_)
+    return type_
 end
 
-// Each field is a variable, and all of them are declared in one line.
+// Each field is a variable, and all of them are declared in one line. With a number behind
+// its name there are so many records. Then a field has the place of its first byte in the
+// page of the array, and those of all elements stand next to each other.
 proc new_record()
     new_name()
     // No letter has such a number.
@@ -1255,7 +1276,15 @@ proc new_record()
     if records == 0
         fail(13)
     end
-    keep_wide(records, 0, 5)
+    byte many = 0
+    byte place_ = 0
+    byte filled = 0
+    if c == 91
+        new_array(s_records, records)
+        many = low
+    else
+        keep_wide(records, 0, 5)
+    end
     wanted(40)
     while true
         skip()
@@ -1263,13 +1292,27 @@ proc new_record()
         if fresh == 0
             fail(12)
         end
+        page entry_p = np
+        byte entry_i = ni + size + 1
         declare()
         wanted(58)
-        out(s_declare)
-        type_name()
-        skip()
-        if c == 41
-            advance()
+        byte type_ = type_name()
+        if many == 0
+            out2(s_declare, type_)
+        else
+            // The field is no variable but has a type and a place.
+            variable_ -= 1
+            entry_p[entry_i] = type_
+            entry_p[byte(entry_i + 1)] = place_
+            for i = 1 to stack[type_ - t_byte + row_widths]
+                if filled != 0
+                    fail(3)
+                end
+                place_ += many
+                filled = place_ < many
+            end
+        end
+        if sees(41) != 0
             return
         end
         wanted(44)
@@ -1303,15 +1346,13 @@ proc new_fraction()
     if c == 91
         outside()
         extent_()
-        if high != 0 or low == 0 or low > 50
+        if high != 0 or byte(low - 1) > 49
             fail(3)
         end
         elements = low
-        extent = low * 5
-        skip()
-        if c == 61
+        extent = low + (low shl 2)
+        if sees(61) != 0
             // They are 0 anyway.
-            skip_on()
             numeral()
             if high != 0 or low != 0
                 fail(3)
@@ -1332,9 +1373,7 @@ proc new_fraction()
         return
     end
     keep_wide(own_at, page_, 2)
-    skip()
-    if c == 61
-        skip_on()
+    if sees(61) != 0
         if common_np == 0 and inside == 0
             if c == 48 and ahead == 10
                 // It is 0 when the program begins.
@@ -1345,7 +1384,7 @@ proc new_fraction()
         begin_line()
         out2(s_set_fraction, own_at)
         out(page_)
-        expression(0)
+        expression()
     end
 end
 
@@ -1357,14 +1396,12 @@ proc values()
     if tables == 0
         fail(4)
     end
-    skip()
     byte type_ = t_byte
-    if c == 58
-        advance()
+    if sees(58) != 0
         next_word()
         type_ = found
         if type_ != t_byte and type_ != t_sbyte
-            fail(1)
+            wrong()
         end
     end
     wanted(61)
@@ -1377,7 +1414,7 @@ proc values()
         skip()
         if c == 34
             if letters(34) == 0
-                fail(1)
+                wrong()
             end
             count = 224
         else
@@ -1471,35 +1508,30 @@ proc procedure()
     out2(t_proc, name)
     gp = np
     gi = ni
-    skip()
-    if c == 40
-        skip_on()
+    if sees(40) != 0
         while c != 41
             new_name()
             declare()
-            skip()
-            if c == 58
+            if sees(58) != 0
                 // The type comes after the name.
-                advance()
-                type_name()
-                skip()
+                out(type_name())
             else
                 out(t_word)
             end
+            skip()
             if c != 41
                 wanted(44)
                 skip()
                 if c == 41
-                    fail(1)
+                    wrong()
                 end
             end
         end
         skip_on()
     end
     out(0)
-    if c == 58
-        advance()
-        type_name()
+    if sees(58) != 0
+        out(type_name())
     end
 end
 
@@ -1598,12 +1630,12 @@ proc count_loop()
     end
     wanted(61)
     out2(t_for, name)
-    expression(0)
+    expression()
     if ender != t_to and ender != t_downto
-        fail(1)
+        wrong()
     end
     out2(t_line, ender)
-    expression(0)
+    expression()
 end
 
 // Statements for the screen and the keyboard have a list of operands.
@@ -1617,7 +1649,7 @@ proc say(what: byte)
     if what == 12
         // RANGES reads the assembly.
         if c != 32
-            fail(1)
+            wrong()
         end
         out(t_text)
         letters(10)
@@ -1632,13 +1664,11 @@ proc say(what: byte)
             last = 0
             valued = 0
         else
-            expression(0)
+            expression()
         end
-        skip()
-        if c == 58
-            advance()
+        if sees(58) != 0
             out(s_colon)
-            expression(0)
+            expression()
             skip()
         end
         if c != 44
@@ -1647,7 +1677,7 @@ proc say(what: byte)
         out(s_comma)
         wanted(44)
         if over() != 0
-            fail(1)
+            wrong()
         end
     end
 end
@@ -1675,7 +1705,7 @@ proc file_name(exports: byte)
     until sign != 47
     while sign != 34
         if sign < 32
-            fail(1)
+            wrong()
         end
         sign = c
         advance()
@@ -1702,7 +1732,7 @@ proc statement()
     end
     if name == t_function
         if kind != 0
-            fail(1)
+            wrong()
         end
         new_fraction()
         return
@@ -1717,11 +1747,11 @@ proc statement()
         next_word()
         name = found
         if name != t_proc
-            fail(1)
+            wrong()
         end
     else if name == t_proc and filed != 0
         // It needs EXPORT.
-        fail(1)
+        wrong()
     end
     begin_line()
     if name >= t_proc and name <= t_segment
@@ -1771,13 +1801,14 @@ proc statement()
             out_words(kind, 2)
             assignment()
         else
-            fail(1)
+            wrong()
         end
     else if fresh != 0 or name == t_procedure or name == t_extra or name >= t_io
         opening = first(0)
-        expression(1)
+        known_ = 1
+        expression()
         if last != t_call
-            fail(1)
+            wrong()
         end
     else if name == t_append or name == t_clear
         wanted(40)
@@ -1785,7 +1816,7 @@ proc statement()
         out2(name - t_clear + s_clear, found)
         if name == t_append
             wanted(44)
-            expression(0)
+            expression()
         end
         wanted(41)
     else if name == t_for
@@ -1804,17 +1835,17 @@ proc statement()
             if over() == 0
                 read_word()
                 if found != t_if
-                    fail(1)
+                    wrong()
                 end
                 out(t_if)
                 condition()
             end
         else if name == t_return
             if over() == 0
-                expression(0)
+                expression()
             end
         else if name < t_if or name > t_restart
-            fail(1)
+            wrong()
         end
     end
 end

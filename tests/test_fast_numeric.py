@@ -211,6 +211,30 @@ class Numeric(unittest.TestCase):
                 got = run(c, [decode("fixed", n % 2**32) for n in (x, y)])[0]["result"]
                 self.assertEqual(got, decode("fixed", want(x, y) % 2**32), (op, x, y))
 
+    def test_numbers_alone(self):
+        """A step between two numbers gives what the program would work out."""
+        rng = random.Random(1256)
+        for kind, scale in ("fixed", 65536), ("long", 1):
+            rows = []
+            for _ in range(25):
+                a, b = (wrap(rng.getrandbits(rng.randrange(8, 33)), 32) or 3 for _ in "ab")
+                x, y = (str(decode(kind, n % 2**32)) for n in (a, b))
+                if kind == "fixed":
+                    x, y = (n if "." in n else n + ".0" for n in (x, y))
+                want = {
+                    "+": a + b,
+                    "-": a - b,
+                    "*": trunc(a * b, scale),
+                    "/": trunc(a * scale, b),
+                    "mod": a - trunc(a, b) * b,
+                }
+                rows += [(f"({x}) {op} ({y})", n) for op, n in want.items()]
+            for text, n in rows:
+                with self.subTest(kind=kind, text=text):
+                    c = Compiler(f"proc main(): {kind}\nreturn {text}\nend")
+                    got = run(c, [])[0]["result"]
+                    self.assertEqual(got, decode(kind, n % 2**32))
+
     def test_shared_fixed(self):
         """Products in several procedures take one routine, which keeps their variables."""
         source = """fixed total = 1

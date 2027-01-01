@@ -283,7 +283,9 @@ every element a number when the program starts or, inside a procedure, when it g
   aligned RAM page and accepts 1–256 elements, or a multiple of 256 on several pages. A `page` argument carries
   the page number by value. An index that is wrong for certain is a compile error. `word scores[64]` and `integer scores[64]` accept 1–128
   elements, stored low byte first, and also fill a page. A word
-  element takes 21–22 µs to read or write and a byte about 6 µs. Use `--kib` for 4, 8, 16, 32, 48 or 64 KiB.
+  element takes 21–22 µs to read or write and a byte about 6 µs. An element of `long` or `fixed`, and
+  each field of a record in an array, keeps its first bytes side by side, then all the second
+  ones and so on. So one index reaches every byte of it. Use `--kib` for 4, 8, 16, 32, 48 or 64 KiB.
 * Declare a result as `proc square(x: byte): word`. Every way to
   the end needs a `return`, except behind `while true` without a `break`. Omit the result type for a procedure
   without a value. Arguments are passed by value. Frames are static,
@@ -368,11 +370,16 @@ Use `digit(a,0)` for units and a constant index up to 15. Convert
 explicitly with `decimal(n)`, `byte(a)` or `word(a)`. Narrowing from
 decimal checks the range.
 
-* `decimal amounts[32]` fills one page. A smaller array still reserves a page.
+* `long total[64]`, `fixed place[64]` and `decimal amount[32]` fill one page. A smaller array
+  still reserves a page.
 * `byte grid[8, 8]` uses row-major order. The dimensions must fit 256
   bytes altogether. Each index in `grid[row,col]` is checked separately.
 * `record point(x: byte,y: word)` packs three adjacent cells. Address
   the fields as `point.x` and `point.y`.
+* `record ball[8](height: fixed, speed: fixed, touches: byte)` is an array of records, used as
+  `ball[i].speed`. It may have 2 to 255 of them, and all together take up to 256 bytes, as they
+  share one page. [This example](../examples/fast/projects/balls.fast) drops eight balls. A
+  record as a whole cannot be copied or passed on.
 * `string text[32]` holds a length byte and up to 32 bytes. Initialize
   with `clear_string(text)`, then use `append(text,65)`, `length(text)`
   and zero-based `text[i]`. The maximum capacity is 255.

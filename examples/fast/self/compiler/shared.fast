@@ -146,7 +146,10 @@ end
 
 // Two tokens may stand as one.
 proc unpack()
-    if t == s_last
+    if t == s_not_zero
+        t = t_digits
+        packed = t_not_equal
+    else if t == s_last
         t = t_argument
         packed = t_call
     else if t == s_done
@@ -226,7 +229,10 @@ end
 
 // Two tokens may stand as one.
 proc unpack_settled()
-    if t == s_last
+    if t == s_unequal
+        t = t_digits
+        packed = t_not_equal
+    else if t == s_last
         t = t_argument
         packed = t_plain_call
     else if t >= s_first and t < t_arrays

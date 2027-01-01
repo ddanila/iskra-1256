@@ -45,6 +45,8 @@ byte change = 0
 // 1 if that element waits already, since the value may change it
 byte held = 0
 byte count = 0
+// The type of an element that gets a value from RAM
+byte placed = 0
 // The other place in the tokens, if the index of an element comes after its value
 page other_page = 0
 byte other_at = 0
@@ -80,15 +82,16 @@ page outers = pool
 // What a bracket is
 const e_plain = 0
 const e_call = 1
-const e_element = 2
 const e_place = 3
 // Its values wait in RAM and belong to what stands around the bracket. The second one is a
 // procedure of the program.
-const e_fold = 6
-const e_ram = 7
+const e_fold = 16
+const e_ram = 17
 // A fraction of an array, or a text that becomes one
 const e_fraction = 4
 const e_read = 5
+// An element that waits in RAM. The kind is added.
+const e_element = 8
 // The statement goes on with the width of a fraction, which waits or stays in F.
 const e_width = 100
 const e_simple_width = 101
@@ -563,9 +566,9 @@ proc operand()
         else
             out2(op, to_)
         end
-    else if said == k_decimal
-        begin_call(p_d_load)
-        what = e_element
+    else if op == s_index and said != k_plain and said != k_fraction
+        begin_call(p_w_load)
+        what = e_element + said
         size_ = t
         next()
     else
@@ -576,6 +579,10 @@ proc operand()
     end
     push_bracket(what, name)
     stack[cn - 1 + row_kind] = size_
+    if op == s_field
+        // The array follows the type and the place.
+        copy(2)
+    end
 end
 
 // Operators
@@ -764,6 +771,12 @@ proc end_name()
     end
 end
 
+// How far the bytes of an element stand from each other, and how many it has
+proc steps(size_: byte, kind: byte)
+    argument(size_)
+    argument(words_of(kind) * 2)
+end
+
 // The index of an element that gets a value is complete. With += and the like it waits then.
 proc end_place()
     byte size_ = stack[row_name]
@@ -778,13 +791,13 @@ proc end_place()
         begun = 0
         return
     end
-    argument(size_)
+    steps(size_, placed)
     tn = 0
     if stack[row_kind] != 0
         out2(place, t_argument)
         out2(t_call, t_argument)
-        argument(size_)
-        push_kind(k_decimal)
+        steps(size_, placed)
+        push_kind(placed)
     end
     begun = 0
 end
@@ -817,12 +830,13 @@ proc end_bracket()
         push_fraction()
         return
     end
-    if what == e_element
+    if what >= e_element and what < e_fold
+        what -= e_element
         out(t_argument)
-        argument(size_)
+        steps(size_, what)
         out2(name, t_argument)
         end_call()
-        push_kind(k_decimal)
+        push_kind(what)
         return
     end
     if op == s_convert_end
@@ -1044,13 +1058,14 @@ proc begin_statement()
         // The place comes first, and the value with the last argument.
         byte size_ = t
         next()
+        placed = ending
         ending = s_place
         chain()
-        out2(t_open, p_d_store)
+        out2(t_open, p_w_store)
         push_bracket(e_place, size_)
         stack[row_kind] = t
         if t != 0
-            out2(t_open, p_d_fetch)
+            out2(t_open, p_w_fetch)
         end
         next()
         return

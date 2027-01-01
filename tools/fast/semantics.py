@@ -6,7 +6,7 @@ import re
 from .numeric import SIGNED, Constant
 from .loops import tail_loop
 from .syntax import NAME, TYPES, walk
-from .backend import PAIRS, width
+from .backend import PAIRS, WIDE, width
 
 
 def widened(node):
@@ -88,27 +88,19 @@ class Semantics:
             if t == "string":
                 self.string_op("clear_string", [name])
         elif n is not None:
-            if t == "decimal" and 1 <= n <= 32 and val is None:
-                if self.array >= 4 * self.kib:
-                    raise ValueError("RAM exhausted")
-                self.env[name] = "decimal_array", (self.array, n)
-                self.array += 1
+            if t in WIDE or t in PAIRS.values():
+                most = 256 // width(t)
+                if not 1 <= n <= most:
+                    raise ValueError(f"expected {t} array of 1..{most} elements")
+                if t in WIDE:
+                    self.env[name] = t + "_plane", (self.reserve(), n, 0)
+                else:
+                    self.env[name] = t + "_array", (self.reserve(), n)
                 return
-            if t in PAIRS.values() and 1 <= n <= 128:
-                if self.array >= 4 * self.kib:
-                    raise ValueError("RAM exhausted")
-                self.env[name] = t + "_array", (self.array, n)
-                self.array += 1
-                return
-            if t in PAIRS.values():
-                raise ValueError(f"expected {t} array of 1..128 elements")
             pages = 1 if 1 <= n <= 256 else n // 256 if n % 256 == 0 else 0
             if t != "byte" or pages < 1:
                 raise ValueError("expected byte array of 1..256 elements or whole pages")
-            if self.array + pages > 4 * self.kib:
-                raise ValueError("RAM exhausted")
-            self.env[name] = "array", (self.array, n)
-            self.array += pages
+            self.env[name] = "array", (self.reserve(pages), n)
         else:
             v = []
             for _ in range(width(t)):
@@ -131,6 +123,10 @@ class Semantics:
         if not isinstance(n_, int):
             raise ValueError("the elements of an array begin with a number")
         v = (sign * n_ & 256 ** width(t) - 1).to_bytes(width(t), "little")
+        if t in WIDE:
+            if n_:
+                raise ValueError(f"an array of {t} begins with 0")
+            v = v[:1]
         page, left = self.lookup(name)[1][0], n * width(t)
         while left > 0:
             self.move(("A6",), (min(left, 256) - 1,))

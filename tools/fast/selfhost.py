@@ -99,6 +99,27 @@ def calls(text):
 CONSTANTS = re.compile(r"(?m)^((?://.*\n)*)((?:const .*\n)+)")
 
 
+PROCEDURE = re.compile(r"(?ms)^(proc \w+[^\n]*\n)(.*?^end\n)")
+
+
+def moved_in(constants, text):
+    """A segment with its constants, each in the procedure that needs it if only one does.
+
+    The compiler forgets the names of a procedure behind its end."""
+    bodies = [words(m[2]) for m in PROCEDURE.finditer(text)]
+    outside = words(PROCEDURE.sub("", text))
+    inner, rest = [""] * len(bodies), ""
+    for row in constants.splitlines(True):
+        name = row.split()[1]
+        users = [i for i, body in enumerate(bodies) if name in body]
+        if row.startswith("const ") and len(users) == 1 and name not in outside:
+            inner[users[0]] += "    " + row
+        else:
+            rest += row
+    rows = iter(inner)
+    return rest, PROCEDURE.sub(lambda m: m[1] + next(rows) + m[2], text)
+
+
 def joined(names, items):
     """The segments with what they need: the shared procedures that they call, and the
     constants, tables and procedures of the library that they name. Tables that more than
@@ -140,10 +161,10 @@ def joined(names, items):
                 common = name in used[0]
             if common if i == 0 else name in used[i] and not common:
                 rows, proc, rest = item.partition("proc ")
-                first += rows
+                # A segment may tell where a table goes.
+                text, here = re.subn(rf"(?m)^table {name} = 0\n", rows, text)
+                first += "" if here else rows
                 procedures = [proc + rest, *procedures] if proc else procedures
-        if first:
-            first = f"// Constants, and what comes from the library\n{first}\n"
         # Each stands before the first procedure and its comment, or behind the last one that
         # it calls. A call further on would cost the last segment another round.
         begin = re.search(r"(?m)^(?://.*\n)*proc ", text).start()
@@ -158,6 +179,11 @@ def joined(names, items):
             added[at] = added.get(at, "") + f"{part}\n"
         for at in sorted(added, reverse=True):
             text = text[:at] + added[at] + text[at:]
+        if i == len(texts) - 1:
+            # While the compiler reads this one, RAM has the tokens of all others too.
+            first, text = moved_in(first, text)
+        if first:
+            first = f"// Constants, and what comes from the library\n{first}\n"
         made.append(first + text)
     return "\nsegment\n".join(made)
 
@@ -493,7 +519,7 @@ fr_sin fr_cos fr_tan fr_atan fr_tenths""".split()
 # so a program has either these types or fractions.
 WIDE = """w_begin w_push w_pop l_from l_low l_add l_negate l_abs l_times l_ratio l_rest l_shift
 l_logic l_compare l_pick l_root f_from f_whole f_times f_ratio d_add d_carry d_compare d_pick d_times
-d_ratio d_from d_word d_digit d_load d_fetch d_store""".split()
+d_ratio d_from d_word d_digit w_load w_fetch w_store""".split()
 # The assembly behind them
 WIDE_FILES = "self/wide", "lib/long"
 # The words of the language for some of them. SUB_BORROW has a number but is D_CARRY too.
@@ -559,7 +585,9 @@ def numbered(wide=False):
     if wide:
         needed = behind(called.union(WIDE).intersection(routines()))
     else:
-        needed = {*routines()} - {n for f in WIDE_FILES for n, _ in assembly(f + ".asm")}
+        needed = {*routines()} - {
+            n for f in WIDE_FILES for n, _ in assembly(f + ".asm")
+        }
     order += [name for name in routines() if name in needed]
     numbers = {name: FIRST + i for i, name in enumerate(dict.fromkeys(order))}
     return text, numbers, common
@@ -672,7 +700,9 @@ def library():
     half_way, last, end = numbers[SPLIT], FIRST + common, last_wide()
     (parts, pairs), (wide_parts, wide_pairs) = made(), made(wide=True)
     # The parts for LONG, FIXED and DECIMAL follow those that every program can have.
-    small = lengths(parts, range(FIRST, half_way)) + lengths(wide_parts, range(last, end))
+    small = lengths(parts, range(FIRST, half_way)) + lengths(
+        wide_parts, range(last, end)
+    )
     others = [parts[n] for n in range(FIRST, last)] + [*wide_parts.values()]
     if max(map(len, others)) > 254:
         raise ValueError("only the parts for fractions may have more than 254 bytes")

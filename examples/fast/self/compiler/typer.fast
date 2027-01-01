@@ -5,21 +5,28 @@
 // Kinds of variables: 0 for a byte, 1 for a word, 2 for BOOL and 4 for a page, and 16 more
 // for one with a sign. Operands have the same, where 1 stands for all that may exceed a
 // byte and 4 for nothing. A number has 8 more, and a part of an array has PART.
-// Kinds of arrays: 0, 1 and 17 for their elements, 2 for a string and 4 for more than a
-// page.
-// The build adds SIGNATURES, what the library has for a source, each with its kind, the
-// number of its parameters and their kinds. WIDE_SIGNATURES has the same for LONG, FIXED and
+// Kinds of arrays: 0, 1 and 17 for their elements, 2 for a string, 4 for more than a
+// page and K_RECORD for records.
+// SIGNATURES has what the library has for a source, each with its kind, the number of its
+// parameters and their kinds. WIDE_SIGNATURES has the same for LONG, FIXED and
 // DECIMAL, and stands in the segment that turns them into calls.
 // The kinds of the types from PAGE on
 table type_kinds = 4, 2, 2, 16, 17
+// What the first tokens of a line are that share one with the end of the line before
+table begins = 53, 23, 5, 8, 25
+// The tokens of a procedure that shows a part of a table or compares it: PROC(AT: BYTE,
+// COUNT: BYTE), and in it WHILE COUNT != 0, the call with TABLE[AT], AT = AT + 1,
+// COUNT = COUNT - 1 and two times END. It has two parameters, no result and two cells. 64
+// stands for its number, 65 and 66 for these cells, 67 for what it calls and 68 for the table.
+table reader = 8, 16, 64, 65, 2, 0, 2, 1, 8, 6, 66, 60, 36, 1, 8, 53, 67, 65, 51, 68, 54, 58, 8, 23, 65, 65, 61, 44, 1, 8, 23, 66, 66, 61, 45, 1, 8, 5, 8, 5
+// What KIND_OF makes of S_RECORDS
+const k_record = 8
 const k_part = 36
 // A part of a table that is compared with what follows, and a part that a statement takes
 const k_table = 68
 const k_taken = 100
 
 // The first variables get the registers.
-// What the first tokens of a line are that share one with the end of the line before
-table begins = 53, 23, 5, 8, 25
 // The current token and the place of the next one
 byte t = 0
 byte fi = 0
@@ -57,6 +64,9 @@ byte cell = t_variables
 byte local = 0
 byte variable_ = t_variables
 byte local_variable = 0
+// The build has the numbers. They need most of a page, and no table crosses the end of one. So
+// the first values of the variables before this line fill the page before.
+table signatures = 0
 // Where a procedure keeps its number of cells. The kind of its result with 1 more.
 page sp = tokens
 byte si = 0
@@ -93,11 +103,18 @@ const row_bracket = 32
 const row_name = 64
 const row_count = 96
 const row_waiting = 128
+// The place of a field, which goes to the index at its end
+const row_place = 224
 // Procedures that read tables, for LETTER and then for PUT, and in the rows behind them
 // whether the common part has them.
 const row_reader = 160
 const row_printer = 184
 const row_known = 48
+
+// Something of this kind cannot stand there.
+proc unfit()
+    fail(7)
+end
 
 // The kind that belongs to the word of a type
 proc kind_of(type_: byte): byte
@@ -112,7 +129,7 @@ proc pop_kind(): byte
     tn -= 1
     byte last_kind = stack[tn]
     if (last_kind and 4) != 0
-        fail(7)
+        unfit()
     end
     return last_kind
 end
@@ -205,7 +222,7 @@ proc compare_parts(act: byte)
     tn -= 2
     byte first = stack[tn]
     if first != k_part and first != k_table or act != t_equal and act != t_not_equal
-        fail(7)
+        unfit()
     end
     out2(t_open, p_same)
     out(t_call)
@@ -237,15 +254,20 @@ proc reduce(act: byte, own: byte)
     if act > t_times and (right and 8) == 0
         risk()
     end
-    if own != 0
+    if own != 0 and (right and 24) != 8
+        // A number above 0 is one anyway.
         out(t_own)
     end
-    out(act)
     last = act
+    if act == t_not_equal and right == 8 and low == 0
+        step_back()
+        act = s_unequal
+    end
+    out(act)
     // Is the result a word? The next segment finds it out exactly.
     byte wide = left and 1
     byte new_kind = right and 1
-    if act >= t_equal and act < t_shl
+    if last >= t_equal and last < t_shl
         push_kind(2)
         return
     end
@@ -302,7 +324,7 @@ proc term()
         last = t_and
     end
     if last < t_equal or last >= t_norm
-        out2(t_digits, t_not_equal)
+        out(s_unequal)
     end
 end
 
@@ -457,17 +479,34 @@ end
 
 // Elements
 
-proc begin_index(name: byte)
+// The kind of an element of an array whose name is the next token. That of a field has 64
+// more, and its type and its place come first.
+proc element_kind(op: byte): byte
+    byte kind = 0
+    stack[cn + row_place] = 0
+    if op == s_field
+        kind = kind_of(t) or 64
+        next()
+        stack[cn + row_place] = t
+        next()
+    else if t >= t_arrays
+        kind = kinds[t]
+    end
+    return kind
+end
+
+proc begin_index(name: byte, kind: byte)
     if name < t_arrays
         if types[name] != 4
             fail(1)
         end
-    else if kinds[name] == 2
+    else if kind == 2
         // A procedure of the library compares it with the length.
         risk()
         open_call(p_place)
     end
     push_bracket(s_index, name)
+    stack[cn - 1 + row_count] = kind
 end
 
 // It ends, and only its value is left. The result is the kind of the element.
@@ -475,20 +514,23 @@ proc end_index(name: byte): byte
     byte index = pop_kind()
     tn -= 1
     cn -= 1
-    byte type_ = 0
-    if name >= t_arrays
-        type_ = kinds[name]
-        if (index and 8) != 0 and type_ != 4
-            byte limit = sizes[name]
-            if high != 0 or limit != 0 and low >= limit
-                fail(7)
-            end
+    byte type_ = stack[cn + row_count]
+    if name >= t_arrays and (index and 8) != 0 and type_ != 4
+        byte limit = sizes[name]
+        if high != 0 or limit != 0 and low >= limit
+            unfit()
         end
+    end
+    if stack[cn + row_place] != 0
+        byte_number(stack[cn + row_place])
+        out(t_plus)
     end
     if type_ == 2
         out(t_wide_arg)
         out2(name, t_argument)
         out(t_call)
+        // A character is a byte.
+        return 0
     end
     return type_
 end
@@ -502,7 +544,7 @@ proc place_of(name: byte): byte
 end
 
 proc element(place_: byte, type_: byte)
-    byte new_kind = type_ and 17
+    byte new_kind = type_ and 19
     if type_ == 4
         out(t_whole)
     end
@@ -530,7 +572,7 @@ proc begin_part(name: byte)
         if helper == p_section
             row += row_printer - row_reader
         else if helper != p_first and helper != p_second
-            fail(7)
+            unfit()
         end
         if stack[row] == 0
             first_own -= 1
@@ -543,10 +585,10 @@ proc begin_part(name: byte)
     else
         if name >= t_arrays
             if (kinds[name] and 3) != 0
-                fail(7)
+                unfit()
             end
         else if helper != p_section and helper != p_ask
-            fail(7)
+            unfit()
         end
         open_call(helper)
     end
@@ -606,7 +648,7 @@ proc operand(name: byte)
     else
         // An array is the number of its page.
         if name >= t_tables or (kinds[name] and 3) != 0
-            fail(7)
+            unfit()
         end
         out(name)
         push_kind(0)
@@ -655,7 +697,7 @@ proc single(op: byte)
         push_kind(10)
     else if op == s_length
         if t < t_arrays or kinds[t] != 2
-            fail(7)
+            unfit()
         end
         out(t_digits)
         element(t, 0)
@@ -678,14 +720,14 @@ proc single(op: byte)
         end
     else if op == t_text
         if tn == 0 or stack[tn - 1] != k_part
-            fail(7)
+            unfit()
         end
         letters(p_letter)
         push_kind(k_part)
     else if op >= s_then_or and op <= s_then_and
         join(op - s_then_or + t_or)
     else
-        fail(7)
+        unfit()
     end
 end
 
@@ -717,8 +759,9 @@ proc go()
             next()
             if op >= t_slt and op <= t_power
                 reduce(op, 0)
-            else if op == s_index
-                begin_index(t)
+            else if op == s_index or op == s_field
+                byte kind = element_kind(op)
+                begin_index(t, kind)
                 next()
             else if op == s_index_end
                 byte name = stack[cn - 1 + row_name]
@@ -891,22 +934,24 @@ proc set_element()
         tell()
         return
     end
-    wanted(s_index)
+    byte op = t
+    next()
+    byte type_ = element_kind(op)
     byte name = t
     next()
     if name >= t_tables
-        fail(7)
-    end
-    byte type_ = 0
-    if name >= t_arrays
-        type_ = kinds[name]
+        unfit()
     end
     byte place_ = place_of(name)
     page first_p = tp
     byte first_i = ti
     begin_store(place_, type_)
     begin()
-    begin_index(name)
+    begin_index(name, type_)
+    if type_ == 2
+        // A character is a byte.
+        type_ = 0
+    end
     stack[row_bracket] = t_store
     go()
     index_size = ti - index_i
@@ -940,7 +985,7 @@ proc set_element()
         out2(at_, t_line)
     end
     wanted(t_line)
-    byte op = sign()
+    op = sign()
     if op == 0 and t == t_text and (type_ and 1) == 0
         // It is a call that finds the place, and then one for each character.
         next()
@@ -960,7 +1005,7 @@ proc set_element()
         again()
         element(place_, type_)
     end
-    right_side(op, type_ and 17)
+    right_side(op, type_ and 19)
 end
 
 // Declarations
@@ -1010,7 +1055,15 @@ proc array()
     kinds[arrays] = type_
     sizes[arrays] = low
     out2(t_array, arrays)
-    out2(space, pages)
+    byte step = pages
+    if type_ == k_record
+        // The next byte of a field stands so much further on.
+        step = low
+        if low == 1
+            fail(3)
+        end
+    end
+    out2(space, step)
     if type_ == 2
         // Its length comes first, and that is 0.
         out2(t_joined, t_store)
@@ -1134,7 +1187,7 @@ proc procedure()
         end
         if before != 0
             // It was called as one that gives nothing.
-            fail(7)
+            unfit()
         end
         kinds[name] = result
         gives = result + 1
@@ -1152,34 +1205,22 @@ end
 proc readers()
     for i = row_reader to row_reader + row_known - 1
         if stack[i] != 0 and stack[byte(i + row_known)] == 0
-            byte count = cell + 1
-            out2(t_joined, t_proc)
-            out2(stack[i], cell)
-            // Two parameters, no result and two cells
-            out2(2, 0)
-            out2(2, t_line)
-            out2(t_joined, t_while)
-            out2(count, t_digits)
-            out2(t_not_equal, t_line)
-            out2(t_joined, t_open)
-            byte helper = p_letter
-            byte name = t_tables + (i - row_reader)
+            zone[64] = stack[i]
+            zone[65] = cell
+            zone[66] = cell + 1
+            zone[67] = p_letter
+            zone[68] = t_tables + (i - row_reader)
             if i >= row_printer
-                helper = p_put
-                name -= row_printer - row_reader
+                zone[67] = p_put
+                zone[68] = t_tables + (i - row_printer)
             end
-            out2(helper, cell)
-            out2(t_index, name)
-            out2(t_argument, t_plain_call)
-            out2(t_joined, t_set)
-            out2(cell, cell)
-            out2(t_digits + 1, t_plus)
-            out2(t_line, t_joined)
-            out2(t_set, count)
-            out2(count, t_digits + 1)
-            out2(t_minus, t_line)
-            out2(t_joined, t_end)
-            out2(t_joined, t_end)
+            for k = 0 to 39
+                byte token = reader[k]
+                if token >= 64
+                    token = zone[token]
+                end
+                out(token)
+            end
         end
         // The next segment has the ones of the common part too.
         if common_space == 0
@@ -1200,7 +1241,7 @@ proc complete_()
         if state != 0 and state != 255
             line = sizes[n]
             hundreds = firsts[n]
-            fail(7)
+            unfit()
         end
         if n < common_own
             called[n] = 255
@@ -1262,7 +1303,7 @@ proc count_loop()
     byte type_ = types[name]
     if new != 0
         if first >= 16 or last_kind >= 16
-            fail(7)
+            unfit()
         end
         if (first and 1) != 0 or (last_kind and 1) != 0
             // The variable that was new is a word.
@@ -1392,7 +1433,7 @@ proc say(what: byte)
     end
     byte name = t
     if name < t_variables or name >= t_arrays
-        fail(7)
+        unfit()
     end
     next()
     byte type_ = types[name]
@@ -1415,7 +1456,7 @@ proc string_name(): byte
     byte name = t
     next()
     if name < t_arrays or kinds[name] != 2
-        fail(7)
+        unfit()
     end
     return name
 end

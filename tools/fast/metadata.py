@@ -1,6 +1,6 @@
 """Validate final instructions and derive debugger and link maps."""
 
-from .backend import PAIRS, cell
+from .backend import PAIRS, PLANES, cell
 from .numeric import encode
 
 from .relocation import RAM, fail, check_writes
@@ -80,7 +80,7 @@ def metadata(spec, result, rows, starts, modules, positions, frames, links, comp
             for f in frames.values()
             for t, v in f["variables"].values()
             for i in range(-(-v[1] // 256) if t == "array" else 1)
-            if t in ("array", "decimal_array", "matrix", "string", *PAIRS)
+            if t in ("array", "matrix", "string", *PAIRS, *PLANES)
         }
     )
     link = dict(

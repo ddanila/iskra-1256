@@ -15,9 +15,9 @@ after the value, so an index that a call could change before that waits in a var
 
 from typing import NamedTuple
 
-from .backend import PAIRS, TABLES, width
+from .backend import ELEMENTS, PAIRS, PLANES, TABLES, WIDE, width
 from . import kernels
-from .numeric import CASTS, Constant, encode
+from .numeric import CASTS, SCALE, Constant, decode, encode
 from .syntax import walk
 
 RANGE = {
@@ -28,8 +28,9 @@ RANGE = {
     "sbyte": (-128, 127),
     "integer": (-32768, 32767),
 }
-WIDE = ("long", "fixed", "decimal")
 SIGNED = ("sbyte", "integer")
+# How many units a one has
+SCALES = {"long": 1, "fixed": SCALE}
 SMALL = ("bool", "byte", "page")
 # These remember what they did last.
 DRAWING = ("random", "device", "io", "xchg", "poll")
@@ -83,7 +84,7 @@ class Value(NamedTuple):
     @property
     def constant(self):
         n = self.e[1] if isinstance(self.e, tuple) and self.e[0] == "neg" else self.e
-        return isinstance(n, int)
+        return isinstance(n, int) or n in ("true", "false")
 
     def within(self, low, high):
         return low <= self.low and self.high <= high
@@ -96,17 +97,22 @@ def number(n):
     return Value(n if n >= 0 else ("neg", -n), kind, n, n)
 
 
-def flat(e):
-    """The names and the numbers in an expression."""
-    if not isinstance(e, tuple):
-        return [e]
-    return [] if e[0] == "fraction" else [x for part in e[1:] for x in flat(part)]
+def boolean(n):
+    """TRUE or FALSE, which keeps its type."""
+    return Value("true" if n else "false", "bool", n, n)
 
 
 def wrapped(n, kind):
     """What a place of this type keeps of a number."""
     least, most = RANGE[kind]
     return (n - least) % (most - least + 1) + least
+
+
+def flat(e):
+    """The names and the numbers in an expression."""
+    if not isinstance(e, tuple):
+        return [e]
+    return [] if e[0] == "fraction" else [x for part in e[1:] for x in flat(part)]
 
 
 def cast(v, kind):
@@ -141,6 +147,21 @@ def calculate(op, a, b, sign):
             "shr": lambda: a >> min(b & 65535, 16),
         }[op]()
     return wrapped(n, "integer" if sign else "word")
+
+
+def step(op, kind, a, b):
+    """What a step between two LONG or FIXED numbers gives, to the last bit."""
+    scale = SCALES[kind]
+    if op == "*":
+        n = divided("/", a * b, scale)
+    elif op == "/":
+        n = divided(op, a * scale, b)
+    else:
+        n = {"+": a + b, "-": a - b}[op] if op != "mod" else divided(op, a, b)
+    text = str(decode(kind, n % 256 ** width(kind)))
+    size = text.lstrip("-")
+    e = int(size) if kind == "long" else ("fraction", size)
+    return ("neg", e) if text != size else e
 
 
 def bounds(op, a, b):
@@ -201,7 +222,7 @@ class Meaning:
     def known(self, name, kind, cells):
         """A name as the compiler keeps it."""
         size, constant = 0, None
-        if kind in ("array", "string", "decimal_array", *PAIRS):
+        if kind in ("array", "string", *PAIRS, *PLANES):
             size = cells[1]
         elif kind == "matrix":
             size = cells[1:]
@@ -221,17 +242,21 @@ class Meaning:
             v = self.value(x) if not self.wide(x) else None
             kind = v.kind if v else self.wide(x)
             constant = v.low if v and v.constant else x if not v else None
-        elif kind == "record":
+        elif kind in ("record", "records"):
             for key in [k for k in self.names if k.startswith(name + ".")]:
                 del self.names[key]
-            for field, type_ in size:
-                self.names[f"{name}.{field}"] = Name(type_)
+            if kind == "record":
+                fields = {field: Name(type_) for field, type_ in size}
+            else:
+                fields = {f: Name(type_ + "_plane", size[0]) for f, type_ in size[1:]}
+            self.names |= {f"{name}.{field}": found for field, found in fields.items()}
         elif kind in TABLES:
             size = len(size)
         elif isinstance(size, tuple):
             kind = "matrix"
         elif size is not None and kind != "string":
-            kind = "array" if kind == "byte" else kind + "_array"
+            ending = "_plane" if kind in WIDE else "_array"
+            kind = "array" if kind == "byte" else kind + ending
         self.names[name] = Name(kind, size or 0, constant)
 
     # Types
@@ -252,7 +277,8 @@ class Meaning:
             kind = self.result(e)
             return kind if kind in WIDE else None
         if op == "index":
-            return "decimal" if self.look(e[1]).kind == "decimal_array" else None
+            kind = self.element(self.look(e[1]).kind)
+            return kind if kind in WIDE else None
         if op in COMPARISONS or op == "not":
             return None
         return next(filter(None, map(self.wide, parts)), None)
@@ -290,7 +316,7 @@ class Meaning:
 
     @staticmethod
     def element(kind):
-        return {**PAIRS, **TABLES}.get(kind, "byte")
+        return ELEMENTS.get(kind, "byte")
 
     # Values
 
@@ -344,11 +370,11 @@ class Meaning:
         name = self.look(e)
         if isinstance(name.number, int) and name.kind != "bool":
             return self.part(name.number, sign and name.number >= 0)
-        kind = "page" if name.kind == "array" else name.kind
+        kind = "page" if name.kind in ("array", "records") else name.kind
         if kind not in RANGE:
             raise ValueError("aggregate requires field or index")
         if name.number is not None:
-            return Value(e, kind, name.number, name.number)
+            return boolean(name.number)
         return Value(e, kind, *self.counters.get(e, RANGE[kind]))
 
     def negative(self, x):
@@ -366,9 +392,11 @@ class Meaning:
         b = self.value(y, sign)
         if op in ("/", "mod") and b.constant and not b.low:
             raise ValueError("division by zero")
+        logic = a.kind == b.kind == "bool" and op in ("and", "or", "xor")
         if a.constant and b.constant:
-            return number(calculate(op, a.low, b.low, sign))
-        if a.kind == b.kind == "bool" and op in ("and", "or", "xor"):
+            n = calculate(op, a.low, b.low, sign)
+            return boolean(n) if logic else number(n)
+        if logic:
             return Value((op, a.e, b.e), "bool", 0, 1)
         low, high = bounds(op, a, b)
         if 0 <= low and high <= 255:
@@ -382,7 +410,7 @@ class Meaning:
         if kinds == {"sbyte"} and all(
             -128 <= n <= 127 for n in (low, high, a.low, a.high, b.low, b.high)
         ):
-            return Value((op, a.e, b.e), "sbyte", low, high)
+            return Value((op, cast(a, "sbyte"), cast(b, "sbyte")), "sbyte", low, high)
         if a.low >= 0 and b.low >= 0 and not kinds & set(SIGNED):
             if low >= 0 and (high <= 32767 or not sign) or not sign:
                 if low < 0 or high > 65535:
@@ -451,17 +479,15 @@ class Meaning:
             return Value((op, self.kept(x, kind), self.kept(y, kind)), "bool", 0, 1)
         a, b = self.value(x, sign), self.value(y, sign)
         if a.constant and b.constant:
-            truth = ORDER[op](a.low, b.low)
-            return Value("true" if truth else "false", "bool", truth, truth)
+            return boolean(int(ORDER[op](a.low, b.low)))
         if not sign and self.wraps_alike(op, x, b):
             return Value((op, self.low(x, sign), b.e), "bool", 0, 1)
         kinds = {v.kind for v in (a, b) if not v.constant}
         if not kinds & set(SIGNED) and a.low >= 0 and b.low >= 0:
             return Value((op, a.e, b.e), "bool", 0, 1)
         small = kinds == {"sbyte"} and a.within(-128, 127) and b.within(-128, 127)
-        if not small:
-            a, b = (v._replace(e=cast(v, "integer")) for v in (a, b))
-        return Value((op, a.e, b.e), "bool", 0, 1)
+        kind = "sbyte" if small else "integer"
+        return Value((op, cast(a, kind), cast(b, kind)), "bool", 0, 1)
 
     def wraps_alike(self, op, x, b):
         """Whether X - Y compares with B in a byte as in a word.
@@ -508,9 +534,6 @@ class Meaning:
 
     def into(self, e, kind):
         """An expression that goes to a place of this type."""
-        if kind in WIDE and not any(isinstance(x, str) for x in flat(e)):
-            # Numbers alone take the type of the place.
-            return e
         if kind in WIDE or self.wide(e):
             return self.kept(e, kind if kind in WIDE else None)
         if kind in ("byte", "page"):
@@ -541,7 +564,9 @@ class Meaning:
         if isinstance(e, int) or isinstance(e, tuple) and e[0] == "fraction":
             return e
         own = self.wide(e)
-        kind = own or kind
+        if not kind or any(isinstance(x, str) for x in flat(e)):
+            # Numbers alone take the type of the place.
+            kind = own or kind
         op, *parts = e if isinstance(e, tuple) else (None,)
         if not own and (not kind or op not in STEPS):
             v = self.value(e)
@@ -562,6 +587,10 @@ class Meaning:
             if all(factors):
                 return op, *factors
         parts = [self.kept(x, kind) for x in parts]
+        if kind in SCALES and op in ("+", "-", "*", "/", "mod"):
+            numbers = [self.amount(x, kind) for x in parts]
+            if None not in numbers:
+                return step(op, kind, *numbers)
         if kind in ("long", "fixed") and op in kernels.STEPS:
             if not self.shorter(op, kind, *parts):
                 return "call", kernels.routine(kind, op), *parts
@@ -580,7 +609,7 @@ class Meaning:
 
     def shorter(self, op, kind, a, b):
         """Whether there is a shorter way than the one for all numbers."""
-        numbers = [self.amount(x, kind) for x in (a, b)]
+        numbers = [n and abs(n) for n in (self.amount(x, kind) for x in (a, b))]
         if op == "mod":
             return numbers[1] == 0
         if op == "/":
@@ -589,18 +618,21 @@ class Meaning:
         return any(n.bit_count() < 2 or kind == "long" and n < 16 for n in few)
 
     def amount(self, e, kind):
-        """A number without its sign, as the bits of this kind."""
+        """A number in the units of this kind, or None for anything else."""
+        sign = 1
         while isinstance(e, tuple) and e[0] == "neg":
-            e = e[1]
+            e, sign = e[1], -sign
         if isinstance(e, str):
             e = self.look(e).number
         elif isinstance(e, tuple):
             e = e[1] if e[0] == "fraction" else None
         if e is None:
             return None
-        # Below 0 there is room for one number more.
-        below = encode(kind, -abs(e) if isinstance(e, int) else "-" + e.lstrip("-"))
-        return -below % 256 ** width(kind)
+        if sign < 0:
+            e = -e if isinstance(e, int) else e[1:] if e[0] == "-" else "-" + e
+        size = 256 ** width(kind)
+        n = encode(kind, e)
+        return n - size if n >= size // 2 else n
 
     def call(self, e):
         _, name, *args = e
@@ -663,7 +695,7 @@ class Meaning:
         pick = min if name == "min" else max
         low, high = pick(a.low, b.low), pick(a.high, b.high)
         if a.constant and b.constant:
-            return number(low)
+            return boolean(low) if a.kind == b.kind == "bool" else number(low)
         kinds = {v.kind for v in (a, b) if not v.constant}
         if kinds & set(SIGNED) or a.low < 0 or b.low < 0:
             small = a.within(-128, 127) and b.within(-128, 127)
@@ -736,7 +768,7 @@ class Meaning:
         """What matters about the order of an expression and its neighbours."""
         if isinstance(e, str):
             name = self.look(e)
-            fixed = name.number is not None or name.kind in (*TABLES, "array")
+            fixed = name.number is not None or name.kind in (*TABLES, "array", "records")
             return 0 if fixed or e in self.own and name.kind != "string" else READS
         if not isinstance(e, tuple) or e[0] == "fraction":
             return 0
@@ -762,8 +794,8 @@ class Meaning:
         The page of a PAGE variable is read behind the index.
         """
         _, name, *at = target
-        update = isinstance(x, tuple) and x[1:2] == (target,) and x[2:] and x[2]
-        update = isinstance(update, tuple) and update[0] == "own"
+        update = isinstance(x, tuple) and len(x) == 3 and x[1] == target
+        update = update and isinstance(x[2], tuple) and x[2][0] == "own"
         value = self.facts(x[2] if update else x)
         moves = self.look(name).kind == "page" and name not in self.own
         facts = [self.facts(i) for i in at]
@@ -839,11 +871,8 @@ class Meaning:
             if x == ("call", "_input_number") and kind in SIGNED:
                 x = "call", "_input_integer"
             return "set", target, self.into(x, kind)
-        kind = self.look(target[1]).kind
-        at = self.index(target)
-        if kind == "decimal_array":
-            return "set", at, self.kept(x, "decimal")
-        return "set", at, self.into(x, self.element(kind))
+        kind = self.element(self.look(target[1]).kind)
+        return "set", self.index(target), self.into(x, kind)
 
     def loop(self, name, first, way, last, body):
         kind = self.look(name).kind

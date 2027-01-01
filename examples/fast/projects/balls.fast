@@ -1,0 +1,33 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// Eight balls fall from different heights and lose a quarter of their speed on the ground. The
+// result is how often they touch it together in the first 20 seconds.
+record ball[8](height: fixed, speed: fixed, touches: byte)
+const step = 0.0625
+
+proc move(i: byte)
+    ball[i].speed -= 9.81 * step
+    ball[i].height += ball[i].speed * step
+    if ball[i].height < 0
+        ball[i].height = 0
+        ball[i].speed = -ball[i].speed * 0.75
+        ball[i].touches += 1
+    end
+end
+
+proc main(): word
+    for i = 0 to 7
+        ball[i].height = fixed(i * 50 + 10)
+        ball[i].speed = 0
+        ball[i].touches = 0
+    end
+    for tick = 1 to 320
+        for j = 0 to 7
+            move(j)
+        end
+    end
+    word touches = 0
+    for k = 0 to 7
+        touches += ball[k].touches
+    end
+    return touches
+end

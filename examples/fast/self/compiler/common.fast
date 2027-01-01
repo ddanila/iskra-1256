@@ -83,6 +83,8 @@ const t_shr = 43
 const t_plus = 44
 const t_minus = 45
 const t_qmul = 46
+// SETTLER makes calls of that, and writes this for 0 and the operator != behind it.
+const t_not_zero = 46
 const t_times = 47
 const t_divide = 48
 const t_mod = 49
@@ -164,12 +166,14 @@ const s_set_fraction = 24
 const s_large = 14
 const s_long = 33
 const s_fixed = 34
+// The elements of an array that are records
+const s_records = 35
 const s_decimal = 36
 // TYPES writes these for VALUES: the type of the next value, if it is
 // another one than before, a variable or an element that gets a value from RAM, and RETURN
 // with one.
 const s_kind = 55
-const s_keep = 57
+const s_keep = 52
 const s_place = 58
 const s_give = 26
 // The next fraction goes to G. A function follows its operand here too. What PRINT has next is
@@ -178,6 +182,9 @@ const s_second = 2
 const s_apply = 18
 const s_show = 3
 const s_write = 20
+// A field of an element, with its type, its place and the array. TYPER adds the place to the
+// index. TYPES does that for LONG, FIXED and DECIMAL, and makes elements of an array of them.
+const s_field = 57
 // A call of a procedure that gets its values in RAM, and in place of a type what brings
 // others there
 const s_call = 27
@@ -200,6 +207,10 @@ const s_last_done = 218
 // Five more stand for a line that ends with a value and the first token of the next one,
 // which BEGINS has. IF and T_SKIP never follow a value otherwise, so they need no line before.
 const s_first = 219
+// 0 and the operator != behind it. No variable has this number. TYPER writes the second one, as
+// it has given SLT another form. Behind SETTLER T_HELP has the same number.
+const s_not_zero = 215
+const s_unequal = 31
 // The word of a type, or one that stands for no token
 const t_slt = 31
 const t_page = 51
@@ -268,6 +279,9 @@ byte called[256]
 // pages from FIRSTS on.
 byte pool[3072]
 const rows = 128
+// WORDS leaves two tables for READER in the stack, where that has no rows of its own.
+const row_widths = 161
+const row_signs = 224
 // This page of them tells which variables are words, and a small limit of FOR has this kind.
 const p_widths = 9
 // From this one on they have a bit for each variable, which is 1 for a word: 32 bytes for the
@@ -351,7 +365,7 @@ byte to_at
 word zones
 // 1 if there is an OUTPUT
 byte printing
-// Which types the program has that need TYPES: a bit of S_LONG, S_FIXED and S_DECIMAL
+// Which types the program has that need TYPES: 1 for LONG, and 2 for FIXED or DECIMAL
 byte wide
 // Fractions have the first pages. This is the last of these, and the first byte in it that is
 // free.

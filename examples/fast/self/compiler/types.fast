@@ -54,6 +54,8 @@ byte functions = 0
 byte place = 0
 byte place_page = 0
 byte elements = 0
+// The index that was found
+byte which = 0
 // The last type that the next segment has been told
 byte said = 0
 // The place of a token further on, and what belongs to the last one as well
@@ -115,7 +117,10 @@ proc peek(): byte
             lp += 1
         end
     end
-    if token == s_last
+    if token == s_not_zero
+        token = t_digits
+        joint = t_not_equal
+    else if token == s_last
         token = t_argument
         joint = t_call
     else if token == s_done
@@ -133,6 +138,10 @@ end
 // Go to the token T.
 proc look_here()
     joint = t
+    if packed == t_not_equal
+        // Both parts of the token are still ahead.
+        joint = s_not_zero
+    end
     lp = from
     li = fi
 end
@@ -159,7 +168,7 @@ proc extent(token: byte): byte
     if token == t_wide_number or token == s_fraction
         return 2
     end
-    if token == s_fractions
+    if token == s_fractions or token == s_field
         return 3
     end
     if token == s_real or token == s_large
@@ -197,7 +206,7 @@ proc skip_bracket()
                     disturbs = 1
                 end
             end
-            if token == t_open or token == s_index or token == s_part or token == s_convert or token == s_fractions
+            if token == t_open or token == s_index or token == s_part or token == s_convert or token == s_fractions or token == s_field
                 depth += 1
             else if token == t_call or token == s_index_end or token == s_part_end or token == s_convert_end
                 depth -= 1
@@ -268,13 +277,16 @@ proc look(): byte
             n = 0
         else if token == s_fraction or token == s_fractions or token == s_function
             return k_fraction
-        else if token == t_open or token == s_index or token == s_part or token == s_convert
+        else if token == t_open or token == s_index or token == s_part or token == s_convert or token == s_field
             name = lp[li]
             pass_over(1)
             kind = k_plain
             if token != t_open
-                if token == s_convert
+                if token == s_convert or token == s_field
                     kind = type_of(name)
+                    if token == s_field
+                        pass_over(2)
+                    end
                 else if token == s_index and name >= t_arrays
                     kind = types[name]
                 end
@@ -461,6 +473,35 @@ proc begin_name(wrap: byte)
     to_ram(name, 1)
 end
 
+// Does the index that follows consist of a number? It has to be below MANY. WHICH gets it.
+proc known_index(many: byte): byte
+    look_here()
+    byte token = peek()
+    which = 0
+    if token == t_signed
+        which = 255
+        token = peek()
+    end
+    if token == t_number
+        which = which or lp[li]
+        pass_over(1)
+    else if token == t_wide_number
+        which = 255
+        pass_over(2)
+    else if token >= t_digits and token < t_variables
+        which = which or token - t_digits
+    else
+        return 0
+    end
+    if peek() != s_index_end
+        return 0
+    end
+    if which >= many
+        fail(7)
+    end
+    return 1
+end
+
 // The next token is a fraction of an array. If its place is known, it is like any other one,
 // and T is what follows.
 proc known_place(): byte
@@ -471,23 +512,11 @@ proc known_place(): byte
     next()
     elements = t
     next()
-    look_here()
-    byte token = peek()
-    byte n = token - t_digits
-    if token == t_number
-        n = lp[li]
-        pass_over(1)
-    else if token < t_digits or token >= t_variables
+    if known_index(elements) == 0
         return 0
     end
-    if peek() != s_index_end
-        return 0
-    end
-    if n >= elements
-        fail(7)
-    end
-    place += n * 5
-    if token == t_number
+    place += which * 5
+    if t == t_number
         next()
     end
     next()
@@ -617,7 +646,7 @@ proc operand()
         if own == 255
             own = k_plain
         end
-    else if op == s_convert
+    else if op == s_convert or op == s_field
         own = type_of(after)
     else if op == s_index and after >= t_arrays
         own = types[after]
@@ -674,7 +703,21 @@ proc operand()
     if op >= t_variables and op < t_arrays
         op = numbers[op]
     end
-    out(op)
+    byte place_ = 0
+    if op == s_field
+        op = s_index
+        if own == k_plain
+            out(s_field)
+            copy(2)
+        else
+            next()
+            place_ = t
+            next()
+            out(op)
+        end
+    else
+        out(op)
+    end
     if op == s_index or op == s_part
         byte name = t
         next()
@@ -685,10 +728,12 @@ proc operand()
             name = numbers[name]
         end
         out(name)
-        if own == k_decimal
+        if own != k_plain and op == s_index
             out(sizes[name])
+            known_index(sizes[name])
         end
         push_bracket(op, wrap, k_plain, own)
+        stack[cn - 1 + row_count] = place_
         return
     end
     if op == s_length
@@ -817,6 +862,14 @@ proc end_name()
     complete_(stack[cn + row_new], stack[cn + row_wrap])
 end
 
+// A field begins so many bytes behind the first one of its record.
+proc add_place(n: byte)
+    if n != 0
+        byte_number(n)
+        out(t_plus)
+    end
+end
+
 // The end of an index, of a part or of a conversion
 proc end_bracket()
     byte op = t
@@ -826,6 +879,9 @@ proc end_bracket()
     pop_bracket()
     byte new = stack[cn + row_new]
     byte ending = stack[cn + row_name]
+    if ending == s_index
+        add_place(stack[cn + row_count])
+    end
     if op != s_convert_end or ending != 0
         out(op)
     end
@@ -1032,7 +1088,13 @@ proc set_element()
         return
     end
     byte name = from[fi]
-    if t != s_index or name < t_arrays or types[name] != k_decimal
+    byte kind = k_plain
+    if t == s_field
+        kind = type_of(name)
+    else if t == s_index and name >= t_arrays
+        kind = types[name]
+    end
+    if kind == k_plain
         out(t_store)
         go(k_plain)
         copy(1)
@@ -1042,13 +1104,24 @@ proc set_element()
         go(k_plain)
         return
     end
+    byte place_ = 0
+    if t == s_field
+        next()
+        next()
+        place_ = t
+    end
     next()
+    name = t
     next()
-    out2(s_place, k_decimal)
+    out2(s_place, kind)
     out2(name, sizes[name])
     out(operator_behind())
-    go_place()
-    go_with(sign(), k_decimal)
+    known_index(sizes[name])
+    go(k_plain)
+    add_place(place_)
+    copy(1)
+    next()
+    go_with(sign(), kind)
 end
 
 proc declare(kind: byte)
@@ -1056,7 +1129,7 @@ proc declare(kind: byte)
     numbers[variable_] = number_
     variable_ += 1
     number_ += words_of(kind)
-    if number_ > v_library or number_ < t_variables
+    if number_ > s_not_zero or number_ < t_variables
         fail(13)
     end
 end
@@ -1183,20 +1256,26 @@ end
 
 proc array()
     next()
-    types[arrays] = type_of(t)
+    byte kind = type_of(t)
+    byte many = from[fi]
+    types[arrays] = kind
+    sizes[arrays] = many
     out(t_array)
-    if t == s_decimal
+    if kind != k_plain
+        // They fill a page, and so does the 0 that they may begin with.
         next()
-        if t == 0 or t > 32 or from[fi] != 0
+        next()
+        if many == 0 or many > 64 shr (kind == k_decimal) or t != 0
             fail(3)
         end
-        sizes[arrays] = t
-        next()
         next()
         out2(t_byte, 0)
         out(1)
+        if t == t_digits
+            copy(1)
+        end
         if t != t_line
-            fail(1)
+            fail(3)
         end
     else
         copy(3)
@@ -1369,7 +1448,7 @@ proc main()
     first_own = all_own
     if wide != 0
         // Fractions would need the same numbers, and a number with a point is no LONG.
-        if fractional == 3 or fractional == 1 and (wide and 6) == 0
+        if fractional == 3 or fractional == 1 and (wide and 2) == 0
             fail(x_types)
         end
         fractional = 2

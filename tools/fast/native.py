@@ -16,9 +16,10 @@ from .syntax import logical_lines, small, uncommented
 KINDS = {"bool": "byte", "page": "byte", "sbyte": "integer"}
 KINDS |= {kind: kind for kind in ("byte", "word", "integer", "fraction")}
 DECLARED = re.compile(
-    r"(byte|word|integer|bool|page|sbyte|fraction|string|long|fixed|decimal|record) "
+    r"(byte|word|integer|bool|page|sbyte|fraction|string|long|fixed|decimal) "
     r"(\w+)(\[[^\]]+\])?"
 )
+RECORD = re.compile(r"record (\w+) ?(\[[^\]]+\])? ?\((.+)\)")
 PROCEDURE = re.compile(r"(?:export )?proc (\w+) ?(?:\((.*)\))?(?: ?: ?(\w+))?")
 OPENS = ("if", "for", "while", "repeat", "proc")
 
@@ -50,6 +51,11 @@ class Lines(Parser):
                     name, _, kind = map(str.strip, part.partition(":"))
                     if name:
                         self.know(name, kind or "word")
+            elif m := RECORD.match(row):
+                self.know(m[1], "record", m[2])
+                for part in m[3].split(","):
+                    field, _, kind = map(str.strip, part.partition(":"))
+                    self.know(f"{m[1]}.{field}", kind, m[2])
             elif m := DECLARED.match(row):
                 self.know(m[2], m[1], m[3])
             elif m := re.match(r"for (\w+) ?=", row):
@@ -68,7 +74,7 @@ class Lines(Parser):
                 self.leave_procedure()
         self.lines = []
         numbers = {"fixed", "decimal"} & {
-            word for _, row in self.rows for word in row.split(" ")
+            word for _, row in self.rows for word in re.findall(r"\w+", row)
         }
         # In a program with other numbers with a point these have their own meaning.
         self.points = not numbers
@@ -128,7 +134,7 @@ class Lines(Parser):
             elif symbol := self.scope.get(t) or self.names.get(t):
                 if symbol.kind.startswith("fraction"):
                     return True
-            elif self.constants.get(t, "?")[0] == "real":
+            elif self.points and self.constants.get(t, "?")[0] == "real":
                 return True
         return False
 
@@ -177,11 +183,25 @@ class Lines(Parser):
             require(s in self.results, f"no procedure {s}")
             return "call", s, self.results[s], *self.arguments()
         symbol = self.scope.get(s) or self.names.get(s)
+        if symbol and symbol.kind in ("record", "records"):
+            return self.field(s)
         if symbol in self.pages and self.accept("["):
             index = self.expression()
             self.take("]")
             return "item", symbol, index
         return super().reference(s)
+
+    def field(self, s):
+        """A field of a record, or of one in an array."""
+        at = []
+        if self.accept("["):
+            at = [self.expression()]
+            self.take("]")
+        self.take(".")
+        name = f"{s}.{self.take()}"
+        symbol = self.scope.get(name) or self.names.get(name)
+        require(symbol, f"undeclared {name}")
+        return "item" if at else "name", symbol, *at
 
     def arguments(self):
         self.take("(")
@@ -243,6 +263,9 @@ class Mixed(Native):
     def text(self, e):
         if e[0] == "call":
             return f"{e[1]}({', '.join(map(self.text, e[3:]))})"
+        if e[0] == "item" and "." in e[1].name:
+            name, field = e[1].name.split(".")
+            return f"{name}[{self.text(e[2])}].{field}"
         return super().text(e)
 
     def do_declare(self, symbol, e, depth):

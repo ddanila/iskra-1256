@@ -1,7 +1,7 @@
 """Signed scalars, exact fixed-point literals and conversions for native FAST."""
 
 import re
-from .backend import PAIRS, TABLES, width, literal, extend
+from .backend import ELEMENTS, width, literal, extend
 
 SIGNED = ("sbyte", "integer", "long", "fixed")
 CASTS = SIGNED + ("byte", "word")
@@ -104,13 +104,16 @@ class Numeric:
             if name in ("min", "max") and len(e) == 4:
                 if "decimal" in map(self.hint, e[2:]):
                     return "decimal"
-                return self.numeric_type(e[2:]) or self.hint(e[2])
+                if signed := self.numeric_type(e[2:]):
+                    return signed
+                a, b = map(self.hint, e[2:])
+                return b if a == "bool" or width(b) > width(a) else a
             if name in BUILTINS and len(e) > 2:
                 return self.hint(e[2])
             return "byte"
         if op == "index":
             t = self.lookup(e[1])[0]
-            return {"decimal_array": "decimal", **PAIRS, **TABLES}.get(t, "byte")
+            return ELEMENTS.get(t, "byte")
         if op in ("=", "<>", "<", ">", "<=", ">=", "not"):
             return "bool"
         # Comparisons are numbers for everything but AND, OR and XOR.
