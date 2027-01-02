@@ -1,35 +1,34 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 // Enter digits, an operator, more digits and RUN. SQR computes a word root.
 import "lib/format.fast"
-extern proc clear()
-extern proc put(code: byte)
-extern proc read_key(): byte
+const clear = 3
 
 proc main(): decimal
     decimal a = 0
     decimal b = 0
     byte op = 12
+    byte pressed
     repeat
-        clear()
+        put clear
         print_decimal(b)
-        byte key = read_key()
-        if key < 10
-            b = b * 10 + decimal(key)
+        key pressed
+        if pressed < 10
+            b = b * 10 + decimal(pressed)
         end
-        if key >= 11 and key <= 14
+        if pressed >= 11 and pressed <= 14
             a = b
             b = 0
-            op = key
+            op = pressed
         end
-        if key == 171
+        if pressed == 171
             b = decimal(isqrt(word(b)))
         end
-        if key == 77
+        if pressed == 77
             a = 0
             b = 0
             op = 12
         end
-    until key == 76
+    until pressed == 76
     decimal result = a + b
     if op == 11
         result = a - b
@@ -40,7 +39,7 @@ proc main(): decimal
     if op == 14
         result = a * b
     end
-    clear()
+    put clear
     print_decimal(result)
     return result
 end

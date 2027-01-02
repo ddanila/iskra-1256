@@ -1,11 +1,15 @@
 """Static data, multi-file linking and the calculator's real I/O."""
 
+from functools import cache
 from pathlib import Path
 import unittest
 from tools.fast.compiler import Compiler
 from tools.fast.projects import build, read_files
 from tools.fast.runtime import run, execute, read
 from tools.fast.numeric import decode
+from tools.fast import selfhost
+from tools.interactive.machines import built_on_iskra
+from tools.interactive.observer import run as observe
 
 
 class Applications(unittest.TestCase):
@@ -30,17 +34,26 @@ end"""
             with self.assertRaisesRegex(ValueError, "range error"):
                 run(c, [6])
 
+    @staticmethod
+    @cache
+    def card(name):
+        """A program that the compiler on the Iskra has compiled"""
+        files = read_files([Path("examples/fast/projects") / name])
+        return built_on_iskra([*selfhost.in_order(name, files).values()])
+
+    def on_the_iskra(self, name, keys):
+        _, _, events = observe(self.card(name), bytes(4096), bytes(keys))
+        return bytes(c for c, _ in events["D"])
+
+    def test_move(self):
+        shown = self.on_the_iskra("move.fast", [1, 1, 0])
+        self.assertEqual(shown, b"".join(b"\x03\x01\n\n" + b"\t" * i + b"X" for i in range(3)))
+
     def test_calculator(self):
         root = Path("examples/fast")
         spec = dict(
             entry="calculator.fast",
-            files=read_files(
-                [
-                    root / "projects/calculator.fast",
-                    root / "lib/keyboard.asm",
-                    root / "lib/display.asm",
-                ]
-            ),
+            files=read_files([root / "projects/calculator.fast"]),
         )
         image = build(spec)
         debug = image["debug"]
@@ -64,6 +77,8 @@ end"""
                 decode("decimal", read(ram, debug["frames"]["main"]["result"])),
                 str(want),
             )
+            shown = self.on_the_iskra("calculator.fast", [*keys, 76])
+            self.assertEqual(shown[-16:], f"{want:016}".encode())
         spec["files"]["lib/format.fast"] = 'import "format.fast"'
         with self.assertRaisesRegex(ValueError, "circular"):
             build(spec)

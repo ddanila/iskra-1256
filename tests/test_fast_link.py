@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tools.fast.export import compiler_files, lessons
 from tools.fast.runtime import execute, read
-from tools.fast.projects import build
+from tools.fast.projects import build, read_files
 from tools.circuit_library import window
 
 
@@ -179,12 +179,8 @@ end"""
             build(dict(entry="main.fast", files=files))
 
     def test_memory_and_video(self):
-        libs = {
-            k: v
-            for s in lessons()
-            for k, v in s["files"].items()
-            if k in ("memory.asm", "display.asm", "math.asm")
-        }
+        names = "memory.asm", "display.asm", "math.asm"
+        libs = read_files([Path("examples/fast/lib") / name for name in names])
         src = """byte src[256]
 byte dest[256]
 extern proc copy_page(a: page,b: page)

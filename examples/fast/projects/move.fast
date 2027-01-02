@@ -1,17 +1,15 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// Select a keyboard contact and Send key to move right.
-extern proc clear()
-extern proc cursor(x: byte, y: byte)
-extern proc put(code: byte)
-extern proc read_key(): byte
+// Select a keyboard contact and Send key to move right. Contact 0 ends the program.
+const clear = 3
 
 proc main()
     byte x = 0
+    byte pressed
     repeat
-        clear()
-        cursor(x, 2)
-        put(88)
-        byte key = read_key()
+        put clear
+        at 2, x
+        put "X"
+        key pressed
         x = (x + 1) and 31
-    until key == 0
+    until pressed == 0
 end
