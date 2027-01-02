@@ -257,6 +257,17 @@ proc paint_far()
     end
 end
 
+// Draw one of the large pictures, whose rows begin at N, and go on to the next page.
+proc paint_large(rows: table, n: byte)
+    for k = 32 to 255
+        if (k and 8) == 0
+            show(k, rows[n])
+            n += 1
+        end
+    end
+    picture += 1
+end
+
 proc paint()
     mirror = 15
     for a = 0 to 255
@@ -267,24 +278,11 @@ proc paint()
         end
     end
     picture = looks
-    for i = 0 to 4
-        byte n = (i and 1) * 112
-        for k = 32 to 255
-            if (k and 8) == 0
-                byte code
-                if i < 2
-                    code = weak[n]
-                else if i < 4
-                    code = strong_[n]
-                else
-                    code = boss[n]
-                end
-                show(k, code)
-                n += 1
-            end
-        end
-        picture += 1
-    end
+    paint_large(weak, 0)
+    paint_large(weak, 112)
+    paint_large(strong_, 0)
+    paint_large(strong_, 112)
+    paint_large(boss, 0)
     byte m = 0
     for kind = 0 to 6
         // Things lie on the floor, and a lamp hangs from the ceiling.

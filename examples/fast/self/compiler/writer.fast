@@ -1158,12 +1158,12 @@ proc end_call(returns: byte)
         i -= 1
     until nest[i] == k_call
     // These arguments have waited.
-    byte j = i
+    byte j = i + 1
     byte kind = k_number
-    while byte(j + 1) != top
-        j += 1
+    while j != top
         kind = nest[j]
         give(i, j, is_wide(j), byte(j + 1) != top)
+        j += 1
     end
     top = i
     i = nest[top + lower]
@@ -1258,7 +1258,11 @@ proc expression()
         next()
         byte name = t
         if op >= t_arrays
-            push(k_number, proc_high[op], 0)
+            // The page of an array, or the number of a table
+            if op < t_tables
+                op = proc_high[op]
+            end
+            push(k_number, op, 0)
         else if op >= t_variables
             push_variable(op, 0)
         else if op >= t_digits

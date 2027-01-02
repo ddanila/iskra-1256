@@ -603,6 +603,12 @@ proc poke_(place_: word, value: byte)
     p[byte(place_)] = value
 end
 
+// A number from the table that a parameter stands for. CALLS puts a line in front of this one for
+// each table that goes to a procedure.
+proc lookup(table_: byte, i: byte): byte
+    return i
+end
+
 // The next character of a part, or a space behind it
 proc next_letter(): byte
     if rest == 0

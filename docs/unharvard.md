@@ -211,7 +211,7 @@ An error stops the compiler and shows `?`, a code and the line of the source. Th
 | 18 | The program is too long for the card |
 | 19 | A procedure with a result ends without `return`, or `return` has no value |
 | 20 | Too few or too many arguments |
-| 21 | More than 16 calls inside each other, which is all the processor remembers |
+| 21 | More than 16 calls inside each other, which is all the processor remembers. Reading a table is one too |
 | 22 | The new name is a word of the language |
 | 23 | Types that do not go together, as in `decimal d = a` with a `byte a` |
 
@@ -243,9 +243,12 @@ machine code. Each shows the same screens as the program that was typed.
   `decimal data[32]`. A program has either these types or fractions.
 * A `string` with `append`, `length` and `clear_string`. `text[0]` is one of its characters.
 * Procedures take and return any of these types, but return no page. A parameter without a
-  type is a word. One that gives a result, or takes a `long`, `fixed` or `decimal`, has to
+  type is a word. One that gives a result, or takes a table, a `long`, `fixed` or `decimal`, has to
   stand before its calls. One that gives none
   may come later, and then its parameters are words. `main` comes last and has no parameters.
+* A [table as a parameter](fast.md#native-programs), as in `proc draw(rows: table, n: byte)`. A
+  procedure that takes one has no parameter of four or eight bytes, and only single elements of it
+  can be read.
 * `print`, `write`, `put`, `at`, `input`, `key`, `poll` and `wait` do
   [what they do in FAST Interactive](interactive.md), and so does `random(n)`.
   `put data[first : count]` shows a part of an array or a table, `input data[first : count]`
@@ -292,7 +295,9 @@ becomes `a != b`. `and` and `or` in a condition only jump.
 
 The library cannot read a table, which stands in the code of the program. So a part of a
 table goes through a short procedure that the compiler adds to the program. It hands over one
-element after another.
+element after another. A table that goes to a procedure is a number there. Reading it calls
+`lookup` in the library, for which [`calls`](../examples/fast/self/compiler/calls.fast) writes a
+comparison for each table that some call names. So the last of ten takes longer than the first.
 
 A sign needs a procedure only for `/`, `mod` and `shr`. Sums, products, bits and `shl` are
 the same with and without one. A comparison first moves both sides up by half their range,
@@ -311,8 +316,9 @@ which keeps their order.
 | `a shr 3` as `integer` | 0.3 ms | 238 bytes |
 
 Indent with spaces if you want to. Names have up to 15 letters, digits and `_`, and capital
-letters count as small ones. The global variables and those of one procedure may be 149
-together, where a word counts twice. A segment has room for 151 procedures, 12 arrays and 19
+letters count as small ones. The global variables and those of one procedure may be 148
+together, where a word counts twice, and so does the limit of a `for` if it is no number. A
+segment has room for 151 procedures, 12 arrays and 19
 tables, and a program for 83 fractions outside arrays. A name takes its length and 5 bytes
 more at the end of RAM. Blocks may be 16 deep, where a `for` counts twice and each `else if`
 once more. With 8 KiB of data RAM the source may have about 420 short statements like `a +=
@@ -482,9 +488,9 @@ A zero byte ends the source on tape, and more zeros fill the zone.
 
 While the source is read, tokens fill RAM from one end and names from the other. An argument,
 the end of its call and the end of the line often follow each other, and most lines begin
-with one of five tokens. So such neighbours share a byte until the next segment, and 1 shares one
-with the `+` or `-` behind it. When the
-compiler reads itself in 64 KiB, there is room for about 60 more short statements. If its
+with one of five tokens. So such neighbours share a byte until the next segment. So do 1 with the
+`+` or `-` behind it, and 0 with `==` or `!=`. When the
+compiler reads itself in 64 KiB, there is room for about ten more short statements. If its
 source grows beyond that, it takes [two rounds](#a-program-that-needs-more-ram) and about
 twice as long. Its own tables for the library are packed in the same way.
 
@@ -515,13 +521,13 @@ first number to the index, so `calls` and `writer` see elements of ordinary arra
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 363.2 KB |
-| Segments by the Python compiler | 1,543, 7,304, 7,009, 6,607, 7,109, 3,174, 6,713, 5,127, 4,481, 4,379 and 7,205 bytes |
-| Segments by the Iskra | 2,072, 7,857, 7,664, 7,344, 7,825, 3,717, 7,767, 5,968, 5,023, 4,894 and 7,877 bytes |
+| Source | 366.3 KB |
+| Segments by the Python compiler | 1,543, 7,313, 7,087, 6,607, 7,233, 3,185, 6,692, 5,287, 4,480, 4,392 and 7,207 bytes |
+| Segments by the Iskra | 2,072, 7,882, 7,730, 7,344, 7,853, 3,717, 7,767, 6,162, 5,023, 4,894 and 7,877 bytes |
 | Data RAM written | 65,087 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 312 s of processor time |
-| Zones read and recorded | 1,941 and 282 |
+| From power-on to `OK` | 317 s of processor time |
+| Zones read and recorded | 1,953 and 284 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

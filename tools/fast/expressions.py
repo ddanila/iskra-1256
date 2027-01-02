@@ -244,7 +244,11 @@ class Expressions:
         op = e[0]
         if op == "call":
             return finish(*self.call(e, direct_result=self.hides and dest is not None))
+        if op == "choice":
+            return finish("choice", self.choice(e[1]))
         if op == "index":
+            if self.lookup(e[1])[0] == "choice":
+                return finish("byte", self.chosen_read(e))
             if len(e) != 3 and self.lookup(e[1])[0] != "matrix":
                 raise ValueError("incorrect number of indices")
             if kind := TABLES.get(self.lookup(e[1])[0]):

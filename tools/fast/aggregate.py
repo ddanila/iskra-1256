@@ -1,14 +1,16 @@
 """Static aggregate storage and bounded element operations."""
 
 from math import prod
-from .backend import ELEMENTS, TABLES, cell, extend, literal, width
+from .backend import ELEMENTS, SHORT, TABLES, cell, extend, literal, width
 from .syntax import walk
 
 
-# A byte indexes a table of up to SHORT values. A longer one takes a word and
-# lies on several ROM pages. The routine that finds the page works up to LONG.
-SHORT, CHUNK, LONG = 224, 248, 31 * 256
+# A table with more than SHORT values lies on several ROM pages. The routine that finds the
+# page works up to LONG.
+CHUNK, LONG = 248, 31 * 256
 BLOCK = 64
+# The list of those that go to procedures has to fit a page.
+MOST = 60
 
 
 class Aggregates:
@@ -139,6 +141,23 @@ class Aggregates:
         self.table_calls = True
         return d
 
+    def choice(self, name):
+        """The number of a table that goes to a procedure."""
+        if name not in self.choices:
+            self.choices.append(name)
+            self.tables.setdefault(("", name), (self.label(), self.lookup(name)[1]))
+        return (self.choices.index(name),)
+
+    def chosen_read(self, e):
+        """Read the table that a parameter stands for."""
+        d = self.scratch()
+        idx = self.bounded(e[2], 256)
+        self.emit(*self.load(idx[0]), "ST A7")
+        number = self.lookup(e[1])[1][0]
+        self.emit("ADD " + number, "CALL choose", "ST " + d[0])
+        self.table_calls = True
+        return d
+
     def element(self, e, src=None, dest=None):
         """Read or write an element with a type of its own."""
         name, (page, n, *first) = self.lookup(e[1])
@@ -193,12 +212,17 @@ class Aggregates:
     def table_routines(self):
         called = {op[5:] for g in self.groups for op in g.ops if op[:5] == "CALL "}
         first = len(self.groups)
+        ways = {}
+        if "choose" in called:
+            ways = {self.tables["", name][0]: self.label() for name in self.choices}
+            self.choose(ways.values())
         for name, values in self.tables.values():
             if name in called and len(values) > SHORT:
                 self.long_table(name, values)
-            elif name in called:
+            elif name in called or name in ways:
                 data = self.label()
                 self.emit(
+                    *([ways[name] + ":", "ADD A7"] if name in ways else []),
                     name + ":",
                     f"ADDI lo({data})",
                     "TABLE",
@@ -209,6 +233,25 @@ class Aggregates:
                 self.decisions.append("shared table")
         for g in self.groups[first:]:
             g.loose = True
+
+    def choose(self, ways):
+        """Go to the table whose number is in ACC, each in two steps.
+
+        DISPATCH clears ACC and reaches one page only. So its list has places next to it, and
+        from there another one goes on to any page. The index waits in A7.
+        """
+        if len(ways) > MOST:
+            raise ValueError(f"more than {MOST} tables go to procedures")
+        steps = [self.label() for _ in ways]
+        page = steps[0] if steps else "choose"
+        self.emit(
+            *("choose:", f"DISPATCH page({page})", *(f".byte lo({x})" for x in steps)),
+            *(
+                op
+                for step, way in zip(steps, ways)
+                for op in (step + ":", f"DISPATCH page({way})", f".byte lo({way})")
+            ),
+        )
 
     def long_table(self, name, values):
         """Find the page of a value and its place there, then read it.

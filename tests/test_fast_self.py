@@ -2285,6 +2285,112 @@ end
             with self.subTest(op):
                 self.assertLess(size(f"a = a {op} b\n"), size("") + 20)
 
+    TABLES_AS_PARAMETERS = """table a = 5, 6, 7
+byte n = 1
+byte got[8]
+integer s = -3
+proc pick(t: table, i: byte): byte
+return t[i]
+end
+segment
+table b = 20, 30, 40
+proc main()
+got[0] = pick(a, n) + pick(b, n)
+restart
+end
+segment
+table c = 1, 2, 3
+table d = "XYZ"
+proc first(t: table): byte
+if t[0] == 5 and (t[1] == 6 or t[2] == 0)
+return t[n] shl 1
+end
+return t[t[0] and 1]
+end
+proc total(x: word, t: table, y: word, last: byte): word
+if last == 1
+t = d
+end
+for i = 0 to last
+x += pick(t, i) * 2 + t[y shr 8]
+end
+return x
+end
+proc main(): byte
+word sum = total(1000, a, 258, 2) + total(7000, c, 2, 1)
+sum += first(a) + first(c) * s
+return byte(sum) xor byte(sum / 256) xor got[0]
+end
+"""
+
+    def test_tables_as_parameters(self):
+        """A procedure reads the table that it gets, in each segment, and hands it on."""
+        text = self.TABLES_AS_PARAMETERS
+        self.assertEqual(selfhost.compile_and_run(text)["result"], on_host(text))
+        head = "table a = 1, 2\ntable s: sbyte = 1, 2\nbyte b[4]\n%s"
+        head += "proc pick(t: table): byte\n%s\nend\n"
+        head += START + "return pick(%s)\nend\n"
+        late = "proc early()\n%s\nend\n"
+        for before, body, given, error in (
+            ("", "return t[0]", "b", 7),
+            ("", "return t[0]", "s", 7),
+            ("", "return t[0]", "3", 7),
+            ("", "return t", "a", 7),
+            ("", "return -t", "a", 7),
+            ("", "return t == 1", "a", 7),
+            ("", "t = 1\nreturn 1", "a", 7),
+            ("", "t[0] = 1\nreturn 1", "a", 7),
+            ("", "key t\nreturn 1", "a", 7),
+            ("", "put t[0 : 2]\nreturn 1", "a", 7),
+            ("", "for t = 1 to 2\nend\nreturn 1", "a", 12),
+            ("", "return table(1)", "a", 1),
+            ("proc f(t: table, x: long)\nend\n", "return t[0]", "a", 23),
+            (late % "pick(a)", "return t[0]", "a", 7),
+            (late % "pick(1)", "return t[0]", "a", 7),
+            ("record r(t: table)\n", "return t[0]", "a", 1),
+            ("record r[2](t: table)\n", "return t[0]", "a", 1),
+            ("proc f(): table\nreturn a\nend\n", "return t[0]", "a", 1),
+        ):
+            with self.subTest(before=before, body=body, given=given):
+                with self.assertRaises(selfhost.Error) as caught:
+                    selfhost.compile_and_run(head % (before, body, given))
+                self.assertEqual(caught.exception.code, error)
+
+    def test_deepest_calls(self):
+        """Reading a table is a call as well. The processor remembers 16."""
+        for value, most in ("1", 16), ("a[1]", 15), ("t[1]", 14):
+            for more in 0, 1:
+                text = f"table a = 5, 6\nproc p0(t: table): byte\nreturn {value}\nend\n"
+                for i in range(1, most + more):
+                    text += f"proc p{i}(t: table): byte\nreturn p{i - 1}(t) + 1\nend\n"
+                text += f"{START}return p{most + more - 1}(a)\nend\n"
+                with self.subTest(value=value, more=more):
+                    if more:
+                        with self.assertRaises(selfhost.Error) as caught:
+                            selfhost.compile_and_run(text)
+                        self.assertEqual(caught.exception.code, 21)
+                    else:
+                        want = most - 1 + (1 if value == "1" else 6)
+                        got = selfhost.compile_and_run(text)["result"]
+                        self.assertEqual(got, want)
+
+    def test_hidden_variables(self):
+        """The limit of a loop waits in two cells if it is no number. They count as
+        well, and the counter takes two, since it can exceed a byte."""
+        for n, more in (135, 0), (136, 1):
+            text = "".join(f"byte v{i} = {i % 7}\n" for i in range(n))
+            text += f"{START}byte sum = 0\n"
+            text += "for i = 1 to v3 + 1\nsum += i\nend\n" * 5
+            text += f"return sum + v{n - 1}\nend\n"
+            with self.subTest(n):
+                if not more:
+                    got = selfhost.compile_and_run(text)["result"]
+                    self.assertEqual(got, 50 + (n - 1) % 7)
+                else:
+                    with self.assertRaises(selfhost.Error) as caught:
+                        selfhost.compile_and_run(text)
+                    self.assertEqual(caught.exception.code, 13)
+
     def test_selected_page(self):
         """An array is selected once, and again after anything that selects another page."""
         head = "byte one[16] = 1\nbyte two[16] = 2\nbyte wide[512]\n"
@@ -2545,9 +2651,9 @@ end
             (SEGMENTS.replace("restart\nend\n", "restart\n"), 5, 14, True),
             ("table a = 1" + 224 * ", 1" + "\n" + whole, 4, 1, False),
         ]
-        # Three numbers below those of the library stand for a small number and the operator
-        # behind it: 0 and !=, 1 and +, 1 and -.
-        many = selfhost.SHARED - selfhost.VARIABLES - 2
+        # Four numbers below those of the library stand for a small number and the operator
+        # behind it: 0 and ==, 0 and !=, 1 and +, 1 and -.
+        many = selfhost.SHARED - selfhost.VARIABLES - 3
         names = "".join(f"byte a{i} = {i}\n" for i in range(many))
         cases.append((names + whole, 13, many, False))
         # The processor remembers 16 calls, wherever the procedures stand.

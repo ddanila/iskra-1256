@@ -392,6 +392,12 @@ decimal checks the range.
   with few reads and values is copied beside each read, which saves the call.
   A table of more than 224 values, up to 7936, takes a word as its index and
   spreads over several ROM pages. A read then costs about 0.1 ms.
+* One procedure can read several tables: `proc draw(rows: table, n: byte)` is called as
+  `draw(weak, 0)`, and `rows[i]` reads the table that it got. `rows` can go on to another
+  procedure and take another table, as in `rows = boss`. It has to be a table of bytes with up to
+  224 values. An index that is too large reads something else, as with a page. A read takes the same
+  time however many tables there are, because [`DISPATCH`](../tools/fast/aggregate.py) jumps
+  to the right one.
 * Text in quotes stands for its characters, as in `table hello = "ИСКРА",0`.
   The display has capital letters only. Latin and Cyrillic letters of the
   same shape have codes of their own.
@@ -401,12 +407,11 @@ to the importing file. Declare each imported procedure with `export proc`.
 An imported file may declare variables and tables before its procedures. All
 files share one namespace. Keep `main` in the entry.
 [This example](../examples/fast/projects/imports.fast) shows a number of 16 digits, and [the
-compiler on the Iskra](unharvard.md#files-that-a-program-imports) takes it too. The
-[calculator](../examples/fast/projects/calculator.fast) combines
-a FAST formatter with assembly keyboard and display routines.
+compiler on the Iskra](unharvard.md#files-that-a-program-imports) takes it too. So
+it does the [calculator](../examples/fast/projects/calculator.fast), which uses the same file.
 
 ```sh
-python3 -m tools.fast run examples/fast/projects/calculator.fast --asm examples/fast/lib/display.asm --asm examples/fast/lib/keyboard.asm --key 7 --key 14 --key 9 --key 76
+python3 -m tools.fast run examples/fast/projects/calculator.fast --key 7 --key 14 --key 9 --key 76
 ```
 
 These contacts enter 7 × 9 and RUN. The display ends in 63. CLEAR
@@ -626,16 +631,17 @@ The trace records the first differing event within the step budget.
 | [Math](../examples/fast/lib/math.asm) | `multiply`, `divide` and `remainder` use B0 and B1. Arithmetic wraps to a byte. Division requires a nonzero divisor. |
 | [Memory](../examples/fast/lib/memory.asm) | `fill_page` writes 256 bytes. `copy_page` copies source to destination. `checksum` sums one page modulo 256. Keep writable pages away from page zero. |
 | [Display](../examples/fast/lib/display.asm) | `clear`, `cursor` and `put` use device 5. Cursor coordinates are zero-based. Stay within the active screen. |
-| [Keyboard](../examples/fast/lib/keyboard.asm) | `arm` enables requests. `requested` polls. `read_key` waits for a contact and returns its scan code. In [Move](../examples/fast/projects/move.fast) send a nonzero contact to advance, zero to stop. |
+| [Keyboard](../examples/fast/lib/keyboard.asm) | `arm` enables requests. `requested` polls. `read_key` waits for a contact and returns its scan code, as `key` does. |
 | [Fractions](../examples/fast/lib/fraction.asm) | `fr_add`, `fr_sub`, `fr_mul`, `fr_div` and `fr_compare` work on two numbers in page zero. [Functions](../examples/fast/lib/functions.asm) and [text](../examples/fast/lib/fractext.asm) build on them. The compiler of common programs calls them through [these bindings](../examples/fast/lib/fractcall.asm). |
 | [Device](../examples/fast/lib/device.asm) | `choose` selects any device and tells whether it answers. `exchange` sends a command with a byte and returns the status and the reply. |
 | [Tape](../examples/fast/lib/tape.asm) | `tape_state` reads the drive and `tape_move` starts or stops it. `tape_put` and `tape_get` transfer a byte, and `tape_seek` finds the start of a zone. The FAST Interactive ROM uses the same routines. [Files](../examples/fast/lib/tape.fast) for both FAST compilers build on them. |
 
 For a deterministic keyboard replay on the CLI, send one contact each
-time the program arms the keyboard. This run draws two X characters.
+time the program arms the keyboard. In [Move](../examples/fast/projects/move.fast) each one but 0
+moves the X. This run draws two.
 
 ```sh
-python3 -m tools.fast run examples/fast/projects/move.fast --asm examples/fast/lib/display.asm --asm examples/fast/lib/keyboard.asm --key 1 --key 0
+python3 -m tools.fast run examples/fast/projects/move.fast --key 1 --key 0
 ```
 
 The library multiply uses a loop to save ROM. On the 4 KiB model the

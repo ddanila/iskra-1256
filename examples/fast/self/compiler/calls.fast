@@ -137,6 +137,9 @@ proc learn_library()
     until i == 0
     // SEND in its place calls others.
     nestings[p_put] = printing
+    // These read a table.
+    nestings[p_lookup] = 1
+    nestings[p_own] = 1
     for more = 0 to 4
         i = 0
         while pair(more, i) != 0
@@ -207,6 +210,10 @@ proc walk(): byte
             token_page = from
             token_place = fi
             next_token()
+            if t >= t_tables
+                // It goes to a procedure, so LOOKUP needs it.
+                uses[t] = 1
+            end
         until t < t_variables
         if t == 0 or t == t_segment and own != 0
             break
@@ -221,7 +228,12 @@ proc walk(): byte
                     let_wait(inner - 1)
                 end
             else if t == t_number or t == t_index or t == t_wide_index
+                byte op = t
                 next_token()
+                if op == t_index and t >= t_tables and deepest == 0
+                    // The processor calls the table.
+                    deepest = 1
+                end
             else if t == t_open or t == t_letters or t == t_help
                 follow(t)
             else if t >= t_call and t <= t_plain_call
@@ -325,6 +337,25 @@ proc check_calls()
     end
 end
 
+// The six tokens that begin LOOKUP, and then a line for each table that goes to a procedure:
+// IF T == TABLE, RETURN TABLE[AT] and END. Each part stands behind its length.
+proc choices()
+    out(6)
+    for i = 1 to 6
+        out(next_part())
+    end
+    for name = t_tables to 255
+        if uses[name] != 0
+            out(9)
+            out2(t_if, t_variables)
+            out2(name, t_equal)
+            out2(t_return, t_variables + 1)
+            out2(t_index, name)
+            out(t_end)
+        end
+    end
+end
+
 // Write the parts from P_SPLIT on that each segment uses, each behind its length. A 0
 // ends those of a segment.
 proc add_later()
@@ -342,6 +373,10 @@ proc add_later()
             byte used = 0
             if helper < first_own
                 used = uses[helper]
+            end
+            if used != 0 and helper == p_lookup
+                choices()
+                extent -= 6
             end
             if used != 0
                 out(extent)

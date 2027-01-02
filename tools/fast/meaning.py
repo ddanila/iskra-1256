@@ -15,7 +15,7 @@ after the value, so an index that a call could change before that waits in a var
 
 from typing import NamedTuple
 
-from .backend import ELEMENTS, PAIRS, PLANES, TABLES, WIDE, width
+from .backend import ELEMENTS, PAIRS, PLANES, SHORT, TABLES, WIDE, width
 from . import kernels
 from .numeric import CASTS, SCALE, Constant, decode, encode
 from .syntax import walk
@@ -534,6 +534,8 @@ class Meaning:
 
     def into(self, e, kind):
         """An expression that goes to a place of this type."""
+        if kind == "choice":
+            return self.choice(e)
         if kind in WIDE or self.wide(e):
             return self.kept(e, kind if kind in WIDE else None)
         if kind in ("byte", "page"):
@@ -634,6 +636,17 @@ class Meaning:
         n = encode(kind, e)
         return n - size if n >= size // 2 else n
 
+    def choice(self, e):
+        """The table that a procedure gets, or the one that the caller got itself."""
+        kind, size, _ = self.look(e) if isinstance(e, str) else Name(None)
+        if kind == "choice":
+            return e
+        if kind != "table":
+            raise ValueError("expected a table of bytes")
+        if size > SHORT:
+            raise ValueError(f"a parameter takes a table of up to {SHORT} bytes")
+        return "choice", e
+
     def call(self, e):
         _, name, *args = e
         if name not in self.procs:
@@ -733,7 +746,7 @@ class Meaning:
         sizes = size if kind == "matrix" else (size or 256,)
         if len(at) != len(sizes):
             raise ValueError("incorrect number of indices")
-        if kind == "string" or sizes[0] > (224 if kind in TABLES else 256):
+        if kind == "string" or sizes[0] > (SHORT if kind in TABLES else 256):
             # The reading of these compares the index in any case.
             v = self.value(at[0])
             if v.constant and not 0 <= v.low < (256 if kind == "string" else size):
@@ -768,14 +781,17 @@ class Meaning:
         """What matters about the order of an expression and its neighbours."""
         if isinstance(e, str):
             name = self.look(e)
-            fixed = name.number is not None or name.kind in (*TABLES, "array", "records")
+            fixed = name.kind in (*TABLES, "array", "records", "choice")
+            fixed = fixed or name.number is not None
             return 0 if fixed or e in self.own and name.kind != "string" else READS
         if not isinstance(e, tuple) or e[0] == "fraction":
             return 0
         op, *parts = e
         found = 0
         if op == "index":
-            found = 0 if self.look(parts.pop(0)).kind in TABLES else READS
+            found = READS
+            if self.look(parts.pop(0)).kind in (*TABLES, "choice"):
+                found = 0
         elif op == "call":
             name = parts.pop(0)
             if name in self.procs and name[0] != "_":
@@ -866,7 +882,7 @@ class Meaning:
     def assignment(self, target, x):
         if isinstance(target, str):
             kind = self.look(target).kind
-            if kind not in RANGE and kind not in WIDE:
+            if kind not in (*RANGE, *WIDE, "choice"):
                 raise ValueError("read-only " + target)
             if x == ("call", "_input_number") and kind in SIGNED:
                 x = "call", "_input_integer"
@@ -876,6 +892,8 @@ class Meaning:
 
     def loop(self, name, first, way, last, body):
         kind = self.look(name).kind
+        if kind == "choice":
+            raise ValueError(f"{name} is a table and cannot count")
         a, b = self.value(first), self.value(last)
         changed = any(
             x and x[0] in ("set", "for", "decl") and x[1] == name for x in walk(body)

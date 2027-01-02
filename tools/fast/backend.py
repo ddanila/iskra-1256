@@ -5,10 +5,13 @@ from .arithmetic import Arithmetic
 from .rules import PRODUCTS, IMMEDIATES
 from .syntax import TYPES
 
+# A byte indexes a table of up to SHORT values. A longer one takes a word.
+SHORT = 224
 # The types of more than 16 bits
 WIDE = ("long", "fixed", "decimal")
 # Table kinds and the type that a read returns.
 TABLES = {"table": "byte", "signed_table": "sbyte"}
+# A parameter of the type TABLE is a CHOICE, the number of the table that the call names.
 # Arrays of two-byte elements, low byte first.
 PAIRS = {"word_array": "word", "integer_array": "integer"}
 # Fields of an array of records, and arrays of longer elements. All bytes of a place K stand

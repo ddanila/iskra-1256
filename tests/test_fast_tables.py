@@ -147,6 +147,67 @@ end"""
         for k in range(12):
             self.assertEqual(run(c, [k])[0]["result"], (k + 1) * 202 & 255)
 
+    def test_parameters(self):
+        """One procedure reads several tables, and hands one over to another."""
+        src = """table a = 1, 2, 3, 4
+table b = 10, 20, 30
+table c = "XYZ"
+proc pick(t: table, i: byte): byte
+    return t[i]
+end
+proc total(last: byte, t: table): word
+    word sum = 0
+    for i = 0 to last
+        sum += pick(t, i) * 2 + t[i]
+    end
+    return sum
+end
+proc main(n: byte): word
+    return total(3, a) + total(2, b) + pick(c, n) + a[n] * 1000
+end"""
+        self.check(src, 30 + 180 + ord("Y") + 2000, [1])
+        # The parameter can go on with another table.
+        src = """table a = 1, 2
+table b = 30, 40
+proc pick(t: table, i: byte): byte
+    byte x = t[i]
+    t = b
+    return x + t[i]
+end
+proc main(i: byte): byte
+    return pick(a, i)
+end"""
+        self.check(src, 42, [1])
+
+    def test_many_as_parameters(self):
+        tables = {f"t{k}": [(i * (2 * k + 1)) & 255 for i in range(224)] for k in range(40)}
+        text = "\n".join(f"table {k} = {rows(v)}" for k, v in tables.items())
+        text += "\nproc both(t: table, i: byte): byte\nreturn t[i] - t[223 - i]\nend"
+        text += "\nproc main(i: byte): byte\nbyte s = 0\n"
+        text += "\n".join(f"s += both({k}, i)" for k in tables)
+        for i in (0, 1, 100, 223):
+            want = sum(v[i] - v[223 - i] for v in tables.values()) & 255
+            self.check(text + "\nreturn s\nend", want, [i])
+
+    def test_wrong_parameters(self):
+        start = "table a = 1, 2\ntable s: sbyte = 1, 2\nbyte b[4]\n"
+        start += f"table long_ = {rows([1] * 230)}\nproc pick(t: table): byte\n"
+        for body, call, message in [
+            ("return t[0]", "b", "expected a table of bytes"),
+            ("return t[0]", "s", "expected a table of bytes"),
+            ("return t[0]", "3", "expected a table of bytes"),
+            ("return t[0]", "long_", "up to 224 bytes"),
+            ("return t", "a", "requires field or index"),
+            ("t[0] = 1\nreturn 1", "a", "expected array or page"),
+            ("t = 1\nreturn 1", "a", "expected a table of bytes"),
+        ]:
+            src = f"{start}{body}\nend\nproc main(): byte\nreturn pick({call})\nend"
+            with self.subTest(src), self.assertRaisesRegex(ValueError, message):
+                Compiler(src)
+        for src in ("proc main(t: table)\nend", "proc f(): table\nend"):
+            with self.subTest(src), self.assertRaises(ValueError):
+                Compiler(src)
+
     def test_text(self):
         src = """// Two texts, and a comment sign inside one of them.
 table t = "ИСКРА, http://A", 0, // the end

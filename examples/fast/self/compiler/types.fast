@@ -117,9 +117,9 @@ proc peek(): byte
             lp += 1
         end
     end
-    if token == s_not_zero
+    if token == s_is_zero or token == s_not_zero
+        joint = token - s_is_zero + t_equal
         token = t_digits
-        joint = t_not_equal
     else if token == s_more or token == s_less
         joint = token - s_more + t_plus
         token = t_digits + 1
@@ -141,9 +141,9 @@ end
 // Go to the token T.
 proc look_here()
     joint = t
-    if packed == t_not_equal
+    if packed == t_equal or packed == t_not_equal
         // Both parts of the token are still ahead.
-        joint = s_not_zero
+        joint = packed - t_equal + s_is_zero
     else if packed == t_plus or packed == t_minus
         joint = packed - t_plus + s_more
     end
@@ -1134,7 +1134,7 @@ proc declare(kind: byte)
     numbers[variable_] = number_
     variable_ += 1
     number_ += words_of(kind)
-    if number_ > s_more or number_ < t_variables
+    if number_ > s_is_zero or number_ < t_variables
         fail(13)
     end
 end
@@ -1191,12 +1191,14 @@ proc procedure()
     byte name = t
     copy(1)
     byte typed = 0
+    byte tables = 0
     in_ram[name] = 0
     byte first = taken
     // The next segment takes the values from RAM, so it has to know their variables.
     out(number_)
     while t != 0
         byte kind = type_of(t)
+        tables += t == t_chosen
         takes[taken] = kind
         if kind != k_plain
             typed = 1
@@ -1213,6 +1215,9 @@ proc procedure()
     copy(1)
     if typed == 0
         first = 0
+    else if tables != 0
+        // No table waits in RAM.
+        fail(x_types)
     end
     takes_at[name] = first
     gives = k_plain

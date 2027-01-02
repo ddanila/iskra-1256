@@ -673,9 +673,9 @@ proc settle(rank: byte)
         end
         on -= 1
         byte op = stack[on]
-        if op == t_not_equal and last == t_digits
+        if last == t_digits and (op == t_equal or op == t_not_equal)
             step_back()
-            op = s_not_zero
+            op += s_is_zero - t_equal
         else if last == t_digits + 1 and (op == t_plus or op == t_minus)
             step_back()
             op += s_more - t_plus
@@ -694,7 +694,7 @@ proc operator(): byte
         if fresh != 0
             wrong()
         end
-        if found >= t_slt and found <= t_power
+        if found >= t_slt and found < t_chosen
             return found
         end
         ender = found
@@ -775,10 +775,17 @@ proc type_word(): byte
         end
         return kind
     end
-    if byte(found - t_byte) < 2 or byte(found - t_page) < 5
+    if byte(found - t_byte) < 2 or byte(found - t_chosen) < 6
         return found
     end
     return 0
+end
+
+// Only a parameter stands for a table.
+proc no_table(type_: byte)
+    if type_ == t_chosen
+        wrong()
+    end
 end
 
 // Bytes from WORDS on, or the value of a fraction that was read
@@ -899,6 +906,7 @@ proc name_(): byte
     end
     byte type_ = type_word()
     if type_ != 0
+        no_table(type_)
         out2(s_convert, type_)
         open_bracket(s_convert)
         return 0
@@ -1188,7 +1196,7 @@ end
 proc declare()
     keep(variable_, 0)
     variable_ += 1
-    if variable_ > s_more
+    if variable_ > s_is_zero
         fail(13)
     end
 end
@@ -1300,6 +1308,7 @@ proc new_record()
         declare()
         wanted(58)
         byte type_ = type_name()
+        no_table(type_)
         if many == 0
             out2(s_declare, type_)
         else
@@ -1757,19 +1766,21 @@ proc statement()
         wrong()
     end
     begin_line()
-    if name >= t_proc and name <= t_segment
-        if name == t_proc
-            procedure()
-        else if name == t_segment
-            segment_()
-        else
-            values()
-        end
+    if name == t_proc
+        procedure()
+        return
+    end
+    if name == t_segment
+        segment_()
         return
     end
     byte type_ = type_word()
     if type_ != 0
-        new_variable(type_)
+        if type_ == t_chosen
+            values()
+        else
+            new_variable(type_)
+        end
         return
     end
     if name == t_record

@@ -209,15 +209,16 @@ const s_last_done = 218
 // Five more stand for a line that ends with a value and the first token of the next one,
 // which BEGINS has. IF and T_SKIP never follow a value otherwise, so they need no line before.
 const s_first = 219
-// 0 and the operator != behind it. No variable has this number. TYPER writes the second one, as
-// it has given SLT another form. Behind SETTLER T_HELP has the same number.
-const s_not_zero = 215
-const s_unequal = 31
-// 1 and the operator + or - behind it. No variable has these numbers either.
-const s_more = 213
-const s_less = 214
+// 0 and the operator == or != behind it, and 1 and + or -. No variable and no cell has these
+// numbers.
+const s_is_zero = 212
+const s_not_zero = 213
+const s_more = 214
+const s_less = 215
 // The word of a type, or one that stands for no token
 const t_slt = 31
+// It begins a T_TABLE, and is the type of a parameter that stands for one.
+const t_chosen = 50
 const t_page = 51
 const t_string = 52
 const t_bool = 53

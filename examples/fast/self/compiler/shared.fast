@@ -146,9 +146,9 @@ end
 
 // Two tokens may stand as one.
 proc unpack()
-    if t == s_not_zero
+    if t == s_is_zero or t == s_not_zero
+        packed = t - s_is_zero + t_equal
         t = t_digits
-        packed = t_not_equal
     else if t == s_more or t == s_less
         packed = t - s_more + t_plus
         t = t_digits + 1
@@ -232,9 +232,9 @@ end
 
 // Two tokens may stand as one.
 proc unpack_settled()
-    if t == s_unequal
+    if t == s_is_zero or t == s_not_zero
+        packed = t - s_is_zero + t_equal
         t = t_digits
-        packed = t_not_equal
     else if t == s_more or t == s_less
         packed = t - s_more + t_plus
         t = t_digits + 1

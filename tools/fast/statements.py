@@ -4,8 +4,7 @@ import re
 
 from .syntax import walk
 from .expressions import CMP
-from .aggregate import SHORT
-from .backend import ELEMENTS, TABLES, extend
+from .backend import ELEMENTS, SHORT, TABLES, extend
 from .numeric import CASTS, SIGNED
 
 

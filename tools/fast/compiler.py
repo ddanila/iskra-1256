@@ -122,6 +122,8 @@ class Compiler(
         self.file_of = lambda line: (origins or {}).get(line, ("",))[0]
         self.homes = {s[1]: self.file_of(line) for line, s in self.globals}
         self.tables = {}
+        # Those that go to procedures, in the order of their numbers
+        self.choices = []
         self.copies = {}
         self.active = set()
         self.meaning = Meaning(self.procs, checked, not self.hides)

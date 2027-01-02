@@ -107,18 +107,15 @@ FAST stays an experiment, so its syntax may still change. Two steps stand above:
 chess](#chess-in-machine-code), and [surveys and workbooks on
 paper](#п7-programs-in-fast-interactive). These are ideas in the order to try them:
 
-1. **Tables as parameters.** The [dungeon](docs/dungeon.md) was the first game with records,
-   `fixed` numbers, strings and segments. It repeats one loop for each of its ten pictures,
-   because a procedure can take an array by its page but not a table. Tables lie in program
-   RAM, so they need a parameter of their own.
-2. **An editor on the Iskra.** FAST Interactive writes [one program as a
+1. **An editor on the Iskra.** FAST Interactive writes [one program as a
    listing](docs/unharvard.md#from-the-keyboard-to-a-program), but not one of [several
    files](docs/unharvard.md#files-that-a-program-imports). An editor in FAST that reads and
    writes source tapes would close that gap.
-3. **Assembly from other files on the Iskra.** The calculator and the chess program need it.
-   It takes an assembler with labels in the compiler, which can be a segment of its own. The
-   other segments have at least 300 bytes free. The compiler would then take [two
-   rounds](docs/unharvard.md#a-program-that-needs-more-ram) to compile itself.
+2. **Assembly from other files on the Iskra.** Only three small
+   [projects](examples/fast/projects) need it, as all else uses the words of the language. It
+   takes an assembler with labels in the compiler, which can be a segment of its own. The
+   compiler would then take [two rounds](docs/unharvard.md#a-program-that-needs-more-ram) to
+   compile itself. The chess program needs something else, as its code is larger than the card.
 
 A [FAST tape on a real drive](docs/open-questions.md) and the [UnHarvard
 card](docs/unharvard.md#decision-before-hardware) wait for a machine.

@@ -412,7 +412,11 @@ def parse(source):
             for p in params.split(",") if (params or "").strip() else []:
                 a, colon, t = map(str.strip, p.partition(":"))
                 t = t if colon else "word"
-                if t not in TYPES or not re.fullmatch(NAME, a):
+                if t == "table" and name != "main":
+                    t = "choice"
+                elif t not in TYPES:
+                    raise ValueError("bad parameter")
+                if not re.fullmatch(NAME, a):
                     raise ValueError("bad parameter")
                 args.append((a, t))
             if result and result not in TYPES:
