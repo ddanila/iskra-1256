@@ -1,4 +1,4 @@
-# Искра in Информатика и образование
+# Искра in Информатика и образование and МПСС
 
 [Open the school lab](https://ddanila.github.io/dac/iskra-school.html) to follow the worked examples. The magazine gives rare evidence of what pupils actually did with the machines. Its authors use different terms for the built-in language, including ЯМБ and a Russian version of BASIC. The replays use П7.
 
@@ -9,14 +9,14 @@ The original РАЯ text of ТЕСТ and ЗВЕЗДА is transcribed from p. 69.
 | П7 program | Origin |
 |---|---|
 | Лунолет-1, КАСМОН, ИНПО-86 | Modern implementations based on descriptions. The authors of those articles supplied the context. |
-| ГРУША, ЯМБ | Adaptations of published algorithms. The П7 register choices, test inputs and measurement code are modern. |
+| ГРУША, ЯМБ, Лотерея | Adaptations of published algorithms. The П7 register choices, test inputs and measurement code are modern. |
 
 ## Reading the evidence
 
 References below give issue and printed page, or a one-based scan when covers or inserts interrupt pagination. Search covered the available 1986–95 issues, БК supplements, incomplete 2008 № 3 and extracted text from 2010–24 PDFs. The search used Russian and English OCR, inflected names, split words, model numbers and common substitutions such as 125б and 22б. Duplicate editions, indexes and contents entries count once. OCR can miss names, especially in tables and split columns. The archive has gaps.
 
 [П7 exercises](../tools/ino.py) use keyboard input on the 4 KiB model. Run
-`make circuit-library-tools && python3 -m tools.ino` to compare functional and edge traces and save the inputs and results in `build/literature/ino.json`. [The browser models](../tools/ino.mjs) implement the worked examples separately. Run `node --test tools/ino.test.mjs` to check the published results. No interpreter tape, classroom database, patient record or firmware image comes from these articles.
+`make circuit-library-tools && python3 -m tools.ino` to compare functional and edge traces and save the inputs and results in `build/literature/ino.json`. [The browser models](../tools/ino.mjs) implement the worked examples separately. Run `node --test tools/ino.test.mjs tools/mpss.test.mjs` to check the published results. No interpreter tape, classroom database, patient record or firmware image comes from these articles.
 
 ## Ukhta
 
@@ -40,6 +40,10 @@ The independent П7 translation starts at the centre, converts degrees to radian
 
 1989 № 1, pp. 66–70. В. Манзюра, Д. Шмелев, «Система для учебного моделирования языковых явлений». The 1256 system processed up to 30 words together, 20 classes of up to 31 characters and 120 ordered formulas. The lab preserves classes on either side of a replacement and applies each rule once from left to right. The printed tables test suffixes, first-person forms and historical infinitives. In the last table the dash itself belongs to class J. Omitting it leaves стоI-еть instead of стоять. The model uses # for a boundary, I for the printed glide and a typographic apostrophe for the hard sign. Tape storage and overlapping matches remain unverified.
 
+**Follow-ups in Информатика и образование.** В. Манзюра and Д. Шмелев, «Моделирование правил орфографии», 1990 № 3, pp. 11–15, explicitly return to СИМВОЛ. The [rule sets](../tools/ino.mjs) use lowercase for the tables on pp. 14–15. A star replaces the missing letter dot and A/B stand for the two class signs in М4. Compare М6 with М7. One supplies a missing soft sign in кухон?, the other derives кухонь directly from кухня. Tests compare all final rows. The intermediate steps are generated.
+
+В. Манзюра, «Компьютер и ударение», 1990 № 5, pp. 102–106, demonstrates a mistake worth replaying. On p. 103 the exception регент receives another accent when the general rule fires. On p. 104 an asterisk protects the exception until the final deletion. Rule 6 on p. 105 deliberately shows both marks in килогра′ммоме′тр. The -лог model uses a modern encoding of the decision tree with a short list of inanimate words. Пролог means the introduction here. The -аж exercise gives examples only, so the lab uses exact word pairs. The follow-ups establish the software connection. Only the earlier article identifies the hardware.
+
 ## Answer checking
 
 1990 № 4, pp. 45–49. В. Горбунов, «Сравнение текстов по моделям позиций слов». Trials at the Bashkir pedagogical institute used the 1256 and Yamaha in 1987–89. The three printed responses exercise a simplified stem checker. It consumes words, credits one match per alternatives group and subtracts forbidden matches down to zero. The article also describes relative positions, adjacency, masked text restoration, disjunctive models and excess length. Those operators are outside this scorer.
@@ -55,6 +59,26 @@ The independent П7 translation starts at the centre, converts degrees to radian
 ### Minimum-equal
 
 [Repeat the boundary case](https://ddanila.github.io/dac/iskra-1256.html?program=history-minimum-equal) with a and b both 3. The diagram and the pseudocode on p. 86 agree. The later BASIC tips concern other dialects.
+
+## Микропроцессорные средства и системы
+
+The [interactive studies](../tools/mpss.mjs) follow the printed evidence below. The browser runs modern code. Only the linked П7 exercise uses the emulated 1256. For material specific to the 226 see its [separate register](https://github.com/ddanila/iskra-226/blob/main/magazines.md).
+
+### Lottery
+
+А. В. Покрепо, «Система „Лотерея“», 1989 № 3, pp. 41–42. Students chose a lab and answered questions with shuffled choices. A teacher could assign different weights. The program used at least 64 KiB, an internal tape unit, one or two МК-60 tapes and an Искра 001-41 or Robotron printer. The browser quiz uses new questions and weights. The [П7 translation](../examples/ino/lottery.txt) implements just the published grade on 4 KiB. Enter earned points and a positive maximum. Four out of six gives 2 + 3 × 4 / 6 = 4. The example report on p. 42 includes 1.5, below the formula’s minimum. We preserve the discrepancy and follow the equation.
+
+### Drawing office
+
+С. А. Михайлов, «Пакет САПР конструкторских документов», 1988 № 4, pp. 69–70. Execution 6 with 8 KiB could drive Н-306, Н-307 or ПДП4-002. The [drawing exercise](https://ddanila.github.io/dac/iskra-school.html#cad) uses figure 1 for the menu and figure 2 for routine names. П10–П12 choose A4, A3 and A5 respectively. П5–П7 select title blocks 185 mm wide and 55, 40 or 15 mm high. Figure 1 appears to reverse the first and subsequent specification pages relative to П8 and П9 in figure 2. We use figure 2. Grid spacing, margins, line order and SVG export are modern. No plotter command stream survives in the article.
+
+### ДВ-1
+
+С. Л. Гольдштейн and А. Б. Корчагин, «Автоматизированный стенд ДВ-1», 1990 № 2, p. 92. Read the diagram in both directions. Channel Б uses blocks 10 → 1 for diagnosis and 2 → 9 for restoration. Channels А and В use the four 015-55 blocks. Block 13 connects the two computers. The viewer illustrates the topology only.
+
+### Vologda BASIC
+
+С. З. Свердлов, «Бейсик для микроЭВМ „Искра 1256“», 1988 № 2, p. 21. The original followed the Д3-28 dialect. The [cassette evidence](literature.md#side-2) remains separate. The modern editor demonstrates keyword insertion, syntax checking before execution, cursor placement and Russian errors. It accepts numbered lines, LET, PRINT, GOTO, END, single-letter variables and arithmetic using JavaScript numbers. The 4,000-character and 1,000-step bounds are browser limits. The sample reuses the scoring formula above.
 
 ## Other 1256 leads
 

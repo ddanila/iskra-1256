@@ -44,6 +44,7 @@ or its notice disagrees.
 
 | Files | Kind | Author | Year | Source |
 |---|---|---|---|---|
+| `examples/ino/lottery.txt` | adapted | А. В. Покрепо | 1989 / 2027 | Микропроцессорные средства и системы 1989 № 3, p. 42. Лотерея scoring formula translated into П7 with modern inputs. |
 | `examples/ino/ukhta.txt` | modern | LLM, Danila Sukharev | 2027 | New flight model inspired by А. Забалуев’s Лунолет-1, described by О. Туманова and Л. Лихачева, Информатика и образование 1986 № 3, p. 86. |
 | `examples/ino/kasmon.txt` | modern | LLM, Danila Sukharev | 2027 | New capacity calculation from В. Левадный, Информатика и образование 1987 № 1, p. 104. |
 | `examples/ino/inpo.txt` | modern | LLM, Danila Sukharev | 2027 | New worksheet after Е. Большаков, Н. Перцовский and А. Трушников, Информатика и образование 1991 № 3, p. 41. |

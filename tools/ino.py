@@ -1,4 +1,4 @@
-"""© LLM, Danila Sukharev, 2027. Exporter for П7 lessons from Информатика и образование. Replay before export."""
+"""© LLM, Danila Sukharev, 2027. Exporter for П7 lessons from the magazines. Replay before export."""
 
 import json
 from pathlib import Path
@@ -33,6 +33,15 @@ def lesson(key, title, note, inputs, expected):
 
 
 def lessons():
+    yield lesson(
+        "lottery",
+        "Лотерея · Weighted score",
+        "Enter earned points and the positive total available. "
+        "Four points out of six give a grade of four.",
+        ["4", "6"],
+        "4.0000000",
+    )
+
     yield lesson(
         "ukhta",
         "Ukhta · Лунолет-1",

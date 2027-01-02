@@ -25,14 +25,20 @@ class Credits(unittest.TestCase):
         from tools.literature_run import contacts
 
         programs = list(lessons())
-        self.assertEqual(len(programs), 6)
+        keys = [p["id"].removeprefix("history-") for p in programs]
+        self.assertCountEqual(
+            keys,
+            [p.stem for p in (credits.ROOT / "examples/ino").glob("*.txt")] + ["minimum-equal"],
+        )
         for item in programs:
             key = item["id"].removeprefix("history-")
             with self.subTest(key):
                 kind = "modern" if key in {"kasmon", "ukhta", "inpo"} else "adapted"
                 self.assertEqual(item["kind"], kind)
                 self.assertIn("LLM, Danila Sukharev, 2027", item["credit"])
-                self.assertIn("Информатика и образование", item["credit"])
+                journal = ("Микропроцессорные средства и системы" if key == "lottery"
+                           else "Информатика и образование")
+                self.assertIn(journal, item["credit"])
                 self.assertIn("Modern program" if kind == "modern" else "Period work", item["credit"])
                 lines = ["; " + item["credit"], *item["lines"]]
                 self.assertEqual(contacts(lines + item.get("inputs", [])), item["contacts"])

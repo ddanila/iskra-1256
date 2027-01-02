@@ -367,7 +367,7 @@ The [mooring probe](../examples/mooring/README.md) runs separately because
 it requires expanded RAM. [Cassette research](media.md) tracks the missing audio and the logical drive. А. В. Покрепо’s
 [«Лотерея»](https://djvu.online/file/OsQK5HFyNNoJh), *Микропроцессорные
 средства и системы* № 3 (1989), pp. 41–42, describes assessment software.
-No executable listing or recording has been verified.
+The [grade replay](ino.md#lottery) uses the printed formula. No executable listing or recording has been verified.
 
 The [Tashkent teaching books](literature.md#programming-books-to-locate)
 and the titles below are bibliographic leads. We have not verified
@@ -391,7 +391,7 @@ their contents against full copies.
 [drawing-office package](https://www.netvalley.com/library/book2004_w051411/mpss_pdf/1988/mpss-1988-04.pdf#page=38)
 in Микропроцессорные средства и системы № 4 (1988), written in the input
 language in Odessa. It draws sheet frames, title blocks and specifications
-on a Н-306 or Н-307 plotter. The article prints only the list of subroutines.
+on a Н-306 or Н-307 plotter. Its flowchart and routine list support a [drawing exercise](ino.md#drawing-office).
 
 We searched OCR of two magazines for the machine's name and its statements.
 Вычислительная техника и её применение for 1988–1991 and
@@ -407,7 +407,7 @@ in [Микропроцессорные средства и системы № 2 
 p. 92. An Искра-1256 with 015-11, 015-10 and four 015-55 interface blocks
 diagnoses electrochemical cells. An unspecified interface joins it to an
 Электроника-60, as in the [Rostov complex](literature.md#rostov). The note
-prints no program.
+prints no program. Follow the [signal paths](ino.md#дв-1) from its diagram.
 
 Павел Ляховский [recalls](http://klip-game.chat.ru/ru/about.htm) writing
 games for the machine at an institute in Kherson, among them удав,

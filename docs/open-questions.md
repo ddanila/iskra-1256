@@ -188,6 +188,9 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 225 | Do the printer and the converters answer FAST as their models do? | [Devices in FAST Interactive](interactive.md#the-printer-and-other-devices) | FAST and П7 send the same bytes to models written from the manuals. The timing, the reply to a byte with command 10 alone and the silence of an absent device are assumed | Print one line and read a known voltage on a machine with FAST Interactive, and record the replies of each command | physical |
 | 226 | Which Miass software and plotters survive? | [ГРУША and the Агат conversion](ino.md#miass) | Dated menu, РАЯ trace, printer and plotter models | Tape format, pen commands and the actual wiring | Locate School 18 media, interface drawings or a plotter trace | history |
 | 227 | Can the classroom software be compared with the examples? | [СИМВОЛ and ИНПО-86](ino.md) | Published rules and a menu description | Matching order, storage and record format | Seek the original interpreter and Ukhta course tapes | history |
+| 228 | How did Лотерея produce a grade of 1.5? | [Report and formula](ino.md#lottery) | The formula starts at 2 | Sample error or different grading mode | Compare a course tape with a printed report | history |
+| 229 | Which specification page did П8 generate? | [Михайлов, figures 1–2](ino.md#drawing-office) | The routine list calls it the first page | Apparent reversal in the chart and actual pen paths | Compare a tape or a plotted set of sheets | history |
+| 230 | How did ДВ-1 coordinate its computers? | [Block diagram](ino.md#дв-1) | Block 13 links the two systems | Interface protocol and timing | Locate the stand documentation or controller source | history |
 
 ## One capture that would settle several rows
 

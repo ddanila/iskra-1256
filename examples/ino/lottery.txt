@@ -1,0 +1,6 @@
+; © А. В. Покрепо, 1989. Period work, reconstructed by LLM, Danila Sukharev, 2027. Source: Микропроцессорные средства и системы 1989 № 3, p. 42. Лотерея scoring formula translated into П7 with modern inputs.
+#Н=>А00
+#Н=>А01
+#2+3*А00/А01=>А02
+#ПЕЧАТЬ(А02,)
+СЧЕТ
