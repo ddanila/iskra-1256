@@ -254,6 +254,22 @@ proc reduce(act: byte, own: byte)
     end
     byte right = pop_kind()
     byte left = pop_kind()
+    if act < t_equal and (left and 2) != 0 and (right and 2) != 0
+        // Both are 0 or 1, so a comparison tells it, for AND and OR that of their sum.
+        last = t_equal
+        if act == t_xor
+            out(t_not_equal)
+        else
+            out2(t_plus, t_byte)
+            if act == t_or
+                out(s_unequal)
+            else
+                out2(t_digits + 2, t_equal)
+            end
+        end
+        push_kind(2)
+        return
+    end
     if act > t_times and (right and 8) == 0
         risk()
     end
@@ -287,10 +303,6 @@ proc reduce(act: byte, own: byte)
         return
     end
     if act < t_equal
-        if (left and 2) != 0 and (right and 2) != 0
-            push_kind(2)
-            return
-        end
         if act == t_and
             if new_kind == 0
                 wide = 0

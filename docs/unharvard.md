@@ -286,9 +286,9 @@ the [machine code](../examples/fast/lib) for the tape, for devices and for fract
 stands in the library as code with marks where it calls something, where it has its own
 address and where it takes a parameter. A program with `save` or `load` gives up one page of
 RAM for the header of a file. Bits with a number on one side need no procedure, and [most
-other numbers](#numbers-known-in-advance) do without one too. `and` and `or` in a condition only
-jump. So where a flag is set, `if b` and `a = true` inside it need about 150 bytes less than
-`a = a or b`, unless the program uses the procedure elsewhere too.
+other numbers](#numbers-known-in-advance) do without one too. So do two values of the type `bool`,
+which are 0 or 1: `a or b` becomes `a + b != 0`, `a and b` becomes `a + b == 2` and `a xor b`
+becomes `a != b`. `and` and `or` in a condition only jump.
 
 The library cannot read a table, which stands in the code of the program. So a part of a
 table goes through a short procedure that the compiler adds to the program. It hands over one
@@ -515,13 +515,13 @@ first number to the index, so `calls` and `writer` see elements of ordinary arra
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 362.9 KB |
-| Segments by the Python compiler | 1,543, 7,304, 7,009, 6,607, 7,068, 3,174, 6,713, 5,127, 4,481, 4,379 and 7,205 bytes |
-| Segments by the Iskra | 2,072, 7,857, 7,672, 7,344, 7,825, 3,717, 7,872, 5,968, 5,023, 4,894 and 7,877 bytes |
+| Source | 363.2 KB |
+| Segments by the Python compiler | 1,543, 7,304, 7,009, 6,607, 7,109, 3,174, 6,713, 5,127, 4,481, 4,379 and 7,205 bytes |
+| Segments by the Iskra | 2,072, 7,857, 7,664, 7,344, 7,825, 3,717, 7,767, 5,968, 5,023, 4,894 and 7,877 bytes |
 | Data RAM written | 65,087 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 313 s of processor time |
-| Zones read and recorded | 1,938 and 282 |
+| From power-on to `OK` | 312 s of processor time |
+| Zones read and recorded | 1,941 and 282 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

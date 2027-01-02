@@ -2254,6 +2254,37 @@ end
             for made, wanted in pool.map(check, range(6)):
                 self.assertEqual(made, wanted)
 
+    def test_flags(self):
+        """AND, OR and XOR of two flags are right, and need nothing from the library."""
+        head = "byte n = 0\nproc odd(k: byte): bool\nn += 1\nreturn (k and 1) != 0\nend\n"
+        lines = (
+            "c = a or b",
+            "c = a and b",
+            "c = a xor b",
+            "c = (a or odd(j)) and not (a xor b)",
+            "c = (a or b) == (b and odd(i))",
+            "c = true and a or b and false",
+            "if (a or b) != (a and b)\nc = true\nend",
+        )
+        body = "".join(
+            f"c = false\n{line}\nsum = sum * 2 + byte(c)\n" for line in lines
+        )
+        text = (
+            f"{head}{START}word sum = 0\nfor i = 0 to 1\nfor j = 0 to 1\n"
+            "bool a = odd(i)\nbool b = odd(j)\nbool c\n"
+            f"{body}end\nend\nreturn byte(sum xor (sum shr 8)) xor n\nend\n"
+        )
+        self.assertEqual(selfhost.compile_and_run(text)["result"], on_host(text))
+        short = f"bool a = true\nbool b = false\n{START}%sreturn byte(a)\nend\n"
+
+        def size(line):
+            made = selfhost.compile_and_run(short % line, execute=False)
+            return len(selfhost.unpack(made["tape"]).rstrip(b"\0"))
+
+        for op in ("or", "and", "xor"):
+            with self.subTest(op):
+                self.assertLess(size(f"a = a {op} b\n"), size("") + 20)
+
     def test_selected_page(self):
         """An array is selected once, and again after anything that selects another page."""
         head = "byte one[16] = 1\nbyte two[16] = 2\nbyte wide[512]\n"
