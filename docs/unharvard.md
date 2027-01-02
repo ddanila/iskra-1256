@@ -286,7 +286,9 @@ the [machine code](../examples/fast/lib) for the tape, for devices and for fract
 stands in the library as code with marks where it calls something, where it has its own
 address and where it takes a parameter. A program with `save` or `load` gives up one page of
 RAM for the header of a file. Bits with a number on one side need no procedure, and [most
-other numbers](#numbers-known-in-advance) do without one too.
+other numbers](#numbers-known-in-advance) do without one too. `and` and `or` in a condition only
+jump. So where a flag is set, `if b` and `a = true` inside it need about 150 bytes less than
+`a = a or b`, unless the program uses the procedure elsewhere too.
 
 The library cannot read a table, which stands in the code of the program. So a part of a
 table goes through a short procedure that the compiler adds to the program. It hands over one

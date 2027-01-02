@@ -1689,7 +1689,9 @@ proc opened(place: byte): bool
     end
     trail[(kind shr 4) + doors] = 1
     floor[place] = 0
-    opening = opening or trail[place] == now
+    if trail[place] == now
+        opening = true
+    end
     put 7
     return true
 end
