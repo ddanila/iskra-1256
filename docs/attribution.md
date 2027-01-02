@@ -1,13 +1,13 @@
 # Who made what, and when
 
-This project mixes software from the 1980s with software written in 2026.
+This project mixes software from the 1980s with modern software.
 Every program, manual and kit carries a notice that says which it is.
 
 * **original** is a period program or document. The credit goes to its author
   and year. We only transcribed it, or read it from the ROM.
 * **adapted** is a period work with modern repairs or additions. The notice
   names both.
-* **modern** is new work: `© LLM, Danila Sukharev, 2026`. Danila Sukharev
+* **modern** is new work credited with its actual year. Danila Sukharev
   made it with a large language model (LLM).
 
 An unknown author stays unknown, and an estimated year is marked “c.”.
@@ -29,6 +29,13 @@ publications behind each calculation.
 | Firmware sources | The first lines of each module |
 | ROM dumps and recovered cassettes | Unchanged bytes. The credit is in the table below and in their [catalogue](../captures/cassettes/recovered/README.md) |
 
+## Magazine lessons
+
+The [school lab](ino.md) uses **modern** for new code based on a report
+and **adapted** for translations of published algorithms. The two ЯМБ runs
+share a listing. For period work a second year after a slash dates our
+contribution. Older entries without a second year were prepared in 2026.
+
 ## Works
 
 `make credits` writes the notice at the top of each file from this table.
@@ -37,6 +44,11 @@ or its notice disagrees.
 
 | Files | Kind | Author | Year | Source |
 |---|---|---|---|---|
+| `examples/ino/ukhta.txt` | modern | LLM, Danila Sukharev | 2027 | New flight model inspired by А. Забалуев’s Лунолет-1, described by О. Туманова and Л. Лихачева, Информатика и образование 1986 № 3, p. 86. |
+| `examples/ino/kasmon.txt` | modern | LLM, Danila Sukharev | 2027 | New capacity calculation from В. Левадный, Информатика и образование 1987 № 1, p. 104. |
+| `examples/ino/inpo.txt` | modern | LLM, Danila Sukharev | 2027 | New worksheet after Е. Большаков, Н. Перцовский and А. Трушников, Информатика и образование 1991 № 3, p. 41. |
+| `examples/ino/miass.txt` | adapted | М. Алексеев, Т. Алексеева | 1988 / 2027 | Информатика и образование 1988 № 2, p. 69. П7 translation of ЗВЕЗДА with new closure measurements. |
+| `examples/ino/minimum.txt` | adapted | А. А. Самбиев | 1994 / 2027 | Информатика и образование 1994 № 1, pp. 86–87, fig. 3. ЯМБ example with П7 registers and new input and output. |
 | `examples/iskra125/retry.txt` | adapted | М. Н. Микшис, Мир | 1984 | Проектирование активных фильтров, p. 289, input check only, https://djvu.online/file/SCyvn1ZSI13az |
 | `examples/iskra125/control-*.txt` | modern | LLM, Danila Sukharev | 2026 | П7 control flow experiments, https://github.com/ddanila/iskra-1256 |
 | `examples/iskra125/handbook.txt` | adapted | Искра-125, 1Ц1.320.096 ИЭ, authors not named | 1977 | §6.8.6, pp. 52–53, https://retro-computer.ru/item/ISKRA-1250.html |

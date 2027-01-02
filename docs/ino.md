@@ -2,6 +2,15 @@
 
 [Open the school lab](https://ddanila.github.io/dac/iskra-school.html) to follow the worked examples. The magazine gives rare evidence of what pupils actually did with the machines. Its authors use different terms for the built-in language, including ЯМБ and a Russian version of BASIC. The replays use П7.
 
+## Which code is historical?
+
+The original РАЯ text of ТЕСТ and ЗВЕЗДА is transcribed from p. 69. The trace player is modern. The [П7 listings](../examples/ino) follow the [attribution policy](attribution.md#magazine-lessons).
+
+| П7 program | Origin |
+|---|---|
+| Лунолет-1, КАСМОН, ИНПО-86 | Modern implementations based on descriptions. The authors of those articles supplied the context. |
+| ГРУША, ЯМБ | Adaptations of published algorithms. The П7 register choices, test inputs and measurement code are modern. |
+
 ## Reading the evidence
 
 References below give issue and printed page, or a one-based scan when covers or inserts interrupt pagination. Search covered the available 1986–95 issues, БК supplements, incomplete 2008 № 3 and extracted text from 2010–24 PDFs. The search used Russian and English OCR, inflected names, split words, model numbers and common substitutions such as 125б and 22б. Duplicate editions, indexes and contents entries count once. OCR can miss names, especially in tables and split columns. The archive has gaps.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   star,
+  printedTest,
   beetle,
   tapes,
   correct,
@@ -15,6 +16,9 @@ import {
   arrayBenchmark,
 } from "./ino.mjs";
 
+assert.equal(star().source.join("\n"), printedTest);
+assert.equal(star(5).source[4], "  ЗВЕЗДА(5,30,20,B)");
+assert.equal(printedTest.split("\n")[4], "  ЗВЕЗДА(9,30,20,B)");
 const { frames, path, centre } = star();
 assert.equal(path.length, 18);
 assert.ok(

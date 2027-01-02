@@ -20,6 +20,23 @@ class Credits(unittest.TestCase):
         life = credits.credit("software/life.txt").notice
         self.assertTrue(life.startswith("© Е. Шушарина, 1989. Period work"), life)
 
+    def test_magazine_export(self):
+        from tools.ino import lessons
+        from tools.literature_run import contacts
+
+        programs = list(lessons())
+        self.assertEqual(len(programs), 6)
+        for item in programs:
+            key = item["id"].removeprefix("history-")
+            with self.subTest(key):
+                kind = "modern" if key in {"kasmon", "ukhta", "inpo"} else "adapted"
+                self.assertEqual(item["kind"], kind)
+                self.assertIn("LLM, Danila Sukharev, 2027", item["credit"])
+                self.assertIn("Информатика и образование", item["credit"])
+                self.assertIn("Modern program" if kind == "modern" else "Period work", item["credit"])
+                lines = ["; " + item["credit"], *item["lines"]]
+                self.assertEqual(contacts(lines + item.get("inputs", [])), item["contacts"])
+
     def test_notice_is_never_typed(self):
         path = credits.ROOT / "software/calibration.txt"
         self.assertNotEqual(path.read_text(), credits.listing(path))

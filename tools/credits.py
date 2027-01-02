@@ -29,12 +29,16 @@ class Credit:
     @property
     def notice(self):
         if self.kind == "modern":
-            return f"{MODERN}. Modern program. {self.source}"
+            return f"© {self.author}, {self.year}. Modern program. {self.source}"
+        period, _, prepared = self.year.partition(" / ")
         work = {
             "original": "Period work, transcribed",
             "adapted": "Period work, reconstructed",
         }[self.kind]
-        return f"© {self.author}, {self.year}. {work} by LLM, Danila Sukharev, 2026. Source: {self.source}"
+        return (
+            f"© {self.author}, {period}. {work} by LLM, Danila Sukharev, "
+            f"{prepared or '2026'}. Source: {self.source}"
+        )
 
 
 @cache
