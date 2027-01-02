@@ -191,6 +191,7 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 228 | How did Лотерея produce a grade of 1.5? | [Report and formula](ino.md#lottery) | The formula starts at 2 | Sample error or different grading mode | Compare a course tape with a printed report | history |
 | 229 | Which specification page did П8 generate? | [Михайлов, figures 1–2](ino.md#drawing-office) | The routine list calls it the first page | Apparent reversal in the chart and actual pen paths | Compare a tape or a plotted set of sheets | history |
 | 230 | How did ДВ-1 coordinate its computers? | [Block diagram](ino.md#дв-1) | Block 13 links the two systems | Interface protocol and timing | Locate the stand documentation or controller source | history |
+| 231 | Which КАСМОН tasks ran on each Искра? | [Левадный](ino.md#kasmon) | Both models and subsequent ДВК processing are reported | Polling, display and storage responsibilities | Locate station software or wiring diagrams | history |
 
 ## One capture that would settle several rows
 

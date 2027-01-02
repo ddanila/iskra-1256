@@ -2,6 +2,8 @@
 
 [Open the school lab](https://ddanila.github.io/dac/iskra-school.html) to follow the worked examples. The magazine gives rare evidence of what pupils actually did with the machines. Its authors use different terms for the built-in language, including ЯМБ and a Russian version of BASIC. The replays use П7.
 
+The [magazine workshop](workshop.md) adds editable languages, full group polling, more answer operators, arbitrary record schemas, orbital exercises and populated drawings. The examples below describe the original school lab.
+
 ## Which code is historical?
 
 The original РАЯ text of ТЕСТ and ЗВЕЗДА is transcribed from p. 69. The trace player is modern. The [П7 listings](../examples/ino) follow the [attribution policy](attribution.md#magazine-lessons).
