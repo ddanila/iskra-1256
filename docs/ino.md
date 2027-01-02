@@ -64,6 +64,10 @@ The independent П7 translation starts at the centre, converts degrees to radian
 
 ## Микропроцессорные средства и системы
 
+Two printed П7 fragments already have emulator tests. Compare the [ship crane drive](compatibility.md#ship-crane-drive-1985) in 1985 № 4, pp. 83–85 (scan 90, figure 2) with [two-channel acquisition](compatibility.md#two-channel-acquisition-1988) in 1988 № 1, pp. 62–63 (scans 68–69). The first omits setup for the output cells. The second has a modern caller around the printed subroutine. Neither exercise includes the physical converters.
+
+An apparent ЯМБ lead belongs to a different branch. М. Б. Ярошевская, «Персональная ЭВМ “Искра 1030.11”», 1986 № 4, p. 24 (scan 26), describes an extended ЯМБ for software from Искра 555 and Нева 501. This gives no evidence that the 1030.11 ran 1256 П7 programs. The [226 register](https://github.com/ddanila/iskra-226/blob/main/sweep.md) covers the other machine's additional sources and the second search.
+
 The [interactive studies](../tools/mpss.mjs) follow the printed evidence below. The browser runs modern code. Only the linked П7 exercise uses the emulated 1256. For material specific to the 226 see its [separate register](https://github.com/ddanila/iskra-226/blob/main/magazines.md).
 
 ### Lottery
