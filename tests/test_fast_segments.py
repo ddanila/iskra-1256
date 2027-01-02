@@ -175,8 +175,44 @@ class Segments(unittest.TestCase):
                 )
         self.assertEqual(run(project(TEXTS, target="rom")), 17 * 4 + 2)
 
+    def test_common_procedure(self):
+        """A procedure of the common part is the same in each segment, whatever else the segment
+        does with the tables."""
+        text = """table steps = 1, 16, 255, 240
+byte sum
+proc walk(n: byte)
+    while n != 0
+        n -= 1
+        sum += steps[n and 3]
+        if sum and 1
+            sum += 2
+        else
+            sum += 1
+        end
+    end
+end
+segment
+proc main()
+    walk(9)
+    restart
+end
+segment
+proc main(): byte
+    for i = 0 to 1
+        sum += steps[i] + steps[i + 1] + steps[i + 2] + steps[i xor 1] + steps[i xor 2]
+        sum += steps[i] xor steps[i + 1] xor steps[i xor 3]
+    end
+    walk(7)
+    return sum
+end
+"""
+        made = project(text, target="rom")
+        self.assertEqual(made["source"].count("fn_walk"), made["source"].count("fn_walk:") + 2)
+        self.assertNotIn("fn_walk__2:", made["source"])
+        self.assertEqual(run(made), run(project(text, target="unharvard")))
+
     def test_same_end(self):
-        """Two procedures of one segment can end alike, and the ROM has that end once."""
+        """Two procedures of one segment can end alike."""
         part = """proc {0}(from: byte)
     for i = 0 to 7
         if data[i] == from

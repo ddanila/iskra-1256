@@ -675,12 +675,24 @@ The default `-O2` also uses retained-address stores, carries for loop
 tests, constant PAGE hoisting, short inlining, direct indexed operands
 and selected constant-multiply tables. A condition made of comparisons
 becomes branches. FAST still evaluates both sides of `and` and `or` where
-skipping one could hide a call, a trap or a device access. `a[i] += x`
+skipping one could hide a call, a trap or a device access. An element whose index cannot be out of
+range hides nothing. `a[i] += x`
 computes the address once. An ascending sum from zero can
 run backwards. Unsigned byte division uses repeated subtraction.
 Words use bounded binary long division. Nibble loads and stores rescale products through A7. Repeated
 wide operations can share a procedure-local helper with a disjoint
 33-byte workspace. Variable bit operations can be expensive.
+
+O2 puts the condition of a `while` at the end of the loop, which saves a jump in each pass. It [leaves
+out](../tools/fast/repeats.py) the load of a page or an address that is still in its register, and
+moves one out of a loop if each pass would load the same. A shift of a word by 8 only renames its
+bytes.
+
+A jump to another page takes three to four times as long as one inside it. So O2 [chooses the order
+of the procedures](../tools/fast/ordering.py), one after another, and takes the one whose loops cross
+the fewest pages from the place that comes next. In a ROM with several segments each byte counts as
+well. Tables with more than 64 bytes get a routine of their own, which goes wherever there is room.
+What the segments have in common comes out the same in each of them, so the ROM needs it only once.
 
 O2 can reuse a local result cell, transfer arguments directly unless a call follows in the
 same list, end a procedure at each `return` without a jump, leave out

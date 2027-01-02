@@ -43,6 +43,23 @@ def returns(body):
     )
 
 
+def uses(body, own=()):
+    """How often each name stands in a body. In a loop it counts four times."""
+    freq = Counter()
+
+    def weigh(node, times):
+        if node and node[0] in ("while", "repeat", "for"):
+            times *= 4
+        for x in node:
+            if isinstance(x, str) and x not in own:
+                freq[x] += times
+            elif isinstance(x, (tuple, list)):
+                weigh(x, times)
+
+    weigh(body, 1)
+    return freq
+
+
 class Semantics:
     def learn(self):
         """Tell the meaning what the names stand for."""
@@ -149,21 +166,11 @@ class Semantics:
         that of a local variable with the same name not at all.
         """
         freq = Counter()
-
-        def weigh(node, times, own):
-            if node and node[0] in ("while", "repeat", "for"):
-                times *= 4
-            for x in node:
-                if isinstance(x, str) and x not in own:
-                    freq[x] += times
-                elif isinstance(x, (tuple, list)):
-                    weigh(x, times, own)
-
         for p in procs:
             body = getattr(p, "body", ())
             own = {name for name, _ in getattr(p, "args", ())}
             own |= {x[1] for x in walk(body) if x and x[0] == "decl"}
-            weigh(body, 1, own)
+            freq += uses(body, own)
         cells = 0
         scalars = [s for _, s in globals if s[3] is None and s[2] in TYPES]
         for s in sorted(scalars, key=lambda s: -freq[s[1]]):
@@ -239,7 +246,7 @@ class Semantics:
         for s in counters:
             decls.append(s)
             self.env.pop(s[1], None)
-        freq = Counter(y for x in nodes for y in x if isinstance(y, str))
+        freq = uses(p.body)
         if self.opt == 2:
             decls.sort(
                 key=lambda x: 0 if x[2] == "const" or x[3] is not None else -freq[x[1]]

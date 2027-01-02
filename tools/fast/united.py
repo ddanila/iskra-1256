@@ -8,11 +8,14 @@ of code that comes out the same several times stands in the ROM once.
 import re
 from dataclasses import replace
 
-from .layout import Group
+from . import ordering
+from .layout import Group, size
 
 RESTART = ["DISPATCH 1", ".byte 0"]
 # The lines of the segments must stay apart until the linker knows their files.
 STRIDE = 1_000_000
+# What a byte of ROM is worth, in jumps that run once. All segments share 16 KiB.
+SPARE = 64
 
 
 def renamed(op, names):
@@ -36,14 +39,18 @@ class Piece:
 def pieces(groups):
     """The beginning of a segment, then its procedures, its tables and where it stops."""
     parts = [[]]
-    closed = False
+    closed = loose = False
     for g in groups:
         if not g.ops:
             continue
-        # What a group runs into belongs to it.
-        if closed and re.fullmatch(r"\w+:", g.ops[0]):
+        # What a group runs into belongs to it, and a procedure has all that stands behind it.
+        label = re.match(r"\w+:", g.ops[0])
+        if closed and label and (
+            loose or g.loose or not re.fullmatch(r"L\d+:", label[0])
+        ):
             parts.append([])
         parts[-1].append(g)
+        loose = g.loose
         closed = g.ops[-1].partition(" ")[0] in ("RET", "JMP", ".byte")
     return [Piece(part) for part in parts]
 
@@ -67,6 +74,7 @@ class United:
         ]
         self.homes = self.settled()
         self.groups = []
+        bodies = {}
         self.frames = {name: parts[0].frames[name] for name in self.externals}
         self.names = []
         for k, c in enumerate(parts):
@@ -74,12 +82,28 @@ class United:
             self.names.append(names)
             for i, piece in enumerate(self.pieces[k]):
                 if self.homes[k][i] == (k, i):
-                    self.groups += [moved(g, k, names) for g in piece.groups]
+                    # The pieces of a procedure stay together, and so do the tables of a segment.
+                    label = names[piece.labels[0]]
+                    if not i or label.startswith("fn_") or piece.groups[0].loose:
+                        name = label.removeprefix("fn_")
+                        bodies[name] = []
+                    bodies[name] += [moved(g, k, names) for g in piece.groups]
                     for label in piece.labels:
                         if (
                             own := label.removeprefix("fn_")
                         ) != label and own in c.frames:
                             self.frames[names[label][3:]] = c.frames[own]
+        start, *others = (name for name in bodies if not bodies[name][0].loose)
+        self.groups = bodies.pop(start)
+        used = sum(size(op) for g in self.groups for op in g.ops)
+        main = [final("main", k) for k in range(len(parts))]
+        # One segment may have most of the calls of a procedure that stands in another one, so
+        # each step chooses from all that are left.
+        order = ordering.arrange(others, bodies, used, main, SPARE, len(others))
+        for name in order:
+            self.groups += bodies.pop(name)
+        # What is left goes wherever there is room.
+        self.groups += [g for body in bodies.values() for g in body]
         # The result of the program is that of its last segment.
         self.ending = final("main", last)
 

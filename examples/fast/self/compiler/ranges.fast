@@ -684,6 +684,7 @@ proc end_part()
 end
 
 proc main()
+    move_up(tokens)
     places = pool
     places_end = pool + place_pages
     lows = pool + 6
@@ -696,7 +697,6 @@ proc main()
         widths[i] = w_word
         most[i] = 0
     end
-    move_up()
     from = bound
     next()
     while t != 0

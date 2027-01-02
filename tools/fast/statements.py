@@ -4,7 +4,8 @@ import re
 
 from .syntax import walk
 from .expressions import CMP
-from .backend import extend
+from .aggregate import SHORT
+from .backend import ELEMENTS, TABLES, extend
 from .numeric import CASTS, SIGNED
 
 
@@ -35,9 +36,18 @@ class Statements:
                 return False
             if x[0] in ("/", "mod") and not (isinstance(x[2], int) and x[2]):
                 return False
-            if x[0] == "index" and self.lookup(x[1])[0] not in ("array", "page"):
+            if x[0] == "checked" or x[0] == "index" and not self.harmless(x):
                 return False
         return True
+
+    def harmless(self, e):
+        """Whether reading this element never stops the program."""
+        kind, v = self.lookup(e[1])
+        if kind in TABLES:
+            return len(v) <= SHORT
+        if kind == "array" and v[1] > 256:
+            return isinstance(e[2], int) or self.hint(e[2]) == "byte"
+        return kind in ("array", "page") or kind in ELEMENTS
 
     def test(self, e, label, truth):
         """Branch without building a truth value. Return False if e needs one."""
@@ -208,6 +218,10 @@ class Statements:
                 self.counted(*s[1:])
             elif op == "while" and self.countdown(s[1], s[2]):
                 continue
+            elif op == "while" and self.opt == 2 and not (
+                self.safe and self.entered(s[1], s[2])
+            ):
+                self.tested_last(*s[1:3])
             else:
                 start, end = self.label(), self.label()
                 self.mark(start)
@@ -249,6 +263,21 @@ class Statements:
                     end = last
                 self.mark(end)
         self.temp = base
+
+    def tested_last(self, test, body):
+        """A loop with its condition at the end, which saves a jump in each pass."""
+        start, check, end = self.label(), self.label(), self.label()
+        line = self.line
+        if test not in ("true", 1):
+            self.emit("JMP " + check)
+        self.mark(start)
+        self.loops.append((end, check))
+        self.block(body)
+        self.loops.pop()
+        self.mark(check)
+        self.line = line
+        self.branch(test, start, True)
+        self.mark(end)
 
     def entered(self, test, body):
         # The outer guard proves the first inner condition after initialization.
@@ -357,7 +386,10 @@ class Statements:
         start, end = self.label(), self.label()
         down = direction == "downto"
         fast = self.opt == 2 and small and down and limit == (0,)
-        if not fast:
+        # The first pass needs no test if both limits are known.
+        known = self.opt == 2 and isinstance(first, int) and isinstance(last, int)
+        certain = known and (first >= last if down else first <= last)
+        if not fast and not certain:
             compare = self.signed_compare if t in SIGNED else self.compare
             compare("<" if down else ">", counter(), limit, end)
         self.mark(start)

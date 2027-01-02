@@ -5,6 +5,8 @@ reads the cell again, the value can stay in ACC, and a result that nobody reads 
 instructions. This pass looks at all procedures and follows their jumps and calls.
 """
 
+import re
+
 from .flow import BRANCH
 from .layout import size
 
@@ -158,6 +160,39 @@ def forward(c, groups, named):
     return False
 
 
+def short_ends(c, groups):
+    """Count first and compare then at the end of a loop whose counter nobody reads afterwards."""
+    body = Body(groups)
+    # A label that nothing leads to may stand between the parts.
+    used = {x for op in body.ops for x in re.findall(r"\w+", op)[1:]}
+    full = [
+        g for g in groups if any(not x.endswith(":") or x[:-1] in used for x in g.ops)
+    ]
+    found = 0
+    for test, step, back, end in zip(full, full[1:], full[2:], full[3:]):
+        if len(test.ops) != 3 or not test.ops[1].startswith("XORI "):
+            continue
+        load, last, leave = test.ops
+        out = leave.removeprefix("BW1 ")
+        if step.ops != [load, "ADDK.ST 1"] or end.ops[0] != out + ":":
+            continue
+        start = back.ops[0].removeprefix("JMP ")
+        cell = load.removeprefix("ADD ")
+        if len(back.ops) != 1 or start == back.ops[0] or cell.startswith("[A"):
+            continue
+        if not body.dead(cell, body.labels[out], c.frames):
+            continue
+        n = int(last[5:]) + 1
+        if n == 256:
+            test.ops = [*step.ops, "BW2 " + out]
+            step.ops = []
+        else:
+            test.ops = [*step.ops, load, f"XORI {n}", "BNW1 " + start]
+            step.ops = back.ops = []
+        found += 1
+    return found
+
+
 def tidy(c):
     for name, groups in c.bodies.items():
         frame = c.frames[name]
@@ -166,5 +201,7 @@ def tidy(c):
         found = 0
         while forward(c, groups, named) or unused(c, groups, named):
             found += 1
+        if short := short_ends(c, groups):
+            c.decisions.append(f"{short} loops of {name} count before they compare")
         if found:
             c.decisions.append(f"{found} temporary cells of {name} left out")

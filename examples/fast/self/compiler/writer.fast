@@ -2,13 +2,8 @@
 // This segment goes over the tokens and records the program.
 
 table magic = "FAST", 1, 0, 32, 0, 32
-// Where each of them begins
-const q_new = 0
-const q_compiler = 13
-const q_program = 29
 // The contact of N
 const key_no = 177
-table questions = "NEW TAPE Y/N", 0, 13, 10, "COMPILER TAPE", 0, 13, 10, "PROGRAM TAPE", 0
 
 // BEGIN and others give most of these variables a value before anything needs it. Only the rest
 // have a first one.
@@ -33,6 +28,12 @@ byte target_2
 byte low_cell
 byte high_cell
 byte new_kind
+// The array or page whose elements PAGE selects at this point, or 0 if that is not known
+byte selected
+// Where the code goes on after an operation that leaves in W1 whether ACC is 0. No code of a page
+// comes so far as NOWHERE.
+byte tested
+const nowhere = 255
 
 // A procedure is repeated until its labels stay where they are, and the passes over all
 // of them until no other address changes. Then one more pass records the program.
@@ -102,6 +103,10 @@ const most_early = 13
 // The last cell that the library leaves to a program
 const top_cell = 247
 byte early
+// So many cells are registers.
+const registers = 20
+// 1 if this segment calls the library for numbers, which takes them
+byte numbers
 byte tables
 // Whether the address of a procedure is still open, as it may go to the next page
 byte landing
@@ -131,6 +136,9 @@ const back = 132
 const next_line_ = 134
 const again = 136
 const library = 138
+// The index of an element that gets a value, and what follows that
+const index_ = 140
+const behind_ = 142
 // So many rows further on there is what NEXT_ and the others are when the segment has ended.
 const after = 20
 
@@ -148,6 +156,13 @@ const k_call = 10
 const lower = 64
 const upper = 128
 const counts = 192
+
+// What to ask for, and where each of them begins. Behind the first values the table leaves no gap
+// at the end of a page.
+const q_new = 0
+const q_compiler = 13
+const q_program = 29
+table questions = "NEW TAPE Y/N", 0, 13, 10, "COMPILER TAPE", 0, 13, 10, "PROGRAM TAPE", 0
 
 // Record the zone.
 proc flush()
@@ -184,6 +199,11 @@ end
 proc emit2(a: byte, b: byte)
     emit(a)
     emit(b)
+end
+
+// ACC = 0
+proc empty()
+    emit2(33, 0)
 end
 
 // A jump, or an address, so many bytes further on
@@ -223,6 +243,7 @@ proc go_label(n: byte)
 end
 
 proc land(n: byte)
+    selected = 0
     if lows[n] != pl
         lows[n] = pl
         moved = 1
@@ -239,6 +260,7 @@ proc new_label(): byte
 end
 
 proc land_name(name: byte)
+    selected = 0
     if proc_low[name] != pl or proc_high[name] != ph
         if proc_high[name] != 0
             changed = 1
@@ -307,12 +329,18 @@ end
 // The variables take cells in this order. A6, A7 and B0 are taken.
 proc cell_of(slot: byte): byte
     if crowded != 0
-        // Fractions take all registers, and some cells further on.
-        slot += 48
-        if slot >= 112
-            slot += 15
+        // All segments keep the variables of the common part in the same cells. Only procedures
+        // can have registers.
+        byte behind = slot - early
+        if numbers != 0 or behind >= registers
+            slot += 48
+            if slot >= 112
+                // The library has some cells here.
+                slot += 15
+            end
+            return slot
         end
-        return slot
+        slot = behind
     end
     if slot < 5
         return slot + 25
@@ -465,14 +493,13 @@ proc drop(i: byte)
     byte kind = nest[i] and 254
     if kind == k_temp
         byte cell = nest[i + upper]
+        byte cells = 2
         if cell == 0
             cell = nest[i + lower]
+            cells = 1
         end
         if cell == cell_of(free + temps - 1)
-            temps -= 1
-            if nest[i + upper] != 0
-                temps -= 1
-            end
+            temps -= cells
         end
     end
 end
@@ -604,11 +631,13 @@ proc sum_words(op: byte, i: byte, j: byte)
     if exact == 0
         // The next instruction takes one or two bytes.
         byte code = 88
+        byte leave_ = 46
         if op == t_plus
             ahead(46, 4)
             code = 92
+            leave_ = 47
         end
-        ahead(46 + (op == t_plus), 4 + (high_cell >= 48))
+        ahead(leave_, 4 + (high_cell >= 48))
         get(high_cell)
         emit(code)
     end
@@ -617,17 +646,19 @@ end
 
 proc sum_bytes(op: byte, i: byte, j: byte)
     byte k = nest[j + lower] - 1
-    if t < t_byte and target != 0 and k < 4 and nest[j] == k_number
-        if nest[i + lower] == target and nest[i] >= k_global and target_2 == 0
-            // Add or subtract and store at once.
-            if op == t_plus
-                k += 4
+    if t < t_byte and target != 0 and target_2 == 0
+        if k < 4 and nest[j] == k_number
+            if nest[i + lower] == target and nest[i] >= k_global
+                // Add or subtract and store at once.
+                if op == t_plus
+                    k += 4
+                end
+                get(target)
+                emit(k + 88)
+                top = i
+                push(k_local, target, 0)
+                return
             end
-            get(target)
-            emit(k + 88)
-            top = i
-            push(k_local, target, 0)
-            return
         end
     end
     if held == byte(j + 1)
@@ -674,6 +705,7 @@ proc call(name: byte)
     else if name < p_library
         emit(39)
     else
+        selected = 0
         call_place(name)
         byte end_ = tops[name]
         if end_ > need
@@ -763,6 +795,9 @@ proc mask(op: byte, i: byte, j: byte, wide: byte)
     else
         bring(i)
         emit2(code, nest[j + lower])
+        if op != t_or
+            tested = pl
+        end
         push_acc_at(first)
     end
 end
@@ -835,7 +870,7 @@ proc shift(op: byte, i: byte, wide: byte)
         return
     end
     if held == byte(i + 1)
-        emit2(33, 0)
+        empty()
         held = 0
     end
     spill()
@@ -861,7 +896,9 @@ proc compare(op: byte, n: byte)
             subtract()
             value = 0
         end
-        emit2(32, value)
+        if value != 0 or tested != pl
+            emit2(32, value)
+        end
         leave_ = op + 44
     else
         // Not less than 0 is the same as not more than 255.
@@ -984,6 +1021,7 @@ end
 
 // Select the page of an array.
 proc select(name: byte)
+    selected = name
     if name == p_head
         add_number(paged)
     else if name < t_arrays
@@ -1009,6 +1047,9 @@ proc address(name: byte, wide: byte)
         emit(246)
         add_upper(i)
         drop(i)
+        select(name)
+        // It may be any of its pages.
+        selected = 0
     else
         bring(i)
         held = 0
@@ -1017,9 +1058,11 @@ proc address(name: byte, wide: byte)
             emit2(182, 182)
             emit(246)
         end
+        if name != selected
+            select(name)
+        end
     end
     top = i
-    select(name)
 end
 
 // A6 goes on to the other half of an element, which is the next byte or, in an array of
@@ -1127,10 +1170,10 @@ proc end_call(returns: byte)
     if i == p_put and kind != k_number and printing == 0
         // The display is selected, so the character goes there without a call.
         emit(39)
-        emit2(33, 0)
+        empty()
         emit2(35, 9)
         emit(41)
-        emit2(33, 0)
+        empty()
     else
         call(i)
     end
@@ -1159,29 +1202,27 @@ proc say()
     byte name = t
     next()
     byte count = t
-    if count == 0 or name == 0
-        // Nothing, or assembly of the program
-        raw(count)
-        return
+    // Without a procedure it is assembly of the program.
+    if count != 0 and name != 0
+        byte cell = take()
+        byte again = pl + 1
+        byte start = again + 15
+        if cell >= 48
+            again += 1
+            start += 4
+        end
+        store(cell)
+        get(cell)
+        emit2(35, start)
+        emit(38)
+        call(name)
+        get(cell)
+        emit(92)
+        get(cell)
+        emit2(32, count)
+        emit2(44, again)
+        emit2(47, start + count)
     end
-    byte cell = take()
-    byte again = pl + 1
-    byte start = again + 15
-    if cell >= 48
-        again += 1
-        start += 4
-    end
-    store(cell)
-    get(cell)
-    emit2(35, start)
-    emit(38)
-    call(name)
-    get(cell)
-    emit(92)
-    get(cell)
-    emit2(32, count)
-    emit2(44, again)
-    emit2(47, start + count)
     raw(count)
 end
 
@@ -1247,6 +1288,9 @@ proc expression()
             if op == t_not_zero
                 push(k_number, 0, 0)
                 op = t_not_equal
+            else if op > t_not_zero
+                push(k_number, 1, 0)
+                op -= t_by_one
             end
             relation = op - t_equal
             if relation < 6 and conditional != 0 and name < t_byte
@@ -1309,7 +1353,7 @@ proc open(type_: byte)
         end
         facts[depth + nexts] = start
     end
-    if type_ == t_if or type_ == t_while
+    if type_ != t_repeat
         n = condition(n)
     end
     facts[depth + labels] = n
@@ -1367,8 +1411,10 @@ proc enter()
     moved = 0
     next()
     current = t
-    if t == p_main
-        land_chain()
+    if counting == 0 and numbers == 0 and t > p_fractions
+        // Every segment has the first one, as the common part makes the library ready.
+        numbers = 1
+        changed = 1
     end
     next()
     local = t
@@ -1382,17 +1428,16 @@ proc enter()
     free = slot + t
     next()
     // Machine code may find a number in ACC, which a jump to the next page would clear.
-    landing = 0
-    if t == t_code and last == 0
-        landing = 1
-    end
-    if landing == 0
+    landing = 1
+    if t != t_code or last != 0
+        landing = 0
         land_name(current)
     end
     most = 0
     need = 0
     place = 2
     if current == p_main
+        land_chain()
         place = 3
         if proc_high[p_start] != 0
             call(p_start)
@@ -1416,13 +1461,14 @@ proc close()
         end
         // Find the base and the top.
         go_behind(current, need)
-        byte end_ = bases[current] + free - base_ - early + most
+        byte start = bases[current]
+        byte end_ = start + free - base_ - early + most
         tops[current] = end_
         byte limit = top_cell - 28 - bases[globals]
         if crowded != 0
             limit -= 35
         end
-        if end_ < bases[current] or end_ > limit
+        if end_ < start or end_ > limit
             fail(13)
         end
         place = 1
@@ -1468,19 +1514,12 @@ proc finish()
     returned = 1
 end
 
-proc jump_to(new_t: byte, new_from: page, new_fi: byte)
-    t = new_t
-    np = new_from
-    ni = new_fi
-end
-
 // An element gets its value first. Then the index is worked out.
 proc store_element(wide: byte)
     byte name = t
     next()
     byte extent = t
-    byte index_fi = ni
-    page index_from = np
+    mark(index_)
     ni += extent
     if ni < extent
         np += 1
@@ -1499,20 +1538,20 @@ proc store_element(wide: byte)
         end
     end
     byte end_t = t
-    byte end_fi = ni
-    page end_from = np
-    jump_to(0, index_from, index_fi)
+    mark(behind_)
+    jump_from(index_)
     next()
     expression()
-    jump_to(end_t, end_from, end_fi)
+    jump_from(behind_)
+    t = end_t
     address(name, wide)
     add_lower(0)
-    emit(254)
     if wide != 0
+        emit(254)
         other_half(name)
         add_upper(0)
-        emit(254)
     end
+    emit(254)
 end
 
 // A half of the result goes to its cell if it is not there already.
@@ -1525,12 +1564,17 @@ proc settle(row: byte, cell: byte)
 end
 
 proc assign(wide: byte)
+    byte name = t
     target = cell_at(t)
     if wide != 0
         target_2 = cell_at(t + 1)
     end
     next()
     expression()
+    if name == selected
+        // This page variable gets another page.
+        selected = 0
+    end
     if held != 0
         // ACC is 0 after that.
         store(target)
@@ -1552,6 +1596,7 @@ proc code()
         land_name(current)
         landing = 0
     end
+    selected = 0
     while t != 0
         byte op = t
         next()
@@ -1602,7 +1647,7 @@ proc body()
             end_call(2)
         end
         if held != 0
-            emit2(33, 0)
+            empty()
         end
     else if op == t_if or op == t_while or op == t_repeat
         open(op)
@@ -1645,6 +1690,7 @@ proc clean_body()
     temps = 0
     target = 0
     target_2 = 0
+    tested = nowhere
     body()
 end
 
@@ -1682,6 +1728,7 @@ proc statement()
     clean_body()
     if quiet != 0
         // It leaves nothing.
+        selected = 0
         pl = start
         sum = before
         over = 0
@@ -1695,18 +1742,16 @@ proc statement()
         over = 0
         bases[byte(ph + turns)] = start + 1
         moved = 1
-        byte whole = 0
-        if place > 1 and start == proc_low[current] and ph == proc_high[current]
-            whole = 1
-        end
         turn()
-        if whole != 0
-            // All of the procedure goes there.
-            proc_low[current] = pl
-            proc_high[current] = ph
-            first_sum += ph + 48
-            if clearing == 0
-                changed = 1
+        if place > 1 and start == proc_low[current]
+            if ph == proc_high[current] + 1
+                // All of the procedure goes there.
+                proc_low[current] = pl
+                proc_high[current] = ph
+                first_sum += ph + 48
+                if clearing == 0
+                    changed = 1
+                end
             end
         end
     end
@@ -1780,13 +1825,6 @@ proc table_()
     raw(count)
 end
 
-proc set_early(count: byte)
-    early = count
-    if count > most_early
-        early = most_early
-    end
-end
-
 proc first_values()
     place = 0
     local = t_arrays
@@ -1842,13 +1880,11 @@ proc lines(n: byte)
 end
 
 proc header()
-    clear(zone)
     for i = 0 to 8
-        zone[i] = magic[i]
+        emit(magic[i])
     end
-    zone[9] = bases[size_]
-    zone[10] = bases[sum_]
-    flush()
+    emit2(bases[size_], bases[sum_])
+    end_zone()
 end
 
 // The first values of variables follow.
@@ -1876,8 +1912,12 @@ proc begin()
         kept = 1
     end
     bases[globals] = facts[row_globals + which]
-    set_early(bases[globals])
+    early = bases[globals]
+    if early > most_early
+        early = most_early
+    end
     first_values()
+    selected = 0
     depth = 0
     loop = 0
     counting = 1
@@ -1957,8 +1997,8 @@ proc go_over()
             end
             if t == t_joined
                 next()
-            else if counting != 0
-                next_line()
+            else
+                lines(1)
             end
         end
     end
@@ -2012,6 +2052,7 @@ proc compile()
     repeat
         clear(tops)
         clearing = 1
+        numbers = 0
         repeat
             changed = 0
             go_over()
@@ -2039,15 +2080,15 @@ proc main()
         ask(q_compiler)
     end
     rewind_()
-    if next_most != 0
-        restart
-    end
-    if key_ == key_no
+    if next_most == 0
+        if key_ != key_no
+            send(79)
+            send(75)
+            return
+        end
         // Go behind the compiler and the source on the same cassette, and start.
         skip_programs(segments)
         skip_source()
-        restart
     end
-    send(79)
-    send(75)
+    restart
 end

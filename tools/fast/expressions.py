@@ -358,7 +358,16 @@ class Expressions:
         if all(isinstance(x, int) for x in a + b) and (self.opt or not dest):
             x, y = [sum(n << (8 * i) for i, n in enumerate(v)) for v in (a, b)]
             return finish(t, literal(OPS[op](x, y), w))
+        if self.opt == 2 and w == 2 and b[:1] == (8,) and not any(b[1:]):
+            # A byte only changes its place.
+            if op == "shl":
+                return finish(t, (0, a[0]))
+            if op == "shr":
+                return finish(t, (*a[1:], 0)[:2])
         d = dest[1] if dest and self.opt else self.scratch(w)
+        if w == 2 and op != "+" and d[0] in (*a[1:], *b[1:]):
+            # The low byte of the result would overwrite a shifted one.
+            d = self.scratch(w)
         if op in ("+", "-"):
             self.addsub(d, a, b, op == "-")
         elif op == "*":
@@ -368,7 +377,8 @@ class Expressions:
         elif op in ("shl", "shr"):
             self.shift(d, a, b, op == "shr")
         else:
-            self.bitwise(op, d, a, b)
+            # A truth value is 0 or 1.
+            self.bitwise(op, d, a, b, bits=1 if t == "bool" else 8)
         return finish(t, d)
 
     def call(self, e, direct_result=False):

@@ -8,6 +8,7 @@ from .syntax import walk
 # A byte indexes a table of up to SHORT values. A longer one takes a word and
 # lies on several ROM pages. The routine that finds the page works up to LONG.
 SHORT, CHUNK, LONG = 224, 248, 31 * 256
+BLOCK = 64
 
 
 class Aggregates:
@@ -162,19 +163,31 @@ class Aggregates:
         """Return the label of one lookup routine if copies would cost more.
 
         A call takes 14 ticks more than an inline copy. Two reads of a short
-        table therefore stay inline.
+        table therefore stay inline. But one with more than BLOCK bytes cannot be
+        divided between two pages, and a routine of its own goes wherever there is room.
         """
         shared = name in self.global_env
+        # A procedure of the common part comes out the same in each segment, whatever else
+        # reads the table there.
+        common = shared and self.proc.common
         key = "" if shared else self.proc.name, name
-        if key not in self.tables:
+        if (key, common) not in self.copies:
             procs = self.procs.values() if shared else [self.proc]
             reads = sum(
-                x[:2] == ("index", name) for p in procs for x in walk(p.body) if x
+                x[:2] == ("index", name)
+                for p in procs
+                if p.common or not common
+                for x in walk(p.body)
+                if x
             )
             copies = (reads - 1) * len(values)
-            if len(values) > SHORT:
-                copies = len(values)
-            self.tables[key] = (self.label() if copies > 16 else None), values
+            if common or len(values) > (BLOCK if self.opt == 2 else SHORT):
+                copies = max(copies, len(values))
+            self.copies[key, common] = copies
+        if self.copies[key, common] <= 16:
+            return None
+        if key not in self.tables:
+            self.tables[key] = self.label(), values
         return self.tables[key][0]
 
     def table_routines(self):

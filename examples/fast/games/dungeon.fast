@@ -38,8 +38,9 @@ const storey = 140
 const doors = 240
 byte world[1536]
 byte known[1536]
-// A page for each kind with a picture of 16 by 16. 0 lets what is behind it through.
-byte looks[3328]
+// A page for each kind with a picture of 16 by 16. 0 lets what is behind it through. Behind them
+// four pages have the pictures of what is far away, for four kinds each.
+byte looks[4352]
 // How far a ray goes while it crosses one place from west to east, in 1/256 of a place, for
 // 64 columns and 8 of the 16 directions. The highest bit tells that it goes to the west.
 // The low bytes take two pages and the high ones too. These pages follow:
@@ -102,10 +103,10 @@ proc enter_level(n: byte)
     floor += n
 end
 
-// How many steps each place is away from this one. A door can be opened, and 255 stands for
-// walls and what is in the way.
-proc flood(from: byte)
-    for i = 0 to 255
+// How many steps each place is away from this one, if there are no more than MOST. A door can be
+// opened, and 255 stands for walls, what is in the way and all that is farther.
+proc flood(from: byte, most: byte)
+    for i = 255 downto 0
         away[i] = 255
     end
     away[from] = 0
@@ -116,6 +117,9 @@ proc flood(from: byte)
         byte p = queue[head]
         head += 1
         byte next = away[p] + 1
+        if next > most
+            return
+        end
         for k = 0 to 3
             byte q = p + steps[k]
             // Nothing is there, 0, or a door, 3.
@@ -152,8 +156,35 @@ table things = " ---", "/¤%%", "I===", "I##(", "I###",
   " /==", " I##", " I==", " I##", " \==",
   "   I", "   I", "  /=", "  \(", "   *"
 table pillar_ = "   I####"
+// What is too far away for the large pictures: monsters, then things. Each has the left halves of four
+// rows with 8 columns and of two rows with 4. Most things have only the lower half of that.
+table small = "          () (O#  (O",
+  "  (O /-H   H  I¤ (/H",
+  "  /O/##WWI##  I¤(OW#",
+  " I@# \V=/###(##¤/@##",
+  "\¤/\\#(* \VV/#==\*/V",
+  "  /%  I= %",
+  "   (  /+ (",
+  "   I  -+ +",
+  "  ## ##¤##",
+  "  *W  I# W",
+  "  I#  I#  I#  I# I I",
+  "  /=  \# #",
+  "   I  /*         *  ",
+  "     -=# ="
+// What the screen shows first
+table title = "П О Д З Е М Е Л Ь Е", 13, 10, 13, 10,
+  "НА ШЕСТОМ ЭТАЖЕ ЛЕЖИТ КОРОНА, И ЕЕ СТЕРЕЖЕТ ДРАКОН.", 13, 10, 13, 10,
+  "8 2    ВПЕРЕД, НАЗАД       ПУСК  УДАР", 13, 10,
+  "4 6    ПОВОРОТ             5     КАРТА", 13, 10,
+  "7 9    ШАГ ВБОК            0     ЖДАТЬ", 13, 10
+table choice = "3      ОТЛОЖИТЬ ИГРУ", 13, 10, 13, 10,
+  "(C) LLM, DANILA SUKHAREV, 2026", 13, 10, 13, 10,
+  "ПУСК  НОВАЯ ИГРА     3  ОТЛОЖЕННАЯ "
 byte kept[160]
 page picture
+// The columns of a left half and of the right one have this sum.
+byte mirror
 // This number tells that a game has just come from a cassette. Memory keeps it while the card
 // loads the beginning of the program once more.
 const brought = 47802
@@ -176,7 +207,7 @@ proc show(k: byte, code: byte)
     else if code == ")"
         code = "("
     end
-    picture[k xor 15] = code
+    picture[(k and 240) * 2 + mirror - k] = code
 end
 
 // A dark rim around a picture keeps it apart from what is behind it.
@@ -195,9 +226,41 @@ proc rim()
     end
 end
 
+// Pictures with few characters, drawn for that size. PAINT in the last part of the game finds their
+// rows: every fourth one belongs to the same kind. Those with 8 columns are in every other column,
+// and those with 4 are between them.
+proc paint_far()
+    byte m = 0
+    mirror = 16
+    for kind = 0 to 13
+        picture = looks
+        picture += 13 + (kind and 3)
+        byte lower = 128
+        if kind < 5 or kind == 10 or kind == 12
+            lower = 0
+        end
+        byte k = (kind and 12) * 4 + 1 + lower
+        byte across = 2
+        repeat
+            byte down_ = across * 32
+            repeat
+                repeat
+                    show(k, small[m])
+                    m += 1
+                    k += across
+                until k and 8
+                k += down_ - 8
+            until k < down_
+            k += 33 + lower
+            across += 2
+        until across == 6
+    end
+end
+
 proc paint()
+    mirror = 15
     for a = 0 to 255
-        for b = 0 to 12
+        for b = 0 to 16
             picture = looks
             picture += b
             picture[a] = 0
@@ -251,6 +314,7 @@ proc paint()
         rim()
         picture += 1
     end
+    paint_far()
 end
 
 // Take up a game from a cassette. The builder makes the same levels from their number again.
@@ -261,10 +325,9 @@ proc bring()
     rewind
     load "ИГРА", kept[0 : 160]
     load "КАРТА", known[0 : 1536]
-    for i = 0 to 47
-        thing[i].place = kept[i]
-        thing[i].kind = kept[i + 48]
-        thing[i].hits = kept[i + 96]
+    page things_ = thing
+    for i = 0 to 143
+        things_[i] = kept[i]
     end
     x = kept[144]
     y = kept[145]
@@ -286,18 +349,8 @@ end
 proc main()
     byte pressed
     put clear
-    print "П О Д З Е М Е Л Ь Е"
-    print
-    print "НА ШЕСТОМ ЭТАЖЕ ЛЕЖИТ КОРОНА, И ЕЕ СТЕРЕЖЕТ ДРАКОН."
-    print
-    print "8 2    ВПЕРЕД, НАЗАД       ПУСК  УДАР"
-    print "4 6    ПОВОРОТ             5     КАРТА"
-    print "7 9    ШАГ ВБОК            0     ЖДАТЬ"
-    print "3      ОТЛОЖИТЬ ИГРУ"
-    print
-    print "(C) LLM, DANILA SUKHAREV, 2026"
-    print
-    put "ПУСК  НОВАЯ ИГРА     3  ОТЛОЖЕННАЯ "
+    put title[0 : 197]
+    put choice[0 : 93]
     paint()
     if sign == brought
         sign = 0
@@ -502,12 +555,17 @@ proc fill(goal: byte)
     end
 end
 
+// So much of a cosine
+proc share(n: byte, of: fixed): fixed
+    return way[n] * of
+end
+
 // Each cosine comes from the two before it.
 proc directions()
     way[0] = 1.0
     way[1] = 0.980785
     for n = 2 to 31
-        way[n] = way[n - 1] * 1.96157 - way[n - 2]
+        way[n] = share(n - 1, 1.96157) - way[n - 2]
     end
 end
 
@@ -516,7 +574,7 @@ proc rays()
     for h = 0 to 7
         put "."
         // What a column adds, on a screen that is 1.32 wide
-        fixed slope = way[abs(integer(h) * 2 - 8)] * 0.020625
+        fixed slope = share(abs(integer(h) * 2 - 8), 0.020625)
         fixed part = way[h * 2] + slope * 31.5
         for c = 0 to 63
             fixed size = abs(part)
@@ -566,9 +624,13 @@ proc depths()
         dark[i] = fades[far_]
         ground[i] = " "
         if i > 63
-            ground[i] = tiles[(i shr 6) * 8 + (i and 7) - 8]
+            ground[i] = tiles[(far_ and 12) * 2 + (i and 7) - 8]
         end
-        sizes[i] = max(1, i shr 1 and 63)
+    end
+    for n = 0 to 127
+        byte rows = max(1, n and 63)
+        sizes[n * 2] = rows
+        sizes[n * 2 + 1] = rows
     end
     for k = 1 to 14
         sizes[k] = 64 / k
@@ -597,7 +659,7 @@ proc build()
         origin += 7919
         dig(start)
         open()
-        flood(start)
+        flood(start, 254)
         start = farthest()
         furnish(start)
         if life == 0
@@ -636,13 +698,29 @@ byte now
 const shade = 64
 const far = 128
 const lid = 192
-byte columns[1536]
+byte columns[2048]
 // The view that is new, and the one before it
 page view
 page before
 byte row[64]
-// The last wall that a ray has met. Another one begins with a line.
-byte edge
+// The columns of a row come in groups of eight. This is the least height of the walls in each
+// group, at the number that its first column has from SHADE on. One page is for what is above the
+// horizon and one for what is below it.
+page lows
+// The group that the things of this row begin in, and how many columns they cover from there on
+byte start_
+byte span_
+// Where the player stands, and how far the lines of the plan are from there in each direction, in
+// 1/16 of a place
+byte stand
+byte east
+byte west
+byte south
+byte north
+// The place of the wall at the end of each ray of the new view from FAR on. From
+// LID on comes 1 if the ray has met the side of the wall, or a number of its own if it has crossed
+// an edge or ends far away. This is on the first page of LOWS, which needs only the numbers below.
+page met
 // Where the lengths of the rays stand for the present direction, and how they turn
 page low_x
 page low_y
@@ -692,14 +770,21 @@ const found = 15
 const on_floor = 16
 const lives = 17
 const strong = 18
+// Behind these there are the names of what never moves, as far from their kinds as FIXED_, and DOOR.
+const fixed_ = 3
+const door = 22
 table words = "        КРЫСА   СКЕЛЕТ  УПЫРЬ   ТРОЛЛЬ  ДРАКОН  ЗОЛОТО  ЗЕЛЬЕ   ",
-  "МЕЧ     ЛЕСТНИЦАКОРОНА  БЬЕТ    УБИТ    УДАР    МИМО    НАЙДЕНО ЭТАЖ    ЖИЗНЬ   СИЛА    "
+  "МЕЧ     ЛЕСТНИЦАКОРОНА  БЬЕТ    УБИТ    УДАР    МИМО    НАЙДЕНО ЭТАЖ    ЖИЗНЬ   СИЛА    ",
+  "КОЛОННА БОЧКА   ЛАМПА   ДВЕРЬ   "
 // The cosines of the 16 directions and of those halfway between them, times 32
 table bend: sbyte = 32, 31, 30, 27, 23, 18, 12, 6, 0, -6, -12, -18, -23, -27, -30, -31, -32, -31, -30, -27, -23, -18, -12, -6, 0, 6, 12, 18, 23, 27, 30, 31
 // A free place, a wall, something in the way and a door on the map
 table marks = ".#O+"
 // How far half a step goes in each direction, in 1/16 of a place
 table stride: sbyte = 8, 7, 6, 3, 0, -3, -6, -7, -8, -7, -6, -3, 0, 3, 6, 7
+
+// From a column to the next one that has its ray already, and behind that the half of each step
+table gaps = 8, 1, 2, 1, 4, 1, 2, 1, 0, 0, 1, 0, 2, 0, 0, 0, 4
 
 proc add(code: byte)
     if length(news) < 62
@@ -783,13 +868,6 @@ proc part(d: word, n: byte): word
     return sum shr 4
 end
 
-// The length of a ray between two lines of the plan, and 32768 more if it goes backwards
-proc ray(table_: page, k: byte, back: byte): word
-    word length = table_[k]
-    table_ += 2
-    return (word(byte(table_[k] + back)) shl 8) + length
-end
-
 // A length in 1/16 of a place
 proc nearby(length: word): byte
     if length > 4095
@@ -858,45 +936,60 @@ proc brink(edges: page, c: byte, limit: byte, old: byte, new: byte): byte
     return new
 end
 
+// What a view keeps of a column
+proc column(c: byte, away_: byte, up_: byte, down_: byte, look: byte)
+    view[c] = up_
+    view[c + shade] = look
+    view[c + far] = away_
+    view[c + lid] = down_
+end
+
+// Follow a ray until it meets a wall.
 proc cast(c: byte)
-    byte place = here()
-    word dx = ray(low_x, from_x + c, back_x)
-    word dy = ray(low_y, from_y + c, back_y)
+    byte place = stand
     byte step_x = 1
-    byte step_y = 16
-    byte left = 16 - (x and 15)
-    if dx > 32767
-        dx -= 32768
+    byte left = east
+    page table_ = low_x
+    byte k = from_x + c
+    byte low = table_[k]
+    table_ += 2
+    k = table_[k] + back_x
+    if k > 127
+        k -= 128
         step_x = 255
-        left = x and 15
+        left = west
     end
+    word dx = (word(k) shl 8) + low
     word sx = part(dx, left)
-    left = 16 - (y and 15)
-    if dy > 32767
-        dy -= 32768
+    byte step_y = 16
+    left = south
+    table_ = low_y
+    k = from_y + c
+    low = table_[k]
+    table_ += 2
+    k = table_[k] + back_y
+    if k > 127
+        k -= 128
         step_y = 240
-        left = y and 15
+        left = north
     end
+    word dy = (word(k) shl 8) + low
     word sy = part(dy, left)
     bool side
     word length
-    byte away_
-    page high = view
-    high += 1
-    page deep = high
-    deep += 1
+    byte kind
+    byte mark = 0
     byte limit_up = 255
     byte limit_down = 255
     byte storey_ = eyes
-    byte kind
     repeat
         side = sx < sy
-        length = sy
         if side
             length = sx
             sx += dx
             place += step_x
         else
+            length = sy
             sy += dy
             place += step_y
         end
@@ -911,39 +1004,144 @@ proc cast(c: byte)
                 uneven = true
             end
             storey_ = kind and storey
+            mark = c + 2
             distance = nearby(length)
             byte old = over[distance]
-            byte low = under[distance]
+            low = under[distance]
             face = shaded(distance, side)
             storeys(storey_)
-            limit_up = brink(high, c, limit_up, old, over[distance])
+            limit_up = brink(view + 1, c, limit_up, old, over[distance])
             // A lower floor begins behind an edge of one row.
             old = under[distance]
             if old > low and low > 2
                 old = low - 2
             end
             face = "="
-            limit_down = brink(deep, c, limit_down, low, old)
+            limit_down = brink(view + 2, c, limit_down, low, old)
         end
     until false
-    away_ = nearby(length)
-    view[c + far] = away_
-    view[c] = min(limit_up, over[away_])
-    view[c + lid] = min(limit_down, under[away_])
-    if storey_ != eyes
-        storeys(eyes)
+    byte away_ = nearby(length)
+    byte up_ = over[away_]
+    byte down_ = under[away_]
+    if mark != 0
+        up_ = min(limit_up, up_)
+        down_ = min(limit_down, down_)
+        if storey_ != eyes
+            storeys(eyes)
+        end
     end
     byte look = shaded(away_, side)
     if kind and 2
         look = "Ш"
     end
-    if c != 0 and place != edge
-        if away_ < 73
-            look = "I"
-        end
+    column(c, away_, up_, down_, look)
+    if away_ > 95
+        // A ray 8 columns further on may be more than a place away.
+        mark = c + 2
     end
-    edge = place
-    view[c + shade] = look
+    met[c + far] = place
+    met[c + lid] = mark + side
+end
+
+// What lies between two rays that have met the same side of the same place is that wall, and only
+// its distance has to be worked out, as the product of two numbers.
+proc between(c: byte, last: byte)
+    byte place = met[c + far]
+    page shades = heights + 4
+    page low = low_y
+    byte from = from_y
+    byte wall = place and 240
+    byte own = y
+    if met[c + lid] != 0
+        shades += 1
+        low = low_x
+        from = from_x
+        wall = place shl 4
+        own = x
+    end
+    page high = low
+    high += 2
+    // The way to the wall in this direction, in 1/16 of a place
+    byte way_ = own - wall - 16
+    if wall > own
+        way_ = wall - own
+    end
+    bool door = (floor[place] and 2) != 0
+    byte away_ = view[c + far]
+    bool slanted = away_ != view[last + far]
+    byte steps_ = 7
+    while slanted and way_ < 128
+        way_ += way_
+        steps_ -= 1
+    end
+    bool new = true
+    byte up_
+    byte down_
+    byte look = "Ш"
+    repeat
+        c += 1
+        if c == last
+            return
+        end
+        if slanted
+            byte k = from + c
+            byte small = low[k]
+            k = high[k] and 127
+            if k > 15
+                small = small and 240
+            end
+            word length = (word(k) shl 8) + small
+            word sum = 0
+            k = way_
+            for n = steps_ downto 0
+                sum += sum
+                if k and 128
+                    sum += length
+                end
+                k += k
+            end
+            away_ = sum shr 8
+            new = true
+        end
+        if new
+            up_ = over[away_]
+            down_ = under[away_]
+            if not door
+                look = shades[away_]
+            end
+            new = false
+        end
+        column(c, away_, up_, down_, look)
+    until false
+end
+
+// Cast only those rays that are needed. Two rays that are less than a place apart where they end
+// have nothing between them that neither of them meets. Otherwise a ray halves the gap.
+proc rays()
+    cast(0)
+    byte left = 0
+    repeat
+        byte gap = gaps[left and 7]
+        byte last = min(left + gap, 63)
+        if gap == 8
+            cast(last)
+        end
+        while true
+            if met[left + far] == met[last + far] and met[left + lid] == met[last + lid] or gap == 1
+                break
+            end
+            gap = gaps[gap + 8]
+            last = left + gap
+            cast(last)
+        end
+        if last != left + 1
+            between(left, last)
+        else if met[left + far] != met[last + far] and view[last + far] < 73
+            // Another piece of wall begins with a line.
+            view[last + shade] = "I"
+        end
+        left = last
+    until left == 63
 end
 
 // Put a thing into the list. It is so far AHEAD, and ASIDE is from 0 on the left to twice
@@ -1071,12 +1269,30 @@ proc paint(i: byte, walls: page)
     byte u = sizes[wide + middle_]
     byte c = seen[i].middle - wide - wide
     wide = wide * 4
+    byte end_ = min(far, c + wide + shade)
+    if start_ != far
+        end_ = max(end_, start_ + span_)
+    end
+    byte begin_ = shade
+    if c < width
+        begin_ += c and 56
+    end
+    start_ = min(start_, begin_)
+    span_ = end_ - start_
     picture = looks
     byte kind = seen[i].kind
     byte apart = seen[i].apart
     if kind >= pillar
         kind -= 5
-    else if kind > crown
+    else if kind > crown and wide < 12
+        kind = 14
+    end
+    kind -= 1
+    if wide < 12
+        // These pictures have a size of their own.
+        v += (kind and 12) * 4 - 32
+        kind = (kind and 3) + 13
+    else if kind >= crown and seen[i].kind < pillar
         // On its back and half as high, with the feet in the air
         if v < 128
             return
@@ -1084,7 +1300,7 @@ proc paint(i: byte, walls: page)
         v = 255 - v - v
         // The rows above its head are empty, and a rat has more of them.
         byte empty = 32
-        if kind == remains + 1
+        if kind == remains
             empty = 112
         end
         if v > 255 - empty
@@ -1093,7 +1309,7 @@ proc paint(i: byte, walls: page)
         v = (v + empty) and 240
         kind -= remains
     end
-    picture += kind - 1
+    picture += kind
     repeat
         if c < width
             if away_ < walls[c + far]
@@ -1126,20 +1342,20 @@ end
 proc tell(line: byte)
     at line, 0
     byte i = 0
-    while i < 62
-        byte code = " "
-        if i < length(news)
-            code = news[i]
-        end
-        put code
+    while i != length(news)
+        put news[i]
+        i += 1
+    end
+    byte blank = " "
+    while i != 62
+        put blank
         i += 1
     end
     clear_string(news)
 end
 
-// Put what stands in this row into ROW, and tell whether there is anything.
-proc standing(walls: page, off: byte): bool
-    bool any_ = false
+// Put what stands in this row into ROW.
+proc standing(walls: page, off: byte)
     byte m = 0
     while m < count
         byte i = seen[m].order
@@ -1149,68 +1365,111 @@ proc standing(walls: page, off: byte): bool
         end
         if reach >= off
             paint(i, walls)
-            any_ = true
         end
         m += 1
     end
-    return any_
 end
 
 // Walls and the floor fill the gaps between what ROW holds, and so do the edges of floors and
 // ceilings. ROW is empty after that.
-proc crowded(walls: page)
-    byte c = 0
+proc crowded(walls: page, c: byte)
     repeat
         byte code = row[c]
         if code != 0
             row[c] = 0
+        else if walls[c + plane] >= full
+            code = walls[c + shade]
         else
-            code = walls[c + plane]
-            if code >= full
-                code = walls[c + shade]
-            else
-                if code == part_
+            if uneven
+                if band[c + far] >= full
+                    if band[c + lid] != 255
+                        // The floor behind an edge is lower, and dark.
+                        code = " "
+                    end
+                else if band[c] >= full
+                    code = band[c + shade]
+                end
+            end
+            if code == 0
+                if walls[c + plane] == part_
                     code = rim
                 else
                     code = ground[c + base]
-                end
-                if uneven
-                    if band[c + far] >= full
-                        if band[c + lid] != 255
-                            // The floor behind an edge is lower, and dark.
-                            code = " "
-                        end
-                    else if band[c] >= full
-                        code = band[c + shade]
-                    end
                 end
             end
         end
         put code
         c += 1
-    until c == width
+    until (c and 7) == 0
 end
 
-// Most rows have only walls and go straight to the display.
-proc bare(walls: page)
-    byte c = 0
+// Nothing but walls and the floor
+proc bare(walls: page, c: byte)
     repeat
-        byte high = walls[c]
-        if high >= full
+        if walls[c] >= full
             put walls[c + shade]
-        else if high == part_
+        else if walls[c] == part_
             put rim
         else
             put ground[c + base]
         end
         c += 1
-    until c == width
+    until (c and 7) == 0
+end
+
+// The least height in each group of columns, in numbers that begin at FROM
+proc lowest(walls: page, from: byte, into: page)
+    byte c = shade
+    repeat
+        byte low = 255
+        byte k = 8
+        repeat
+            if walls[from] < low
+                low = walls[from]
+            end
+            from += 1
+            k -= 1
+        until k == 0
+        into[c] = low
+        c += 8
+    until c == far
+end
+
+// One row of the picture. C is the number of the character of a wall.
+proc display_row(walls: page)
+    byte c = shade
+    repeat
+        if lows[c] >= full and byte(c - start_) > span_
+            // Nothing but walls
+            repeat
+                put walls[c]
+                c += 1
+                put walls[c]
+                c += 1
+                put walls[c]
+                c += 1
+                put walls[c]
+                c += 1
+            until (c and 7) == 0
+        else
+            if uneven or byte(c - start_) <= span_
+                crowded(walls, c - shade)
+            else
+                bare(walls, c - shade)
+            end
+            c += 8
+        end
+    until c == far
 end
 
 // Draw what stands in a view.
 proc scene(walls: page)
     put 1
     byte line = top
+    lowest(walls, 0, columns + 6)
+    if uneven
+        lowest(walls, lid, columns + 7)
+    end
     repeat
         // The horizon lies between 12 and 13.
         byte off = 13 - line
@@ -1220,9 +1479,13 @@ proc scene(walls: page)
         band = walls
         band += 1
         plane = 0
+        lows = columns + 6
         if not above
             band += 1
             plane = lid
+            if uneven
+                lows += 1
+            end
             off = line - 12
             rim = 34
             base = 64
@@ -1235,11 +1498,10 @@ proc scene(walls: page)
         end
         full = off + off
         part_ = full - 1
-        if standing(walls, off) or uneven
-            crowded(walls)
-        else
-            bare(walls)
-        end
+        start_ = far
+        span_ = 0
+        standing(walls, off)
+        display_row(walls)
         if opening
             wait 30
         end
@@ -1280,11 +1542,54 @@ proc slide(rays: page, left: bool)
     until more == 0
 end
 
+// The number in the list of the nearest thing that covers the middle of the picture, or 255. It has
+// one of the kinds up to MOST. A lamp hides nothing.
+proc facing(most: byte): byte
+    byte i = count
+    byte found_ = 255
+    while i != 0
+        i -= 1
+        byte k = seen[i].order
+        byte half = seen[k].half * 2
+        if byte(seen[k].middle - width / 2 + half) < byte(half * 2) and seen[k].kind <= most
+            if seen[k].far < view[width / 2 + far]
+                found_ = k
+                if seen[k].kind != lamp
+                    return k
+                end
+            end
+        end
+    end
+    return found_
+end
+
+// What is in front of the player, if nothing else has happened
+proc name_it()
+    byte k = facing(lamp)
+    if k == 255
+        if view[width / 2 + shade] == "Ш"
+            say(door)
+        end
+        return
+    end
+    k = seen[k].kind
+    if k >= pillar
+        k += fixed_
+    else if k > crown
+        say(k - remains)
+        k = killed
+    end
+    say(k)
+end
+
 // Show the view and what stands in it, which needs no new rays.
 proc look()
     top = tilt
     find(heading * 2, 1)
     scene(view)
+    if length(news) == 0
+        name_it()
+    end
     tell(15)
     say(on_floor)
     say_number(level + 1)
@@ -1305,22 +1610,23 @@ proc draw(by: byte)
         now = 1
     end
     top = tilt
-    trail[here()] = now
+    stand = here()
+    trail[stand] = now
+    west = x and 15
+    east = 16 - west
+    north = y and 15
+    south = 16 - north
     page other = before
     before = view
     view = other
-    eyes = floor[here()] and storey
+    eyes = floor[stand] and storey
     storeys(eyes)
     bool was = uneven
     uneven = eyes != 0
     if uneven
         clear_edges(view)
     end
-    byte c = 0
-    repeat
-        cast(c)
-        c += 1
-    until c == width
+    rays()
     bool is = uneven
     if by != 0
         // If one of the two views has edges, both need the pages for them.
@@ -1390,7 +1696,7 @@ end
 
 // Everything alive that is near opens a door, comes closer by a place, or attacks.
 proc prowl()
-    flood(here())
+    flood(here(), 7)
     byte i = first
     repeat
         byte kind = thing[i].kind
@@ -1433,24 +1739,13 @@ end
 
 // At the nearest that is alive and stands in front of the player
 proc strike()
-    byte i = count
-    while i != 0
-        i -= 1
-        byte k = seen[i].order
-        // It has to cover the middle of the picture.
-        byte aim = seen[k].half * 2
-        aim = seen[k].middle - width / 2 + aim
-        if seen[k].kind <= dragon
-            if seen[k].half > 3
-                if aim < seen[k].half * 4
-                    k = seen[k].thing
-                    hurt(k, chance(4) + 1 + power)
-                    return
-                end
-            end
-        end
+    byte k = facing(dragon)
+    if k == 255 or seen[k].half < 4
+        say(missed)
+    else
+        k = seen[k].thing
+        hurt(k, chance(4) + 1 + power)
     end
-    say(missed)
 end
 
 // What lies where the player stands
@@ -1543,6 +1838,7 @@ proc main()
     trail = known
     trail += level
     view = columns
+    met = columns + 6
     before = view
     before += 3
     put clear
@@ -1611,10 +1907,9 @@ proc keep()
     byte any
     print "ПОСТАВЬТЕ КАССЕТУ ДЛЯ ИГРЫ И НАЖМИТЕ ПУСК"
     key any
-    for i = 0 to 47
-        kept[i] = thing[i].place
-        kept[i + 48] = thing[i].kind
-        kept[i + 96] = thing[i].hits
+    page things_ = thing
+    for i = 0 to 143
+        kept[i] = things_[i]
     end
     kept[144] = x
     kept[145] = y

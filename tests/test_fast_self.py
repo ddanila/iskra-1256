@@ -2199,6 +2199,92 @@ end
         )
         self.assertEqual(selfhost.compile_and_run(text)["result"], on_host(text))
 
+    def test_part_of_a_table(self):
+        """The procedure that reads it stands behind the last END, whatever lines follow."""
+        table = 'table title = "ABC", 13, 10, "DEF"\n'
+        show = "proc {}()\nput title[0 : 8]\n{}end\n"
+        last = 'proc main()\nput "G"\nend\n'
+        for lines in (0, 1, 3, 254, 300):
+            gap = "// A\n" * lines
+            cases = (
+                ("byte x\nsegment\n" + table + show.format("main", "restart\n"), last),
+                (table + show.format("show", ""), 'proc main()\nshow()\nput "G"\nend\n'),
+            )
+            for first, second in cases:
+                text = f"{first}{gap}segment\n{second}"
+                with self.subTest(lines=lines, text=first):
+                    made = selfhost.compile_and_run(text)
+                    self.assertEqual(made["stops"][-1].shown, "ABC\r\nDEFG")
+                    wrong = text.replace('"G"', "1 +")
+                    with self.assertRaises(selfhost.Error) as caught:
+                        selfhost.compile_and_run(wrong)
+                    line = wrong[: wrong.index("1 +")].count("\n") + 1
+                    self.assertEqual(caught.exception.line, line)
+
+    def test_parts_of_the_last_tables(self):
+        """Each segment knows which of these procedures the common part has."""
+        tables = "".join(f"table t{i} = {66 + i}, 65\n" for i in range(19))
+        ask = 'if t18[0 : 2] == a[0 : 2]\nput "1"\nend\nif t16[0 : 2] != a[0 : 2]\nput "2"\nend\n'
+        text = f"{tables}byte a[9]\nproc same()\na[0] = 84\na[1] = 65\n{ask}end\n"
+        for end in ("restart\n", ""):
+            text += f"segment\nproc main()\na[(a[(1 + 1) * 2] + 2) - 1] = 1\nsame()\n{ask}{end}end\n"
+        self.assertEqual(selfhost.compile_and_run(text)["stops"][-1].shown, "12121212")
+
+    def test_first_values_that_call(self):
+        """What stands outside the procedures of the common part calls something, and that of the
+        segment does not, while a procedure is called before it is known."""
+        text = "fixed f = 1.5\nword n = 300\ntable t = 65, 66\nbyte a = n / 7\n"
+        text += "segment\nproc main()\nput t[0 : 2]\nrestart\nend\n"
+        text += "segment\nproc main(): byte\nput t[0 : 2]\nreturn a\nend\n"
+        made = selfhost.compile_and_run(text)
+        self.assertEqual(made["result"], 42)
+        self.assertEqual(made["stops"][-1].shown, "ABAB")
+
+    def test_condition_at_a_page(self):
+        """A comparison that begins a page tests what it has loaded."""
+        selfhost.generation(1)
+
+        def check(n):
+            body = "a += 1\nif no\nreturn 1\nend\n" * 90
+            text = f"const no = 0\n{START}byte a = 0\na = a xor 64\n"
+            text += "a += 0\n" * n + body + "return a\nend\n"
+            return selfhost.compile_and_run(text)["result"], on_host(text)
+
+        with ThreadPoolExecutor(6) as pool:
+            for made, wanted in pool.map(check, range(6)):
+                self.assertEqual(made, wanted)
+
+    def test_selected_page(self):
+        """An array is selected once, and again after anything that selects another page."""
+        head = "byte one[16] = 1\nbyte two[16] = 2\nbyte wide[512]\n"
+        head += "proc touch(n: byte): byte\ntwo[n] += 5\nreturn two[n]\nend\n"
+        start = "page p = one\nbyte i = 3\nword n = 300\n"
+        cases = {
+            "one[i] = 7\none[i + 1] = one[i] + 1\nreturn one[4]": 8,
+            "p[i] = 9\np = two\nreturn p[i]": 2,
+            "p = two\np[i] = 9\np = one\nreturn p[i] + two[i]": 10,
+            "one[i] = touch(i)\nreturn one[i] + two[i]": 14,
+            "one[i] = 4\ntouch(i)\none[i + 1] = 6\nreturn one[i] + one[i + 1]": 10,
+            "wide[n] = 50\nwide[n - 256] = 7\nwide[n] += 1\nreturn wide[300] - wide[44]": 44,
+            "one[i] = 4\nwide[n] = 9\none[i] += 1\nreturn one[i] + wide[n]": 14,
+            "for k = 0 to 3\none[k] = k\np = two\nend\nreturn one[2] + p[1]": 4,
+            "if i == 3\np = two\nend\np[i] += 1\nreturn p[i] + one[i]": 4,
+            "if i == 4\ntwo[i] = 1\nend\none[i] += 1\nreturn one[i]": 2,
+        }
+        self.check_results(head, start, cases)
+
+    def test_registers_of_segments(self):
+        """A segment without fractions has registers for its procedures, and shares the cells of
+        the common variables with one that needs them for the library."""
+        text = "fixed f = 1.5\nbyte a = 3\nword w = 1000\n"
+        text += "proc more(n: byte): word\nbyte m = n + a\nreturn w + m\nend\n"
+        text += "segment\nproc main()\nf = f * 2.5\na += byte(integer(f))\nw = more(4)\nrestart\nend\n"
+        text += "segment\nproc deep(x: byte): byte\nbyte y = x + 1\nw = more(y)\nreturn y + a\nend\n"
+        text += "proc main()\nbyte k = 5\nfor i = 0 to 9\nk += deep(i)\nend\na = k\nrestart\nend\n"
+        text += "segment\nproc main(): byte\nf = f + 0.25\nw += a + word(integer(f * 4.0))\nreturn byte(w) xor byte(w shr 8)\nend\n"
+        made = selfhost.compile_and_run(text, kib=selfhost.LEAST)
+        self.assertEqual(made["result"], on_host(text))
+
     def test_library(self):
         """The compiler that makes the tokens of the library makes the same ones with it in
         place, and a program gets only what it uses."""
@@ -2428,8 +2514,9 @@ end
             (SEGMENTS.replace("restart\nend\n", "restart\n"), 5, 14, True),
             ("table a = 1" + 224 * ", 1" + "\n" + whole, 4, 1, False),
         ]
-        # One number below those of the library stands for 0 and != together.
-        many = selfhost.SHARED - selfhost.VARIABLES
+        # Three numbers below those of the library stand for a small number and the operator
+        # behind it: 0 and !=, 1 and +, 1 and -.
+        many = selfhost.SHARED - selfhost.VARIABLES - 2
         names = "".join(f"byte a{i} = {i}\n" for i in range(many))
         cases.append((names + whole, 13, many, False))
         # The processor remembers 16 calls, wherever the procedures stand.
@@ -2555,12 +2642,12 @@ end
             return dict(result=result, tape=tape[before[0] :])
 
         def apart(answer):
-            stops, tape = selfhost.two_cassettes(alone, answer, kib=16)
+            stops, tape = selfhost.two_cassettes(alone, answer, kib=12)
             return [s.shown.strip() for s in stops], tape
 
         with ThreadPoolExecutor(6) as pool:
-            found = pool.map(compiled, (64, 24, 16, 8))
-            same = pool.map(same_cassette, (64, 16))
+            found = pool.map(compiled, (64, 24, 12, 8))
+            same = pool.map(same_cassette, (64, 12))
             new, old = pool.map(apart, (selfhost.YES, selfhost.NO))
             rounds, results = zip(*found)
             self.assertEqual((made["rounds"], *rounds), (1, 1, 1, 2, 6))
@@ -2617,7 +2704,7 @@ end
         for more, code in ((missing, 19), (f"proc none()\n{long}\nend\n", 18)):
             changed = "\n".join([*lines[: last + 1], more, *lines[last + 1 :]])
             with self.subTest(code), self.assertRaises(selfhost.Error) as found:
-                selfhost.compile_and_run(changed, kib=16)
+                selfhost.compile_and_run(changed, kib=12)
             error = found.exception
             self.assertEqual((error.code, error.recorded), (code, 0))
 
@@ -2634,7 +2721,7 @@ end
         ):
             with self.subTest(lines):
                 late = text[:at] + lines + text[at:]
-                found = [selfhost.compile_and_run(late, kib=kib) for kib in (64, 12)]
+                found = [selfhost.compile_and_run(late, kib=kib) for kib in (64, 11)]
                 self.assertEqual([f["result"] for f in found], 2 * [on_host(late)])
                 self.assertEqual([f["rounds"] > 1 for f in found], [False, True])
                 self.assertEqual(found[0]["tape"], found[1]["tape"])

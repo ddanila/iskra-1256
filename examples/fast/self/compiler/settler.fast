@@ -477,10 +477,7 @@ end
 
 // Does the value fit a byte?
 proc is_small(i: byte): byte
-    if highs[i] + below[i] == 0
-        return 1
-    end
-    return 0
+    return highs[i] + below[i] == 0
 end
 
 // Give the operands of the node what they need, and find what has to follow it.
@@ -488,22 +485,18 @@ proc demand()
     byte op = ops[node]
     byte kind = kinds_[node]
     byte need = needs[node]
-    byte small = 0
-    if highs[node] + below[node] == 0
-        small = 1
-    end
+    byte small = is_small(node)
     if need == n_all
         need = n_word
         if small != 0
             need = n_low
         end
     end
-    // Its lower byte is enough.
-    byte bytes = small
+    byte wide = 1 - small
     if need == n_low
-        bytes = 1
+        // Its lower byte is enough.
+        wide = 0
     end
-    byte wide = 1 - bytes
     operands()
     if op == t_number
         needs[node] = 0
@@ -731,6 +724,15 @@ proc simpler(op: byte): byte
     byte kind = ops[right]
     if kind == t_number
         high = 0
+        // The number and the operator may stand as one.
+        if low == 0 and op == t_not_equal
+            out(t_not_zero)
+            return 1
+        end
+        if low == 1 and (op == t_plus or op == t_minus)
+            out(op + t_by_one)
+            return 1
+        end
     end
     wide_left = kinds_[node]
     if op == t_at_least or op == t_less
@@ -813,10 +815,6 @@ proc operate(op: byte)
         amount = 1
         // It waits until here.
         if simpler(op) != 0
-            return
-        end
-        if op == t_not_equal and ops[right] == t_number and names[right] == 0
-            out(t_not_zero)
             return
         end
         write_number(ops[right], names[right], kinds_[right])

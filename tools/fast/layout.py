@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 # The bytes of the jump at 0100 that restarts the program.
 RESTART = 5
+# What a page has for a program, without the jump to the next one
+ROOM = 253
 
 
 @dataclass
@@ -28,109 +30,168 @@ def size(op):
     return 1
 
 
+# A conditional jump to another page goes through a stub after the last group of its page, so a
+# condition that fails costs nothing extra.
+CONDITIONAL = "BW1", "BNW1", "BW2"
+
+
+class Layout:
+    """Which page each group comes to, and which jumps leave their page."""
+
+    def __init__(self, groups, external, limits, lead, base):
+        self.groups, self.limits, self.lead = groups, limits, lead
+        self.external = {key: pc // 256 for key, pc in (external or {}).items()}
+        self.first = base // 256
+        self.sizes = [sum(map(size, g.ops)) for g in groups]
+        self.labels = [[op[:-1] for op in g.ops if op.endswith(":")] for g in groups]
+        loose = [i for i, g in enumerate(groups) if g.loose]
+        self.loose = sorted(loose, key=lambda i: -self.sizes[i])
+        # The groups of each procedure
+        self.procedures = []
+        for i, g in enumerate(groups):
+            if not g.loose:
+                if not self.procedures or self.labels[i][:1] and self.labels[i][0][:3] == "fn_":
+                    self.procedures.append([])
+                self.procedures[-1].append(i)
+        # The transfers of each group, and the group that they lead to if it belongs to the same
+        # procedure
+        self.jumps = [[] for _ in groups]
+        for part in [*self.procedures, self.loose]:
+            inside = {x: i for i in part for x in self.labels[i] if not groups[i].loose}
+            for i in part:
+                for j, op in enumerate(groups[i].ops):
+                    name, _, target = op.partition(" ")
+                    if name in ("JMP", "CALL", *CONDITIONAL):
+                        to = inside.get(target) if name != "CALL" else None
+                        self.jumps[i].append((j, name, target, to))
+
+    def limit(self, page):
+        # A program that is too long may still become shorter.
+        return self.limits[page] if page < 64 else ROOM
+
+    def settle(self):
+        """The long jumps and calls, and what PLACE finds with them. Those that leave a procedure
+        become long until nothing changes."""
+        outside = set()
+        for _ in range(128):
+            wide, labels, *found = self.place(outside)
+            more = self.leaving(found[0], labels) - wide
+            if not more:
+                return wide, labels, *found
+            outside |= more
+        raise ValueError("unstable page layout")
+
+    def leaving(self, loc, labels):
+        """The jumps to another page and the calls to the other half of the ROM"""
+        found = set()
+        for i, jumps in enumerate(self.jumps):
+            page = loc[i]
+            for j, name, target, _ in jumps:
+                other = labels[target]
+                # Of a call that needs no BANK any more the reserved byte stays empty.
+                if other // 32 != page // 32 if name == "CALL" else other != page:
+                    found.add((i, j))
+        return found
+
+    def place(self, outside):
+        """Fill the pages in order. The result has the long jumps, the page of each label and of
+        each group, the groups that begin a page, the loose groups of each page, and the last
+        page."""
+        wide = set(outside)
+        loc, pages, rooms = {}, {}, {}
+        page, used, stubs = self.first, 0, set()
+        for part in self.procedures:
+            # The procedure moves only when one before it does, so here the jumps that it needs
+            # are soon known.
+            while True:
+                at, begun, left, *after = self.put(part, page, used, stubs, wide)
+                more = {
+                    (i, j)
+                    for i in part
+                    for j, _, _, to in self.jumps[i]
+                    if to is not None and at[to] != at[i]
+                }
+                if more <= wide:
+                    break
+                wide |= more
+            loc |= at
+            pages |= begun
+            rooms |= left
+            page, used, stubs = after
+        rooms[page] = self.limit(page) - used - 3 * len(stubs)
+        filled = {}
+        # The rest of each page is for loose groups, the longest first.
+        left = self.loose[:]
+        last = page
+        page = self.first
+        while left:
+            room = rooms.get(page, 0)
+            if page > last:
+                room = self.limit(page) - self.lead.get(page, 0)
+            for i in left[:]:
+                if self.sizes[i] <= room:
+                    room -= self.sizes[i]
+                    left.remove(i)
+                    filled.setdefault(page, []).append(i)
+                    loc[i] = page
+            if room == ROOM:
+                raise ValueError("instruction group exceeds page")
+            page += 1
+        labels = self.external | {x: loc[i] for i in loc for x in self.labels[i]}
+        return wide, labels, loc, pages, filled, max(last, *filled, 0)
+
+    def put(self, part, page, used, stubs, wide):
+        """Put the groups of a procedure behind what the page has already."""
+        loc, pages, rooms = {}, {}, {}
+        for i, behind in zip(part, [*part[1:], None]):
+            length = self.sizes[i]
+            # A label goes where the code behind it goes.
+            more = self.sizes[behind] if not length and behind is not None else 0
+            far = set()
+            for j, name, target, _ in self.jumps[i]:
+                if (i, j) in wide:
+                    if name in CONDITIONAL:
+                        far.add(target)
+                    else:
+                        length += 1
+            if length + 3 * len(far) > ROOM:
+                line = self.groups[i].line
+                raise ValueError(f"line {line}: instruction group exceeds page")
+            if used + length + more + 3 * len(stubs | far) > self.limit(page):
+                if not i:
+                    raise ValueError("fixed ROM overlaps startup")
+                rooms[page] = self.limit(page) - used - 3 * len(stubs)
+                page += 1
+                while (
+                    self.lead.get(page, 0) + length + more + 3 * len(far)
+                    > self.limit(page)
+                ):
+                    page += 1
+                pages[i] = page
+                used = self.lead.get(page, 0)
+                stubs = set()
+            stubs = stubs | far
+            loc[i] = page
+            used += length
+        return loc, pages, rooms, page, used, stubs
+
+
 def render(groups, external=None, reserved=(), base=0):
+    """The program as assembly, and where each line of it comes from."""
     # Boundaries between groups have ACC zero. DISPATCH via a single inline
     # vector transfers anywhere in the ROM and sets the new call bank.
     # Reserve the prefix before the first fixed byte in each page for FAST.
     # The assembly packer can still fill gaps after a fixed block.
-    limits = [253] * 64
+    limits = [ROOM] * 64
     for pc in reserved:
         limits[pc // 256] = min(limits[pc // 256], (pc & 255) - 3)
     # The Reset key starts the processor at 0100 with any value in ACC.
     restart = not base and not any(256 <= pc < 256 + RESTART + 3 for pc in reserved)
     lead = {1: RESTART} if restart else {}
-    wide = set()
-    loose = [i for i, g in enumerate(groups) if g.loose]
-    loose.sort(key=lambda i: -sum(map(size, groups[i].ops)))
-    # A conditional jump to another page goes through a stub after the last
-    # group of its page, so a condition that fails costs nothing extra.
-    conditional = ("BW1", "BNW1", "BW2")
-    def put(i, page, loc, labels):
-        for j, op in enumerate(groups[i].ops):
-            loc[i, j] = page
-            if op.endswith(":"):
-                labels[op[:-1]] = page
-
-    def fill(page, room, left, filled, *maps):
-        """Use the rest of a page for loose groups, the longest first."""
-        for i in left[:]:
-            length = sum(map(size, groups[i].ops))
-            if length <= room:
-                room -= length
-                left.remove(i)
-                filled.setdefault(page, []).append(i)
-                put(i, page, *maps)
-
-    for _ in range(128):
-        labels = {key: pc // 256 for key, pc in (external or {}).items()}
-        loc = {}
-        pages = {}
-        page = base // 256
-        used = 0
-        stubs = set()
-        left = loose[:]
-        filled = {}
-        maps = loc, labels
-
-        for i, g in enumerate(groups):
-            if g.loose:
-                continue
-            length = 0
-            far = set()
-            for j, op in enumerate(g.ops):
-                length += size(op)
-                if (i, j) in wide:
-                    name, target = op.split()
-                    if name in conditional:
-                        far.add(target)
-                    else:
-                        length += 1
-            if length + 3 * len(far) > 253:
-                raise ValueError(f"line {g.line}: instruction group exceeds page")
-            if used + length + 3 * len(stubs | far) > limits[page]:
-                if not i:
-                    raise ValueError("fixed ROM overlaps startup")
-                fill(page, limits[page] - used - 3 * len(stubs), left, filled, *maps)
-                page += 1
-                while (
-                    page < 64
-                    and lead.get(page, 0) + length + 3 * len(far) > limits[page]
-                ):
-                    page += 1
-                if page >= 64:
-                    raise ValueError("program exceeds 16 KiB ROM")
-                pages[i] = page
-                used = lead.get(page, 0)
-                stubs = set()
-            stubs |= far
-            put(i, page, *maps)
-            used += length
-        fill(page, limits[page] - used - 3 * len(stubs), left, filled, *maps)
-        while left:
-            page += 1
-            if page >= 64:
-                raise ValueError("program exceeds 16 KiB ROM")
-            fill(page, limits[page] - lead.get(page, 0), left, filled, *maps)
-            if page not in filled and page not in lead and limits[page] == 253:
-                raise ValueError("instruction group exceeds page")
-        if len(pages) >= 64:
-            raise ValueError("program exceeds 16 KiB ROM")
-        old = len(wide)
-        for (i, j), page in loc.items():
-            name, _, target = groups[i].ops[j].partition(" ")
-            if name in ("JMP", "BW1", "BNW1", "BW2", "CALL"):
-                other = labels[target]
-                if name == "CALL":
-                    # Earlier expansions may have moved both ends into one bank.
-                    # Keep the reserved byte in this case but omit BANK below.
-                    if other // 32 != page // 32:
-                        wide.add((i, j))
-                elif other != page:
-                    wide.add((i, j))
-        if old == len(wide):
-            break
-    else:
-        raise ValueError("unstable page layout")
+    layout = Layout(groups, external, limits, lead, base)
+    wide, labels, loc, pages, filled, end = layout.settle()
+    if end >= 64 or len(pages) >= 64:
+        raise ValueError("program exceeds 16 KiB ROM")
     out = []
     lines = {}
 
@@ -159,7 +220,7 @@ def render(groups, external=None, reserved=(), base=0):
                 continue
             name, target = op.split()
             if name == "CALL":
-                if labels[target] // 32 != loc[i, j] // 32:
+                if labels[target] // 32 != loc[i] // 32:
                     emit("BANK", True)
                 emit("CALL13 " + target + " & $1FFF")
             elif name == "JMP":

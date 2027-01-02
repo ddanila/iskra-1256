@@ -120,6 +120,9 @@ proc peek(): byte
     if token == s_not_zero
         token = t_digits
         joint = t_not_equal
+    else if token == s_more or token == s_less
+        joint = token - s_more + t_plus
+        token = t_digits + 1
     else if token == s_last
         token = t_argument
         joint = t_call
@@ -141,6 +144,8 @@ proc look_here()
     if packed == t_not_equal
         // Both parts of the token are still ahead.
         joint = s_not_zero
+    else if packed == t_plus or packed == t_minus
+        joint = packed - t_plus + s_more
     end
     lp = from
     li = fi
@@ -1129,7 +1134,7 @@ proc declare(kind: byte)
     numbers[variable_] = number_
     variable_ += 1
     number_ += words_of(kind)
-    if number_ > s_not_zero or number_ < t_variables
+    if number_ > s_more or number_ < t_variables
         fail(13)
     end
 end
@@ -1459,7 +1464,7 @@ proc main()
     if first_own < p_own_fractions
         fail(13)
     end
-    move_up()
+    move_up(pool + 7)
     from = bound
     page clear = pool
     for k = 0 to 6

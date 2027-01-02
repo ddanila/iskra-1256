@@ -1420,7 +1420,7 @@ proc main()
     end
     line = 1
     hundreds = 0
-    move_up()
+    move_up(pool + 1)
     if fractional == 2
         know_procedures()
     end

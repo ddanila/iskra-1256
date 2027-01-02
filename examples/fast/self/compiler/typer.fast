@@ -54,6 +54,8 @@ byte closed = 0
 byte skipped = 0
 // 1 if the last token is T_LINE, and the same while the first token of a line is missing
 byte joinable = 0
+// 1 if the last token counts lines
+byte parted = 0
 byte held = 0
 // The token for the next call
 byte opening = t_open
@@ -90,6 +92,8 @@ byte common_space = 0
 byte common_variable = 0
 byte common_arrays = 0
 byte common_own = 0
+// The procedures that read tables for the common part have numbers from this one on.
+byte common_reader = 255
 byte common_tables = 0
 byte common_params = 0
 
@@ -105,11 +109,10 @@ const row_count = 96
 const row_waiting = 128
 // The place of a field, which goes to the index at its end
 const row_place = 224
-// Procedures that read tables, for LETTER and then for PUT, and in the rows behind them
-// whether the common part has them.
+// Procedures that read tables, for LETTER and then for PUT
 const row_reader = 160
 const row_printer = 184
-const row_known = 48
+const last_reader = 207
 
 // Something of this kind cannot stand there.
 proc unfit()
@@ -259,11 +262,23 @@ proc reduce(act: byte, own: byte)
         out(t_own)
     end
     last = act
-    if act == t_not_equal and right == 8 and low == 0
-        step_back()
-        act = s_unequal
+    byte code = act
+    if right == 8 and low < 2
+        // The number and the operator stand as one.
+        if low == 0
+            if act == t_not_equal
+                code = s_unequal
+            end
+        else if act == t_plus
+            code = s_more
+        else if act == t_minus
+            code = s_less
+        end
+        if code != act
+            step_back()
+        end
     end
-    out(act)
+    out(code)
     // Is the result a word? The next segment finds it out exactly.
     byte wide = left and 1
     byte new_kind = right and 1
@@ -1201,10 +1216,11 @@ proc procedure()
     out(0)
 end
 
-// Add the procedures that read tables, all in the line of the last END.
+// Add the procedures that read tables, all in the line of the last END. If lines after that one
+// are counted already, they take the line that was kept for them.
 proc readers()
-    for i = row_reader to row_reader + row_known - 1
-        if stack[i] != 0 and stack[byte(i + row_known)] == 0
+    for i = row_reader to last_reader
+        if stack[i] != 0 and stack[i] < common_reader
             zone[64] = stack[i]
             zone[65] = cell
             zone[66] = cell + 1
@@ -1214,18 +1230,18 @@ proc readers()
                 zone[67] = p_put
                 zone[68] = t_tables + (i - row_printer)
             end
-            for k = 0 to 39
+            skipped -= parted
+            for k = parted to 39
                 byte token = reader[k]
                 if token >= 64
                     token = zone[token]
                 end
                 out(token)
             end
+            parted = 0
         end
-        // The next segment has the ones of the common part too.
-        if common_space == 0
-            stack[byte(i + row_known)] = stack[i]
-        else if stack[byte(i + row_known)] == 0
+        // The next segment has only the ones of the common part too.
+        if common_space != 0 and stack[i] < common_reader
             stack[i] = 0
         end
     end
@@ -1251,11 +1267,20 @@ proc complete_()
     readers()
 end
 
-// Bring back what stood before the first segment.
-proc segment_()
+// The lines before SEGMENT are not counted yet, as this may add to the last one with an END.
+proc leave_part()
     if common_space == 0
         leave_procedure()
         readers()
+        common_reader = first_own
+    else
+        complete_()
+    end
+end
+
+// Bring back what stood before the first segment.
+proc segment_()
+    if common_space == 0
         common_space = space
         common_cell = cell
         common_variable = variable_
@@ -1267,7 +1292,6 @@ proc segment_()
             common_own += 1
         end
     else
-        complete_()
         space = common_space
         cell = common_cell
         variable_ = common_variable
@@ -1549,6 +1573,17 @@ proc show_skipped()
     joinable = 0
 end
 
+// A token counts up to 255 lines. One stays for READERS.
+proc skip_line()
+    skipped += 1
+    if skipped == 255
+        skipped = 254
+        show_skipped()
+        skipped = 1
+        parted = 1
+    end
+end
+
 // Every line but the one that only declares a variable leaves tokens.
 proc read_line()
     if t == t_skip
@@ -1559,13 +1594,13 @@ proc read_line()
         end
         for i = 1 to t
             next_line()
-            skipped += 1
-            if skipped == 255
-                show_skipped()
-            end
+            skip_line()
         end
         next()
         return
+    end
+    if t == t_segment
+        leave_part()
     end
     page start_p = tp
     byte start_i = ti
@@ -1597,13 +1632,14 @@ proc read_line()
         tp = start_p
         ti = start_i
         joinable = ended_
-        skipped = before + 1
-        if skipped == 255
-            show_skipped()
+        skipped = before
+        skip_line()
+    else
+        parted = 0
+        if closed == 0
+            out(t_line)
+            joinable = 1
         end
-    else if closed == 0
-        out(t_line)
-        joinable = 1
     end
     if closed != t_end
         unpack()
@@ -1624,7 +1660,7 @@ proc main()
         lowest = p_own_fractions
         parameters = first_parameter
     end
-    move_up()
+    move_up(pool + 2)
     // What the kinds of the library and its parameters are
     byte parameter = 0
     i = 0

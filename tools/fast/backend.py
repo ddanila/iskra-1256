@@ -84,7 +84,11 @@ class Backend(Arithmetic):
         return [f"ADDK {x}" if self.opt == 2 and x <= 4 else f"ADDI {x}"]
 
     def move(self, d, s):
-        for a, b in zip(d, extend(s, len(d)), strict=True):
+        pairs = list(zip(d, extend(s, len(d)), strict=True))
+        if len(d) == 2 and pairs[1][1] == d[0]:
+            # A byte that goes up leaves its place first.
+            pairs.reverse()
+        for a, b in pairs:
             if a != b:
                 self.emit(*self.load(b), "ST " + a)
 
@@ -125,6 +129,17 @@ class Backend(Arithmetic):
                 else self.load(a[i]) + self.load(b[i])
             )
 
+        if self.opt == 2 and w == 2 and (b[0] == 0 or a[0] == 0 and not minus):
+            # Nothing comes from the low bytes. Take care that no part overwrites another one.
+            low = a[0] if b[0] == 0 else b[0]
+            high = self.scratch() if d[0] in (a[1], b[1]) else d[1:]
+            if high != d[1:]:
+                self.emit(*part(1), "ST " + high[0])
+                self.move(d, (low, *high))
+                return
+            self.move(d[:1], (low,))
+            self.emit(*part(1), "ST " + d[1])
+            return
         if w == 1 or isinstance(b[0], int) and not b[0]:
             if self.opt == 2 and b[0] == 0:
                 self.move(d[:1], a[:1])
@@ -249,7 +264,8 @@ class Backend(Arithmetic):
         self.move(d, (1,))
         self.mark(end)
 
-    def bitwise(self, op, d, a, b):
+    def bitwise(self, op, d, a, b, bits=8):
+        """Combine two values, of which only so many bits of each byte can be 1."""
         for dest, x, y in zip(d, extend(a, len(d)), extend(b, len(d)), strict=True):
             if isinstance(x, int):
                 x, y = y, x
@@ -258,7 +274,7 @@ class Backend(Arithmetic):
                 continue
             t = self.scratch()[0]
             self.emit("ST " + t)
-            for i in range(8):
+            for i in range(bits):
                 skip, put = self.label(), self.label()
                 mask = 1 << i
                 if op == "xor":

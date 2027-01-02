@@ -78,12 +78,12 @@ class Arithmetic:
     def counter(self, n, body):
         base = self.temp
         k = self.scratch()
-        self.move(k, (n,))
+        self.move(k, (n - 1,))
         top = self.label()
         self.mark(top)
         body()
-        self.addsub(k, k, (1,), True)
-        self.emit("ADD " + k[0], "XORI 0", "BNW1 " + top)
+        # The last pass ends with a borrow.
+        self.emit("ADD " + k[0], "SUBK.ST 1", "BW2 " + top)
         self.temp = base
 
     def binary_product(self, d, a, b, *, consume=False):

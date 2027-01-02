@@ -676,6 +676,9 @@ proc settle(rank: byte)
         if op == t_not_equal and last == t_digits
             step_back()
             op = s_not_zero
+        else if last == t_digits + 1 and (op == t_plus or op == t_minus)
+            step_back()
+            op += s_more - t_plus
         end
         out(op)
         last = 0
@@ -1062,8 +1065,8 @@ proc expression()
                 literal()
             end
             last = 0
-            if real == 0 and low == 0 and high == 0
-                last = t_digits
+            if real == 0 and low < 2 and high == 0 and negative == 0
+                last = low + t_digits
             end
         end
         while complete != 0
@@ -1185,7 +1188,7 @@ end
 proc declare()
     keep(variable_, 0)
     variable_ += 1
-    if variable_ > s_not_zero
+    if variable_ > s_more
         fail(13)
     end
 end

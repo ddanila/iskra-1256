@@ -3,7 +3,7 @@
 import re
 from dataclasses import replace
 from functools import lru_cache
-from . import flow, kernels, temporaries
+from . import flow, kernels, ordering, repeats, temporaries
 from .meaning import Meaning
 from .numeric import Numeric
 from .aggregate import Aggregates
@@ -11,7 +11,7 @@ from .decimal_ops import DecimalOps
 from .screen import Screen, put_in
 from .syntax import parse, uncommented, walk
 from .backend import Backend, cell
-from .layout import Group, pack
+from .layout import Group, pack, size
 
 from .semantics import Semantics
 from .expressions import Expressions
@@ -122,6 +122,7 @@ class Compiler(
         self.file_of = lambda line: (origins or {}).get(line, ("",))[0]
         self.homes = {s[1]: self.file_of(line) for line, s in self.globals}
         self.tables = {}
+        self.copies = {}
         self.active = set()
         self.meaning = Meaning(self.procs, checked, not self.hides)
         self.pool = [cell(i) for i in [*range(32, 48), *range(24, 30), *range(48, 256)]]
@@ -179,12 +180,16 @@ class Compiler(
                 self.compile_proc(name)
             if self.hides:
                 temporaries.tidy(self)
+                repeats.tidy(self)
             self.groups = start
             self.page = None
             self.emit("JMP fn_main")
-            for name in reversed(self.bodies):
-                if not opt or name in live:
-                    self.groups.extend(self.bodies[name])
+            names = [x for x in reversed(self.bodies) if not opt or x in live]
+            if opt == 2:
+                used = sum(size(op) for g in start for op in g.ops)
+                names = ordering.arrange(names, self.bodies, used)
+            for name in names:
+                self.groups.extend(self.bodies[name])
             for name in kernels.needed(self.groups):
                 self.groups.extend(kernels.body(name, self.procs["main"].line))
             self.table_routines()

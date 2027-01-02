@@ -309,7 +309,7 @@ which keeps their order.
 | `a shr 3` as `integer` | 0.3 ms | 238 bytes |
 
 Indent with spaces if you want to. Names have up to 15 letters, digits and `_`, and capital
-letters count as small ones. The global variables and those of one procedure may be 151
+letters count as small ones. The global variables and those of one procedure may be 149
 together, where a word counts twice. A segment has room for 151 procedures, 12 arrays and 19
 tables, and a program for 83 fractions outside arrays. A name takes its length and 5 bytes
 more at the end of RAM. Blocks may be 16 deep, where a `for` counts twice and each `else if`
@@ -480,15 +480,19 @@ A zero byte ends the source on tape, and more zeros fill the zone.
 
 While the source is read, tokens fill RAM from one end and names from the other. An argument,
 the end of its call and the end of the line often follow each other, and most lines begin
-with one of five tokens. So such neighbours share a byte until the next segment. When the
-compiler reads itself in 64 KiB, there is room for about 25 more short statements. If its
+with one of five tokens. So such neighbours share a byte until the next segment, and 1 shares one
+with the `+` or `-` behind it. When the
+compiler reads itself in 64 KiB, there is room for about 60 more short statements. If its
 source grows beyond that, it takes [two rounds](#a-program-that-needs-more-ram) and about
 twice as long. Its own tables for the library are packed in the same way.
 
 The first 13 global variables have cells from the first one up, most of them registers. The
 next cells belong to the procedures. Two procedures share them if neither runs while the
 other one waits. The rest of the global variables take cells from the last one down. So
-those that segments share come to the same place in each. A jump takes two bytes within its
+those that segments share come to the same place in each. The library for LONG, FIXED and
+fractions takes the registers for itself. Then all global variables have other cells, and only
+the procedures of segments that do not call it keep registers. An array that the code before has
+selected is not selected again. A jump takes two bytes within its
 page and three to another one. At first all jumps count as short ones. When a jump leaves
 its page or a statement runs over the end of one, the compiler notes that and repeats the
 procedure from its beginning. Machine code of the library may go on on another page where the
@@ -509,13 +513,13 @@ first number to the index, so `calls` and `writer` see elements of ordinary arra
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 358.6 KB |
-| Segments by the Python compiler | 1,616, 7,823, 7,346, 7,116, 7,264, 3,407, 7,314, 5,313, 4,624, 4,481 and 7,560 bytes |
-| Segments by the Iskra | 2,072, 7,882, 7,651, 7,367, 7,850, 3,674, 7,872, 6,002, 5,023, 4,894 and 7,800 bytes |
-| Data RAM written | 65,085 bytes |
+| Source | 362.9 KB |
+| Segments by the Python compiler | 1,543, 7,304, 7,009, 6,607, 7,068, 3,174, 6,713, 5,127, 4,481, 4,379 and 7,205 bytes |
+| Segments by the Iskra | 2,072, 7,857, 7,672, 7,344, 7,825, 3,717, 7,872, 5,968, 5,023, 4,894 and 7,877 bytes |
+| Data RAM written | 65,087 bytes |
 | Call depth | 16 of 16 |
-| From power-on to `OK` | 330 s of processor time |
-| Zones read and recorded | 1,943 and 282 |
+| From power-on to `OK` | 313 s of processor time |
+| Zones read and recorded | 1,938 and 282 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
@@ -527,7 +531,7 @@ segments, rounds, the errors, the limits, incomplete tapes, the tokens of the li
 one cassette and with a source on another one. RAM holds random bytes at power-on.
 
 `make fast-self` also lets the compiler compile itself in 32 KiB, which takes three rounds
-to check and three to record, 765 s in all, and expects the same cassette. The [circuit model](circuit-boot.md) repeats the way
+to check and three to record, 723 s in all, and expects the same cassette. The [circuit model](circuit-boot.md) repeats the way
 with one cassette for GCD, from
 power-on to its result. It reads, compiles, takes the key, records, rewinds and starts the
 program, and agrees with the functional processor at every instruction and in the RAM and

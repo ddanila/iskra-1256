@@ -85,6 +85,8 @@ const t_minus = 45
 const t_qmul = 46
 // SETTLER makes calls of that, and writes this for 0 and the operator != behind it.
 const t_not_zero = 46
+// And so many more than + and - if 1 stands in front of them
+const t_by_one = 4
 const t_times = 47
 const t_divide = 48
 const t_mod = 49
@@ -211,6 +213,9 @@ const s_first = 219
 // it has given SLT another form. Behind SETTLER T_HELP has the same number.
 const s_not_zero = 215
 const s_unequal = 31
+// 1 and the operator + or - behind it. No variable has these numbers either.
+const s_more = 213
+const s_less = 214
 // The word of a type, or one that stands for no token
 const t_slt = 31
 const t_page = 51
@@ -288,7 +293,8 @@ const p_widths = 9
 // common part, and then for each segment.
 const p_kept = 10
 const k_small = 2
-// The later segments keep their tokens from here on. They take the rest of RAM, but its end
+// From RANGES on the tokens begin here. The segments before it have theirs behind the pages of the
+// pool that they use. They take the rest of RAM, but its end
 // has the names. Each name has its length, its letters, its token and a value. Then comes the
 // place of the last one before it with the same ROW, or page 0. A full page of names goes on
 // in the one before.
@@ -316,7 +322,8 @@ page ram_end = tokens
 byte first_own = t_arrays
 // How many pages stand before the arrays. The array of the library has the last of them.
 byte paged = 0
-// 1 if all registers and the first cells belong to the library
+// 1 if the program has numbers whose library takes all registers and the first cells. A segment
+// that does not call it has the registers for its procedures.
 byte crowded = 0
 // 1 if there is a number with a point, and 3 if something is a fraction. TYPES
 // leaves 1 for a program with fractions, and 2 for one with the other types.

@@ -198,6 +198,19 @@ class Dungeon(unittest.TestCase):
             self.assertGreater(seen[True], 0)
             self.assertEqual(seen[False], 0)
 
+    def test_names(self):
+        """The bottom line names what is in front of the player if there is no news."""
+        wanted = {"kolonna", "lampa", "dwerx", "zoloto", "krysa", "krysa ubit"}
+        names = set()
+        with Game(self.tapes["python"]) as game:
+            player = Player(game, NUMBER)
+            player.look()
+            while not wanted <= names and not player.ended:
+                names.add(" ".join(game.text().split("\n")[LINES + 1].split()))
+                player.turn()
+                player.look()
+        self.assertLessEqual(wanted, names)
+
     def test_memory(self):
         """No picture shows anything that the memory held at power-on."""
         keys = ENTER, 4, 5, ENTER, *(7,) * 4, *(2,) * 5, WAIT, 4, 4, *(AHEAD,) * 6, 6, 6

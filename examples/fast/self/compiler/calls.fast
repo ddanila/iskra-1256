@@ -166,7 +166,8 @@ proc finish(): byte
     byte before = nestings[current]
     nestings[current] = deepest
     deepest = 0
-    if waiting == 0
+    // Nothing calls what stands outside the procedures, and each segment has two parts of it.
+    if waiting == 0 or current == 0
         return 0
     end
     return before != nestings[current]

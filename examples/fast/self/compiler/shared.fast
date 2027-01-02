@@ -63,9 +63,9 @@ proc out2(a: byte, b: byte)
     out(b)
 end
 
-// Move all tokens to the end of RAM, page by page, so that new ones may follow from TOKENS on.
-// They begin at BOUND then.
-proc move_up()
+// Move all tokens to the end of RAM, page by page, where they begin at BOUND. New ones may follow
+// from the page FIRST on.
+proc move_up(first: page)
     bound = ram_end
     tp += 1
     repeat
@@ -75,10 +75,10 @@ proc move_up()
             bound[i] = tp[i]
         end
     until tp == start
-    start = tokens
-    tp = tokens
+    start = first
+    tp = first
     ti = 0
-    if bound <= tokens
+    if bound <= first
         fail(4)
     end
 end
@@ -149,6 +149,9 @@ proc unpack()
     if t == s_not_zero
         t = t_digits
         packed = t_not_equal
+    else if t == s_more or t == s_less
+        packed = t - s_more + t_plus
+        t = t_digits + 1
     else if t == s_last
         t = t_argument
         packed = t_call
@@ -232,6 +235,9 @@ proc unpack_settled()
     if t == s_unequal
         t = t_digits
         packed = t_not_equal
+    else if t == s_more or t == s_less
+        packed = t - s_more + t_plus
+        t = t_digits + 1
     else if t == s_last
         t = t_argument
         packed = t_plain_call

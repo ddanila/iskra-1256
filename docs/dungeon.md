@@ -39,7 +39,8 @@ Monsters move after every whole step, and after each strike or wait. They come c
 are fewer than eight steps away, and each strikes when it is beside you. Looking up or down takes no time. What you have killed
 stays on the floor, and you can walk over it. Walk into a door to open it. Monsters open
 doors too, and you hear it. Nobody gets past a pillar or a barrel. A potion gives 20 points of life, and
-a sword makes every blow stronger. The number that you type at the start decides the whole
+a sword makes every blow stronger. If there is no other news, the bottom line names what stands in
+front of you: a monster, a thing or a door. The number that you type at the start decides the whole
 dungeon, so the same number and the same keys give the same game.
 
 ## Play it
@@ -50,16 +51,16 @@ python3 -m tools.fast build examples/fast/games/dungeon.fast --target unharvard 
 ```
 
 The cassette is in `build/fast/dungeon.tap`. The [compiler on the Iskra](unharvard.md#compile-fast-on-the-iskra)
-makes a cassette of its own from the same source in 90 s, without the time of the tape drive:
+makes a cassette of its own from the same source in 99 s, without the time of the tape drive:
 `python3 -m tools.fast.dungeon -o build/fast/dungeon-iskra.tap`. Both versions show the same
 characters for the same keys, and each goes on with a game that the other one has put off.
 
 | Measured over a whole game | Python compiler | On the Iskra |
 |---|---:|---:|
-| A step, a blow or a wait, mean | 0.23 s | 0.32 s |
-| A turn with its two pictures, mean | 0.36 s | 0.50 s |
-| The longest of all, a door that opens | 0.74 s | 0.93 s |
-| Building the six levels | 5.4 s | 10.5 s |
+| A step, a blow or a wait, mean | 0.14 s | 0.19 s |
+| A turn with its two pictures, mean | 0.27 s | 0.35 s |
+| The longest of all, a door that opens | 0.70 s | 0.79 s |
+| Building the six levels | 5.2 s | 10.4 s |
 
 ### In the place of П7
 
@@ -72,14 +73,20 @@ begins when power comes on. It plays as the one on the card does, character for 
 just as fast. Only a game that you put off needs a cassette.
 
 All four parts of the program are in the ROM together. One after another they would be a little
-too long for it. They fit because what they have in common is there only once.
+too long for it. They fit because what they have in common is there only once. The order of the
+procedures and the long tables also [follow from the pages of the ROM](fast.md#code-generation).
 
 ## The view
 
-One ray for each of the 64 columns looks for a wall. A ray crosses the plan from one line to the
+Rays from the eyes look for the walls, at first one in every eighth of the 64 columns. If two of
+them meet the same side of the same wall, all between them do too. The program then works out only
+the distance for each column there. Otherwise one more ray halves the gap.
+
+A ray crosses the plan from one line to the
 next, and the program keeps how far it goes between two lines of each kind. These lengths are
 ready for all columns and for 8 of the 16 directions. The others only change a sign. So a ray
-costs additions and comparisons, and its only products are two with a number below 17.
+costs additions and comparisons, and its only products are two with a number below 17. The distance
+of a column between two rays is one product, and a wall that faces you needs none.
 
 All characters have the same brightness, so what something is has to show in its density. Walls
 and the floor are only dots and dashes. A wall that runs north and south is `:`, one that runs
@@ -95,10 +102,12 @@ has those of the direction on the left, about ten columns farther right there, a
 those of the direction on the right. So walls and monsters move half as far at a time, for the
 price of one more picture.
 
-Most rows of characters have only walls and go straight to the display. In a row with a monster or
-a thing, only its own characters go to RAM first, and walls and the floor then fill the gaps while
-the row is displayed. So nothing is drawn twice. If the view has a hall, each column of every row
-also looks for an edge, which takes longer. Gold, barrels and stairs lie on the floor and lamps hang from the ceiling, so each of them
+The columns of a row come in groups of eight, and the program keeps the least height of the walls
+in each group. Where it covers the whole row, the walls go straight to the display without a
+question about each column. In a row with a monster or a thing, only its own characters go to RAM
+first, and walls and the floor then fill the gaps while the row is displayed. So nothing is drawn
+twice. If the view has a hall, the columns of the other groups also look for an edge, which takes
+longer. Gold, barrels and stairs lie on the floor and lamps hang from the ceiling, so each of them
 costs only its half of the picture.
 
 The ceiling of a hall is high, and its floor is half a wall higher or lower than that of a
@@ -122,7 +131,9 @@ its feet. The same pictures serve for what is dead, upside down and half as high
 
 The ray leaves the number of the picture in every place that it crosses. That tells the program
 which monsters it has to draw, and the map what you have seen. A monster is a picture of 16 by 16
-characters that gets wider and higher as it comes closer. Each column remembers how far its wall
+characters that gets wider and higher as it comes closer. At the two smallest sizes, 4 and 8
+columns, little would be left of it. So each monster and each thing has a picture of its own for both, with few
+characters and the same outline. More than a third of all that a game shows is so far away. Each column remembers how far its wall
 is, so a monster can stand half behind a corner.
 
 ## Three programs and an end
@@ -158,5 +169,4 @@ digging left a wall at the start of some levels, and with stronger monsters the 
 not be won in some dungeons.
 
 The [tests](../tests/test_fast_dungeon.py) play whole games in both versions and compare the
-beginning of one with the circuit model. The game has not run on the Verilog model or on a real
-machine.
+beginning of one with the circuit model. The game has not run on the Verilog model.
